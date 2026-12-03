@@ -1,0 +1,209 @@
+/**
+ * The HTTP surface of the Host half.
+ *
+ * `apply` is the only thing DSH calls, so this drives the route exactly as the
+ * Connection service does: register once, then hand the returned `fetch` a real
+ * `Request`. What is asserted is the envelope contract a client depends on —
+ * status codes, `ok`, `error.code` — plus the one property that matters for a
+ * destructive endpoint: a refused request changes nothing on disk.
+ */
+
+import { apply, ROUTE_PATH } from '../index.js'
+import { mkdtemp, mkdir, writeFile, readdir, rm, stat } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+const fail = []
+const eq = (name, got, want) => { if (JSON.stringify(got) !== JSON.stringify(want)) fail.push(`${name}: got ${JSON.stringify(got)} want ${JSON.stringify(want)}`) }
+const is = (name, cond) => { if (!cond) fail.push(name) }
+
+/** Mount the plugin on a fake context and return the registered route. */
+function mount(ctx) {
+  let route
+  const disposers = []
+  const host = {
+    ...ctx,
+    effect: (fn, label) => {
+      const dispose = fn()
+      disposers.push([label, dispose])
+      return dispose
+    },
+    connection: { fetch: { register: (value) => { route = value; return () => {} } } },
+  }
+  apply(host)
+  return { route, disposers }
+}
+
+/** One JSON POST against the registered route. */
+async function post(route, body) {
+  const request = new Request(`http://127.0.0.1${ROUTE_PATH}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: typeof body === 'string' ? body : JSON.stringify(body),
+  })
+  const response = await route.fetch(request)
+  let payload
+  try {
+    payload = await response.json()
+  } catch {
+    payload = undefined
+  }
+  return { status: response.status, payload }
+}
+
+const base = await mkdtemp(join(tmpdir(), 'dsh-purge-route-'))
+const root = join(base, 'sessions')
+const project = join(root, '--project--')
+const sessionDir = join(project, 'session-abc')
+await mkdir(sessionDir, { recursive: true })
+await writeFile(join(sessionDir, 'session.v4.jsonl.zstd'), 'fake-log')
+
+const persistence = {
+  root,
+  list: async () => [{ header: { id: 'session-abc', cwd: '/project' }, sizeBytes: 9 }],
+  stat: async () => undefined,
+  locate: () => ({ path: join(sessionDir, 'session.v4.jsonl.zstd') }),
+}
+
+const emitted = []
+const ctx = {
+  get(name) {
+    if (name === 'sessions') return { get: () => undefined }
+    if (name === 'sessionPersistence') return persistence
+    return undefined
+  },
+  emit: (event, id) => emitted.push([event, id]),
+  logger: { warn() {}, info() {}, error() {}, debug() {} },
+  waterfall: async () => [],
+  parallel: async () => {},
+}
+
+const { route, disposers } = mount(ctx)
+
+/* Registration ------------------------------------------------------ */
+
+is('route registered', route !== undefined)
+eq('route path', route.path, ROUTE_PATH)
+eq('route methods', route.methods, ['POST'])
+eq('route body mode', route.requestBody, 'buffered')
+is('one effect installed', disposers.length === 1)
+eq('effect label names the route', disposers[0][0], `[session-wipe] ${ROUTE_PATH} route`)
+
+/* Envelope rejections ----------------------------------------------- */
+
+{
+  const { status, payload } = await post(route, '{not json')
+  eq('invalid json status', status, 400)
+  eq('invalid json code', payload.error.code, 'INVALID_JSON')
+  eq('invalid json ok', payload.ok, false)
+}
+
+{
+  const { status, payload } = await post(route, [])
+  eq('array body status', status, 400)
+  eq('array body code', payload.error.code, 'INVALID_REQUEST')
+}
+
+{
+  const { status, payload } = await post(route, { action: 'explode', sessionId: 'session-abc' })
+  eq('unknown action status', status, 400)
+  eq('unknown action code', payload.error.code, 'INVALID_ACTION')
+}
+
+for (const sessionId of ['../escape', '.', '', 'a'.repeat(201), '-leading', 'has space', 'x/y']) {
+  const { status, payload } = await post(route, { action: 'preview', sessionId })
+  eq(`reject id ${JSON.stringify(sessionId)} status`, status, 400)
+  eq(`reject id ${JSON.stringify(sessionId)} code`, payload.error.code, 'INVALID_SESSION_ID')
+}
+
+{
+  const { status, payload } = await post(route, { action: 'delete', sessionId: 'session-abc' })
+  eq('missing confirm status', status, 400)
+  eq('missing confirm code', payload.error.code, 'CONFIRMATION_REQUIRED')
+}
+
+{
+  const big = JSON.stringify({ action: 'preview', sessionId: 'session-abc', pad: 'x'.repeat(70 * 1024) })
+  const { status, payload } = await post(route, big)
+  eq('oversize status', status, 413)
+  eq('oversize code', payload.error.code, 'BODY_TOO_LARGE')
+}
+
+/* Preview ----------------------------------------------------------- */
+
+{
+  const { status, payload } = await post(route, { action: 'preview', sessionId: 'session-abc' })
+  eq('preview status', status, 200)
+  eq('preview ok', payload.ok, true)
+  eq('preview sessionId', payload.data.sessionId, 'session-abc')
+  eq('preview found', payload.data.found, true)
+  eq('preview directory', payload.data.targets[0].directory, sessionDir)
+  eq('preview size', payload.data.sizeBytes, 8)
+  eq('preview needsRelease', payload.data.needsRelease, false)
+  eq('preview needsStop', payload.data.needsStop, false)
+  is('preview does not delete', (await readdir(project)).includes('session-abc'))
+}
+
+/* A refused delete leaves the tree intact ---------------------------- */
+
+{
+  const { status, payload } = await post(route, { action: 'delete', sessionId: 'ghost-1', confirm: true })
+  eq('ghost status', status, 404)
+  eq('ghost code', payload.error.code, 'SESSION_NOT_FOUND')
+  eq('ghost changed nothing', (await readdir(project)).includes('session-abc'), true)
+}
+
+/* Delete ------------------------------------------------------------ */
+
+{
+  const { status, payload } = await post(route, { action: 'delete', sessionId: 'session-abc', confirm: true })
+  eq('delete status', status, 200)
+  eq('delete ok', payload.ok, true)
+  eq('delete deleted', payload.data.deleted, ['session-abc'])
+  eq('delete partial', payload.data.partial, false)
+  eq('delete broadcast once', emitted, [['api-session/removed', 'session-abc']])
+  let gone = false
+  try {
+    await stat(sessionDir)
+  } catch {
+    gone = true
+  }
+  is('directory removed', gone)
+  eq('no quarantine residue', (await readdir(project)).filter((name) => name.startsWith('.')), [])
+}
+
+/* Settings ---------------------------------------------------------- */
+
+const prevHome = process.env.DSH_HOME
+process.env.DSH_HOME = join(base, 'home')
+
+{
+  const { status, payload } = await post(route, { action: 'get-settings' })
+  eq('settings default status', status, 200)
+  eq('settings default', payload.data, { language: 'auto' })
+}
+
+{
+  const { status, payload } = await post(route, { action: 'set-settings', language: 'tr' })
+  eq('settings write status', status, 200)
+  eq('settings write', payload.data, { language: 'tr' })
+}
+
+{
+  const { status, payload } = await post(route, { action: 'set-settings', language: 'de' })
+  eq('settings reject status', status, 400)
+  eq('settings reject code', payload.error.code, 'INVALID_LANGUAGE')
+}
+
+{
+  const { payload } = await post(route, { action: 'get-settings' })
+  eq('settings persisted', payload.data, { language: 'tr' })
+}
+
+if (prevHome === undefined) delete process.env.DSH_HOME
+else process.env.DSH_HOME = prevHome
+
+await rm(base, { recursive: true, force: true })
+
+if (fail.length) { console.error('FAIL'); for (const f of fail) console.error(' - ' + f); process.exit(1) }
+console.log('all route assertions passed')

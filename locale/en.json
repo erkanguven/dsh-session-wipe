@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Session wipe",
+    "description": "Permanently delete a session after a preview: log directory, projection cache, workspace accounting, pin/archive state, scheduled reminders, spill files and subagent descendants. Restart DSH once after enabling; no extra configuration is required.",
+    "detail": "docs/DETAIL.md"
+  }
+}

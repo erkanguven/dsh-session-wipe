@@ -1,0 +1,3 @@
+- insert:
+    - id: session-wipe
+      name: dsh-session-wipe

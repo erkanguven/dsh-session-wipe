@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Oturumu tamamen sil",
+    "description": "Önizlemeden sonra bir oturumu kalıcı olarak siler: log dizini, projeksiyon önbelleği, çalışma alanı üyeliği, sabitle/arşiv durumu, zamanlanmış hatırlatmalar, taşma dosyaları ve alt oturumlar. Etkinleştirdikten sonra DSH'yi bir kez yeniden başlatın; başka bir ayar gerekmez.",
+    "detail": "docs/DETAIL.tr.md"
+  }
+}

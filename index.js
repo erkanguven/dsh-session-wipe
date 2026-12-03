@@ -1,0 +1,1413 @@
+/**
+ * dsh-session-wipe — Host half.
+ *
+ * One authenticated route, `POST /api/session-wipe`, registered on the
+ * Connection service's owner-only Fetch channel so the same signed browser
+ * cookie, Host/Origin fence and launch-token admission that protect `/api`
+ * also protect this destructive operation. No raw `webServer` route.
+ *
+ * The deletion is staged, and every stage is preceded by a refusal check that
+ * runs before anything is written:
+ *
+ *   1. validate the identity and the request envelope;
+ *   2. resolve the target plus its subagent descendants and preflight every
+ *      artifact (symlink, two-segment containment, realpath inside the root);
+ *   3. refuse running work unless `stopActivity`, and refuse a session that is
+ *      still loaded unless `force` (which cancels its turn and drops its live
+ *      catalog entry first);
+ *   4. quarantine: rename each session directory to a hidden sibling, which
+ *      makes the session disappear atomically and proves the filesystem is
+ *      writable before any metadata is touched;
+ *   5. clear metadata: workspace membership, pin/archive state, projection
+ *      cache, scheduled reminders, session-scoped spill files, search index;
+ *   6. purge the quarantined directories;
+ *   7. tell every connected client to drop the row.
+ *
+ * Files first, bookkeeping second, with a rollback for stage 4 only: a failed
+ * rename restores what it moved, and a failed purge reports the leftover path
+ * instead of pretending the delete succeeded.
+ *
+ * No shared service is monkey-patched. Every capability is feature-detected at
+ * call time, so a missing or renamed service degrades into a warning instead of
+ * taking the plugin (or the host) down.
+ *
+ * @module dsh-session-wipe
+ */
+
+import { createHash, randomUUID } from 'node:crypto'
+import { homedir, tmpdir } from 'node:os'
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { lstat, mkdir, readdir, readFile, realpath, rename, rm, stat, unlink, writeFile } from 'node:fs/promises'
+
+/** The exact route this bundle owns, on the shared owner-only `/api` channel. */
+export const ROUTE_PATH = '/api/session-wipe'
+
+/** Services that must exist before the plugin activates. */
+export const inject = ['connection', 'sessions', 'sessionPersistence', 'workspaceRegistry']
+
+/** Bound the JSON envelope before parsing. */
+const MAX_BODY_BYTES = 64 * 1024
+
+/** A session id must be one addressable path segment and nothing else. */
+const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/
+
+/** How deep a subagent cascade may walk. */
+const MAX_CASCADE_DEPTH = 8
+
+/** Prefix DSH gives the projection-cache document of one session. */
+const PROJ_CACHE_DIR = ['storages', 'session_projcache', 'sessions']
+
+/** Where plugin display settings live under DSH_HOME. */
+const SETTINGS_FILE = ['storages', 'session_wipe', 'settings.json']
+
+/** Allowed UI language overrides (`auto` follows DSH's own active locale). */
+const LANGUAGES = new Set(['auto', 'tr'])
+
+/* ------------------------------------------------------------------ */
+/* Errors                                                              */
+/* ------------------------------------------------------------------ */
+
+/** A refusal or failure with a stable, UI-facing code and HTTP status. */
+export class SessionPurgeError extends Error {
+  /**
+   * @param {string} code - stable machine-readable code.
+   * @param {string} message - human-readable explanation.
+   * @param {number} [status] - HTTP status for the route.
+   * @param {Record<string, unknown>} [details] - optional structured facts.
+   */
+  constructor(code, message, status = 400, details) {
+    super(message)
+    this.name = 'SessionPurgeError'
+    this.code = code
+    this.status = status
+    if (details !== undefined) this.details = details
+  }
+}
+
+/** @param {unknown} error @returns {string} a diagnostic string. */
+function messageOf(error) {
+  return error instanceof Error ? error.message : String(error)
+}
+
+/** @param {unknown} error @returns {boolean} whether this is an ENOENT-class miss. */
+function isMissing(error) {
+  return error instanceof Error && /** @type {{ code?: string }} */ (error).code === 'ENOENT'
+}
+
+/* ------------------------------------------------------------------ */
+/* Path encoding — byte-identical to dsh-session-persistence-jsonl      */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Encode one arbitrary string as a single filesystem-safe path segment.
+ * Mirrors `encodeSegment` in `@deepseek-ai/dsh-session-persistence-jsonl`, so a
+ * caller-supplied id can never escape its directory.
+ * @param {string} raw - the segment to encode.
+ * @returns {string} an injective, filesystem-safe segment.
+ */
+export function encodeSegment(raw) {
+  if (typeof raw !== 'string' || raw.length === 0) throw new TypeError('cannot encode an empty path segment')
+  if (raw === '.') return '~002E'
+  if (raw === '..') return '~002E~002E'
+  let out = ''
+  for (let index = 0; index < raw.length; index += 1) {
+    const code = raw.charCodeAt(index)
+    const char = String.fromCharCode(code)
+    if (char !== '~' && /^[A-Za-z0-9._-]$/.test(char)) out += char
+    else out += `~${code.toString(16).toUpperCase().padStart(4, '0')}`
+  }
+  return out
+}
+
+/**
+ * Build the readable directory key for a project path.
+ * Mirrors `projectKey` in the JSONL backend: separators collapse to `-`, unsafe
+ * code units use the same `~XXXX` escape, and the result is length-bounded.
+ * @param {string} cwd - the session's project directory.
+ * @returns {string} one filesystem-safe project directory name.
+ */
+export function projectKey(cwd) {
+  if (typeof cwd !== 'string' || cwd.length === 0) throw new TypeError('cannot encode an empty project path')
+  let readable = ''
+  let separatorRun = false
+  for (let index = 0; index < cwd.length; index += 1) {
+    const code = cwd.charCodeAt(index)
+    const char = String.fromCharCode(code)
+    if (char === '/' || char === '\\' || char === ':') {
+      if (!separatorRun) readable += '-'
+      separatorRun = true
+    } else if (char !== '~' && /^[A-Za-z0-9._-]$/.test(char)) {
+      readable += char
+      separatorRun = false
+    } else {
+      readable += `~${code.toString(16).toUpperCase().padStart(4, '0')}`
+      separatorRun = false
+    }
+  }
+  return `--${(readable.replace(/^-+/, '') || 'root').slice(0, 251)}--`
+}
+
+/**
+ * Whether `target` is strictly inside `root`, compared lexically on absolute
+ * paths. Used as the first fence; `realpath` is the second.
+ * @param {string} root - absolute root directory.
+ * @param {string} target - absolute candidate path.
+ * @returns {boolean} true when target is a strict descendant of root.
+ */
+export function isInside(root, target) {
+  if (typeof root !== 'string' || typeof target !== 'string') return false
+  if (!isAbsolute(root) || !isAbsolute(target)) return false
+  const rel = relative(resolve(root), resolve(target))
+  return rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel)
+}
+
+/** The DSH home this process runs against. */
+export function dshHome() {
+  const configured = process.env.DSH_HOME
+  if (typeof configured === 'string' && configured.trim() !== '') return resolve(configured)
+  return join(homedir(), '.dsh')
+}
+
+/**
+ * The persistence root: the backend's own configured root when it exposes one,
+ * otherwise the conventional `<DSH_HOME>/sessions` layout.
+ * @param {object | undefined} persistence - the session persistence service.
+ * @returns {string} an absolute root directory.
+ */
+export function sessionsRoot(persistence) {
+  const configured = persistence?.root
+  if (typeof configured === 'string' && isAbsolute(configured)) return resolve(configured)
+  const nested = persistence?.config?.root
+  if (typeof nested === 'string' && isAbsolute(nested)) return resolve(nested)
+  return join(dshHome(), 'sessions')
+}
+
+/**
+ * The conventional session directory for one header.
+ * @param {string} root - absolute persistence root.
+ * @param {{ cwd?: string }} header - stored session header.
+ * @param {string} id - session identity.
+ * @returns {string} the expected session directory.
+ */
+export function conventionalSessionDir(root, header, id) {
+  const segment = encodeSegment(id)
+  if (header?.cwd === undefined || typeof header.cwd !== 'string') return join(root, '_no-cwd', segment)
+  return join(root, projectKey(header.cwd), segment)
+}
+
+/* ------------------------------------------------------------------ */
+/* Service probes                                                      */
+/* ------------------------------------------------------------------ */
+
+/** @param {object} ctx @param {string} name @returns {any} the service or undefined. */
+function service(ctx, name) {
+  try {
+    return typeof ctx?.get === 'function' ? ctx.get(name) : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Whether a registry-global id set contains one id, read defensively.
+ *
+ * `pinnedSessionIds` and `archivedSessionIds` are lazy getters over the
+ * persisted registry: before the registry has loaded they throw instead of
+ * answering, and a composition without the workspace plugin exposes no set at
+ * all. Both cases mean "not in the set" for display and cleanup purposes, and
+ * neither may turn a preview or a delete into a failure.
+ *
+ * @param {object | undefined} registry - the workspace registry service.
+ * @param {'pinnedSessionIds' | 'archivedSessionIds'} field - the id set to read.
+ * @param {string} id - session identity.
+ * @returns {boolean}
+ */
+function includes(registry, field, id) {
+  if (registry === undefined) return false
+  let value
+  try {
+    value = registry[field]
+  } catch {
+    return false
+  }
+  return Array.isArray(value) && value.includes(id)
+}
+
+/**
+ * The live store entry of one session, or undefined when the process does not
+ * hold it. This is the ONLY liveness witness the plugin trusts for "loaded":
+ * `session.lock` files outlive their writer, while the store drops an entry on
+ * detach.
+ * @param {object} ctx - host context.
+ * @param {string} id - session identity.
+ * @returns {boolean} whether the session is loaded in this process.
+ */
+function isResident(ctx, id) {
+  const sessions = service(ctx, 'sessions')
+  if (sessions === undefined || typeof sessions.get !== 'function') return false
+  try {
+    return sessions.get(id) !== undefined
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Work families this session still runs, asked through the same waterfall the
+ * shipped "stop and archive" path uses.
+ * @param {object} ctx - host context.
+ * @param {string} id - session identity.
+ * @returns {Promise<Array<{kind: string, items: Array<{id?: string, label?: string}>}>>}
+ */
+async function activityOf(ctx, id) {
+  if (typeof ctx?.waterfall !== 'function') return []
+  let entries
+  try {
+    entries = await ctx.waterfall('workspace/session-activity', { sessionId: id }, () => Promise.resolve([]))
+  } catch {
+    return []
+  }
+  if (!Array.isArray(entries)) return []
+  return entries
+    .filter((entry) => entry !== null && typeof entry === 'object')
+    .map((entry) => ({
+      kind: typeof entry.kind === 'string' && entry.kind !== '' ? entry.kind : 'other',
+      items: Array.isArray(entry.items)
+        ? entry.items.map((item) => ({
+          ...(item !== null && typeof item === 'object' && typeof item.id === 'string' ? { id: item.id } : {}),
+          ...(item !== null && typeof item === 'object' && typeof item.label === 'string' ? { label: item.label } : {}),
+        }))
+        : [],
+    }))
+}
+
+/**
+ * Ask every provider to stop this session's work, exactly as the shipped
+ * stop-and-archive path does. Best effort: a throwing provider is logged, and
+ * the caller re-reads activity to decide.
+ * @param {object} ctx - host context.
+ * @param {string} id - session identity.
+ */
+async function stopActivity(ctx, id) {
+  if (typeof ctx?.parallel !== 'function') return
+  try {
+    await ctx.parallel('workspace/session-stop', { sessionId: id })
+  } catch (error) {
+    ctx.logger?.warn?.(`[session-wipe] workspace/session-stop for '${id}' failed: ${messageOf(error)}`)
+  }
+}
+
+/**
+ * Whether the persistence backend still tracks this session as created but
+ * unmaterialized: such an id lives only in the backend's pending map, so a
+ * filesystem removal finds nothing and every listing keeps reporting it.
+ * @param {object | undefined} persistence - the session persistence service.
+ * @param {string} id - session identity.
+ * @returns {Promise<boolean>}
+ */
+async function isPending(persistence, id) {
+  if (persistence === undefined || typeof persistence.stat !== 'function') return false
+  try {
+    const snapshot = await persistence.stat(id)
+    if (snapshot === undefined) return false
+    return String(snapshot.revision ?? '').startsWith('memory:')
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Which of these ids still have an unmaterialized write handle.
+ *
+ * Checked per target, not just for the root: a subagent created in this process
+ * whose log has not been written yet would otherwise surface as
+ * `ARTIFACT_UNRESOLVED` (a partial success) instead of the accurate
+ * `SESSION_PENDING` refusal. Accounting is safe either way, but the diagnostic
+ * should name the real reason.
+ *
+ * @param {object | undefined} persistence - the session persistence service.
+ * @param {readonly string[]} ids - targets to inspect.
+ * @returns {Promise<string[]>} the ids that are pending.
+ */
+async function pendingIds(persistence, ids) {
+  const pending = []
+  for (const id of ids) {
+    if (await isPending(persistence, id)) pending.push(id)
+  }
+  return pending
+}
+
+/* ------------------------------------------------------------------ */
+/* Header index and cascade                                            */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Every stored header, read from the persistence listing.
+ *
+ * A failing listing is surfaced, never swallowed: treating a storage fault as
+ * "no sessions" would let the ghost-cleanup path strip a live session's
+ * workspace accounting while its log is still on disk. The Workspace registry
+ * makes the same choice — a storage fault must not masquerade as an unknown
+ * session.
+ *
+ * @param {object | undefined} persistence - the session persistence service.
+ * @returns {Promise<Array<{header: object, sizeBytes?: number}>>}
+ */
+async function storedHeaders(persistence) {
+  if (persistence === undefined || typeof persistence.list !== 'function') return []
+  let listing
+  try {
+    listing = await persistence.list()
+  } catch (error) {
+    throw new SessionPurgeError('SESSION_LIST_FAILED', `Could not list stored sessions: ${messageOf(error)}`, 500)
+  }
+  if (!Array.isArray(listing)) {
+    throw new SessionPurgeError('SESSION_LIST_FAILED', 'The session listing did not return an array.', 500)
+  }
+  const rows = []
+  for (const item of listing) {
+    const header = item?.header ?? item
+    if (header === null || typeof header !== 'object' || typeof header.id !== 'string') continue
+    rows.push({
+      header,
+      ...(typeof item?.sizeBytes === 'number' ? { sizeBytes: item.sizeBytes } : {}),
+    })
+  }
+  return rows
+}
+
+/**
+ * The root session plus every subagent descendant reachable through
+ * `parentSession`. Forks are deliberately excluded: a fork is an independent
+ * top-level session even though its header points at the source.
+ * @param {Array<{header: object}>} rows - all stored rows.
+ * @param {string} id - root session identity.
+ * @returns {string[]} descendant ids, breadth first.
+ */
+export function collectDescendants(rows, id) {
+  /** @type {Map<string, string[]>} */
+  const children = new Map()
+  for (const { header } of rows) {
+    if (header.origin !== 'subagent') continue
+    if (typeof header.parentSession !== 'string' || header.parentSession === '') continue
+    const list = children.get(header.parentSession) ?? []
+    list.push(header.id)
+    children.set(header.parentSession, list)
+  }
+  const seen = new Set([id])
+  const found = []
+  const queue = [{ id, depth: 0 }]
+  for (let index = 0; index < queue.length; index += 1) {
+    const current = queue[index]
+    if (current.depth >= MAX_CASCADE_DEPTH) continue
+    for (const child of children.get(current.id) ?? []) {
+      if (seen.has(child)) continue
+      seen.add(child)
+      found.push(child)
+      queue.push({ id: child, depth: current.depth + 1 })
+    }
+  }
+  return found
+}
+
+/* ------------------------------------------------------------------ */
+/* Artifact resolution                                                 */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Resolve one session's on-disk directory, fenced at every step.
+ *
+ * Candidates are: the backend's own `locate()` answer (only when its leaf is
+ * exactly the encoded id and it is inside the root), the conventional layout
+ * path, and a scan of every project directory for a child named after the
+ * encoded id. The first candidate that exists as a real directory wins; a
+ * symlink or junction is refused rather than followed.
+ *
+ * @param {string} root - absolute persistence root.
+ * @param {object} header - stored session header.
+ * @param {string} id - session identity.
+ * @param {object | undefined} persistence - the session persistence service.
+ * @returns {Promise<string | undefined>} an existing directory, when materialized.
+ */
+async function resolveSessionDir(root, header, id, persistence) {
+  const segment = encodeSegment(id)
+  /** @type {string[]} */
+  const candidates = []
+
+  if (persistence !== undefined && typeof persistence.locate === 'function') {
+    try {
+      const location = persistence.locate(header)
+      const path = location !== undefined && typeof location.path === 'string' ? location.path : undefined
+      if (path !== undefined && isAbsolute(path)) {
+        const directory = resolve(dirname(path))
+        if (basename(directory) === segment && isInside(root, directory)) candidates.push(directory)
+      }
+    } catch {
+      // A backend without working diagnostics falls through to the layout scan.
+    }
+  }
+
+  const conventional = conventionalSessionDir(root, header, id)
+  if (isInside(root, conventional)) candidates.push(conventional)
+
+  let projects = []
+  try {
+    projects = await readdir(root, { withFileTypes: true })
+  } catch (error) {
+    if (!isMissing(error)) {
+      throw new SessionPurgeError('SESSION_ROOT_UNREADABLE', `Could not read the session root "${root}": ${messageOf(error)}`, 500)
+    }
+  }
+  for (const project of projects) {
+    if (!project.isDirectory()) continue
+    const candidate = join(root, project.name, segment)
+    if (isInside(root, candidate)) candidates.push(candidate)
+  }
+
+  for (const candidate of candidates) {
+    let info
+    try {
+      info = await lstat(candidate)
+    } catch (error) {
+      if (isMissing(error)) continue
+      throw new SessionPurgeError('ARTIFACT_UNREADABLE', `Could not inspect "${candidate}": ${messageOf(error)}`, 500)
+    }
+    // A link that names this session's directory is refused, not skipped. A
+    // silent `continue` would leave `directory: null`, and the caller would then
+    // report a clean delete after clearing the accounting while the log is still
+    // reachable through the link — the exact "hidden but still on disk" state
+    // this plugin exists to prevent. Note that a Windows junction reports
+    // `isSymbolicLink() === false`, so this arm covers POSIX links and real
+    // Windows symlinks; junctions are caught by the `realpath` fence below.
+    if (info.isSymbolicLink()) {
+      throw new SessionPurgeError('ARTIFACT_SYMLINK', `Refusing to use symlinked session directory "${candidate}".`, 409)
+    }
+    if (!info.isDirectory()) continue
+    return candidate
+  }
+  return undefined
+}
+
+/**
+ * Final fence before a directory may be removed: exactly two segments below the
+ * root, the leaf named after the encoded id, not a symlink, and still inside the
+ * real root after resolution.
+ * @param {string} root - absolute persistence root.
+ * @param {string} directory - resolved session directory.
+ * @param {string} id - session identity.
+ * @returns {Promise<string>} the resolved absolute directory.
+ */
+async function assertRemovable(root, directory, id) {
+  const rootAbs = resolve(root)
+  const dirAbs = resolve(directory)
+  const rel = relative(rootAbs, dirAbs)
+  const parts = rel.split(sep).filter((part) => part !== '')
+  if (rel === '' || isAbsolute(rel) || parts.length !== 2 || parts[1] !== encodeSegment(id)) {
+    throw new SessionPurgeError('ARTIFACT_UNSAFE_PATH', `Refusing to remove "${dirAbs}": it is not a session directory under "${rootAbs}".`, 409)
+  }
+  const info = await lstat(dirAbs)
+  if (info.isSymbolicLink()) {
+    throw new SessionPurgeError('ARTIFACT_SYMLINK', `Refusing to remove symlinked directory "${dirAbs}".`, 409)
+  }
+  if (!info.isDirectory()) {
+    throw new SessionPurgeError('ARTIFACT_NOT_DIRECTORY', `Refusing to remove "${dirAbs}": not a directory.`, 409)
+  }
+  let realRoot
+  let realDir
+  try {
+    realRoot = await realpath(rootAbs)
+    realDir = await realpath(dirAbs)
+  } catch (error) {
+    throw new SessionPurgeError('ARTIFACT_UNREADABLE', `Could not resolve "${dirAbs}": ${messageOf(error)}`, 500)
+  }
+  const realRel = relative(realRoot, realDir)
+  if (realRel === '' || isAbsolute(realRel) || realRel.split(sep).includes('..')) {
+    throw new SessionPurgeError('ARTIFACT_OUTSIDE_ROOT', `Refusing to remove "${dirAbs}": it resolves outside "${realRoot}".`, 409)
+  }
+  return dirAbs
+}
+
+/**
+ * Recursive byte size of one directory, bounded and best effort.
+ * @param {string} directory - absolute directory.
+ * @returns {Promise<number>} total size in bytes.
+ */
+async function directorySize(directory) {
+  let total = 0
+  let entries
+  try {
+    entries = await readdir(directory, { withFileTypes: true })
+  } catch {
+    return 0
+  }
+  for (const entry of entries) {
+    const path = join(directory, entry.name)
+    try {
+      if (entry.isDirectory()) total += await directorySize(path)
+      else if (entry.isFile()) total += (await stat(path)).size
+    } catch {
+      // A vanished entry contributes nothing.
+    }
+  }
+  return total
+}
+
+/* ------------------------------------------------------------------ */
+/* Metadata cleanup                                                    */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Drop pin/archive state and workspace membership. Display accounting only, so
+ * every failure is collected as a warning and never aborts the delete.
+ *
+ * The raw durable list (`record.sessionIds`) is used instead of the filtered
+ * `sessionIds` getter: the getter hides an id whose header is already gone,
+ * which would silently skip the detach and leave the slot behind.
+ *
+ * @param {object} ctx - host context.
+ * @param {string} id - session identity.
+ * @param {string[]} warnings - collected warnings.
+ * @returns {Promise<{unpinned: boolean, unarchived: boolean, detached: number}>}
+ */
+async function cleanWorkspace(ctx, id, warnings) {
+  const cleared = { unpinned: false, unarchived: false, detached: 0 }
+  const registry = service(ctx, 'workspaceRegistry')
+  if (registry === undefined) return cleared
+
+  // Membership is read FIRST: `unpinSession` / `unarchiveSession` resolve
+  // without writing for an id that is not in the set, so "did not throw" is not
+  // evidence that anything was cleared. Reporting a no-op as a cleanup would
+  // also make every unknown id look like a ghost and hide `SESSION_NOT_FOUND`.
+  try {
+    if (typeof registry.unpinSession === 'function' && includes(registry, 'pinnedSessionIds', id)) {
+      await registry.unpinSession(id)
+      cleared.unpinned = true
+    }
+  } catch (error) {
+    warnings.push({ code: 'WORKSPACE_UNPINSESSION_FAILED', message: `unpinSession failed for "${id}": ${messageOf(error)}` })
+  }
+
+  try {
+    if (typeof registry.unarchiveSession === 'function' && includes(registry, 'archivedSessionIds', id)) {
+      await registry.unarchiveSession(id)
+      cleared.unarchived = true
+    }
+  } catch (error) {
+    warnings.push({ code: 'WORKSPACE_UNARCHIVESESSION_FAILED', message: `unarchiveSession failed for "${id}": ${messageOf(error)}` })
+  }
+
+  if (typeof registry.list !== 'function') return cleared
+  let entities
+  try {
+    entities = registry.list()
+  } catch (error) {
+    warnings.push({ code: 'WORKSPACE_LIST_FAILED', message: `Workspaces could not be listed: ${messageOf(error)}` })
+    return cleared
+  }
+  for (const entity of entities) {
+    let ids
+    try {
+      ids = entity?.record?.sessionIds ?? entity?.sessionIds
+    } catch {
+      continue
+    }
+    if (!Array.isArray(ids) || !ids.includes(id)) continue
+    try {
+      await entity.detachSession(id)
+      cleared.detached += 1
+    } catch (error) {
+      warnings.push({ code: 'WORKSPACE_DETACH_FAILED', message: `Workspace membership could not be removed: ${messageOf(error)}` })
+    }
+  }
+  return cleared
+}
+
+/** Test seam: the workspace cleanup, reachable without a full host context. */
+export const cleanWorkspaceForTest = cleanWorkspace
+
+/**
+ * Remove the projection-cache document through the live storage domain (so the
+ * in-memory table and the file agree) and then unlink the document plus any
+ * `.bak.*` siblings the table does not own.
+ * @param {object} ctx - host context.
+ * @param {string} id - session identity.
+ * @param {string[]} warnings - collected warnings.
+ */
+async function cleanProjectionCache(ctx, id, warnings) {
+  const domain = service(ctx, 'storageDomain')
+  if (domain !== undefined && typeof domain.get === 'function') {
+    try {
+      const table = domain.get('session_projcache')?.table?.('sessions')
+      if (table !== undefined && typeof table.delete === 'function') await table.delete(id)
+    } catch (error) {
+      warnings.push({ code: 'PROJECTION_CACHE_DELETE_FAILED', message: `Projection cache record could not be deleted: ${messageOf(error)}` })
+    }
+  }
+
+  const directory = join(dshHome(), ...PROJ_CACHE_DIR)
+  let names
+  try {
+    names = await readdir(directory)
+  } catch (error) {
+    if (isMissing(error)) return
+    warnings.push({ code: 'PROJECTION_CACHE_READ_FAILED', message: `Projection cache directory could not be read: ${messageOf(error)}` })
+    return
+  }
+  const primary = `${id}.json`
+  const backupPrefix = `${primary}.bak.`
+  for (const name of names) {
+    if (name !== primary && !name.startsWith(backupPrefix)) continue
+    try {
+      await unlink(join(directory, name))
+    } catch (error) {
+      if (isMissing(error)) continue
+      warnings.push({ code: 'PROJECTION_CACHE_UNLINK_FAILED', message: `Projection cache file "${name}" could not be removed: ${messageOf(error)}` })
+    }
+  }
+}
+
+/**
+ * Delete every scheduled task bound to one session, through the schedule
+ * service's public `edit` verb.
+ * @param {object} ctx - host context.
+ * @param {string} id - session identity.
+ * @param {string[]} warnings - collected warnings.
+ */
+async function cleanSchedules(ctx, id, warnings) {
+  const schedule = service(ctx, 'schedule')
+  if (schedule === undefined || typeof schedule.catalog !== 'function' || typeof schedule.edit !== 'function') return
+  let tasks
+  try {
+    tasks = await schedule.catalog()
+  } catch (error) {
+    warnings.push({ code: 'SCHEDULE_READ_FAILED', message: `Scheduled tasks could not be inspected: ${messageOf(error)}` })
+    return
+  }
+  if (!Array.isArray(tasks)) return
+  for (const task of tasks) {
+    if (task === null || typeof task !== 'object' || typeof task.id !== 'string') continue
+    const bound = new Set()
+    if (Array.isArray(task.involvedSessionIds)) for (const value of task.involvedSessionIds) bound.add(value)
+    if (typeof task.targetSessionId === 'string') bound.add(task.targetSessionId)
+    if (typeof task.target?.sessionId === 'string') bound.add(task.target.sessionId)
+    if (!bound.has(id)) continue
+    try {
+      await schedule.edit({ id: task.id, action: 'delete' })
+    } catch (error) {
+      warnings.push({ code: 'SCHEDULE_DELETE_FAILED', message: `Scheduled task "${task.id}" could not be deleted: ${messageOf(error)}` })
+    }
+  }
+}
+
+/**
+ * Remove the session-scoped spill directories (full oversized tool output).
+ *
+ * The local spill backend's default root is **per process**
+ * (`<tmpdir>/dsh-spill-XXXXXX`), so the active root alone would miss files a
+ * previous DSH run left behind. Every root the backend could have used is
+ * therefore swept: the composed store's `root`, plus each `<tmpdir>/dsh-spill-*`
+ * directory that matches the backend's own default-root naming. The discovery
+ * shape is deliberately exact — `dsh-spill-` plus the six characters `mkdtemp`
+ * appends — because the backend's own startup sweep refuses to treat a
+ * differently shaped `dsh-spill-…` directory as one of its roots. Only the exact
+ * `session-<sha256(sessionId)[0:12]>` child is touched inside each root.
+ *
+ * @param {object} ctx - host context.
+ * @param {string} id - session identity.
+ * @param {string[]} warnings - collected warnings.
+ */
+async function cleanSpill(ctx, id, warnings) {
+  /** @type {Set<string>} */
+  const roots = new Set()
+
+  const store = service(ctx, 'spillStore')
+  if (store !== undefined && typeof store.root === 'string' && isAbsolute(store.root)) roots.add(store.root)
+
+  try {
+    const base = tmpdir()
+    for (const entry of await readdir(base, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue
+      if (!/^dsh-spill-[A-Za-z0-9]{6}$/.test(entry.name)) continue
+      roots.add(join(base, entry.name))
+    }
+  } catch {
+    // An unreadable temp directory only narrows the sweep to the active root.
+  }
+
+  if (roots.size === 0) return
+  const leaf = `session-${createHash('sha256').update(id).digest('hex').slice(0, 12)}`
+
+  for (const root of roots) {
+    const directory = join(root, leaf)
+    if (!isInside(root, directory)) continue
+    let info
+    try {
+      info = await lstat(directory)
+    } catch (error) {
+      if (isMissing(error)) continue
+      warnings.push({ code: 'SPILL_READ_FAILED', message: `Spill directory could not be inspected: ${messageOf(error)}` })
+      continue
+    }
+    if (info.isSymbolicLink() || !info.isDirectory()) {
+      warnings.push({ code: 'SPILL_SKIPPED', message: `Spill path "${directory}" is not a real directory; skipped.` })
+      continue
+    }
+    try {
+      await rm(directory, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 })
+    } catch (error) {
+      warnings.push({ code: 'SPILL_DELETE_FAILED', message: `Spill directory could not be deleted: ${messageOf(error)}` })
+    }
+  }
+}
+
+/**
+ * Ask a composed full-text search backend to reconcile its derived index once.
+ * The seam has no deletion verb, but every search starts with one corpus
+ * reconciliation and drops rows whose session log is gone.
+ * @param {object} ctx - host context.
+ */
+async function reconcileSearchIndex(ctx) {
+  const query = service(ctx, 'sessionQuery')
+  if (query === undefined || typeof query.searchSessions !== 'function') return
+  try {
+    await query.searchSessions({ query: 'dsh-session-wipe', limit: 1 })
+  } catch {
+    // A disabled or uncomposed backend declines; that must never fail the delete.
+  }
+}
+
+/**
+ * Release a session that this process still holds, so its log can be removed.
+ *
+ * Order matters: cancel the turn first (so nothing wakes and rewrites the log),
+ * then drop the live catalog entry through the store's own detach capability,
+ * then wait for the catalog to actually report the session gone.
+ *
+ * @param {object} ctx - host context.
+ * @param {string} id - session identity.
+ * @returns {Promise<{released: boolean, notes: string[]}>}
+ */
+export async function releaseResident(ctx, id) {
+  const notes = []
+  const agents = service(ctx, 'agents')
+  if (agents !== undefined && typeof agents.get === 'function') {
+    let agent
+    try {
+      agent = agents.get(id)
+    } catch {
+      agent = undefined
+    }
+    if (agent !== undefined && typeof agent.cancel === 'function') {
+      try {
+        await Promise.race([
+          Promise.resolve().then(() => agent.cancel({ kind: 'user' })),
+          new Promise((settle) => setTimeout(settle, 1500)),
+        ])
+        notes.push('turn cancelled')
+      } catch (error) {
+        notes.push(`cancel threw: ${messageOf(error)}`)
+      }
+    }
+  }
+
+  const sessions = service(ctx, 'sessions')
+  if (sessions === undefined) {
+    notes.push('session store unavailable')
+    return { released: false, notes }
+  }
+
+  try {
+    const live = typeof sessions.get === 'function' ? sessions.get(id) : undefined
+    if (live === undefined) {
+      notes.push('already-not-loaded')
+    } else if (typeof sessions.liveEntryFor === 'function') {
+      const entry = sessions.liveEntryFor(live)
+      if (entry !== undefined && typeof entry.detach === 'function') {
+        entry.detach()
+        notes.push('entry detached')
+      } else if (typeof sessions.detachEntered === 'function') {
+        sessions.detachEntered(entry)
+        notes.push('entry detached')
+      } else {
+        notes.push('store exposes no detach capability')
+      }
+    } else if (typeof sessions.detachEntered === 'function') {
+      notes.push('store exposes no entry lookup')
+    } else {
+      notes.push('store exposes no detach capability')
+    }
+  } catch (error) {
+    notes.push(`detach threw: ${messageOf(error)}`)
+  }
+
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    if (!isResident(ctx, id)) return { released: true, notes }
+    await new Promise((settle) => setTimeout(settle, 100))
+  }
+  return { released: !isResident(ctx, id), notes }
+}
+
+/* ------------------------------------------------------------------ */
+/* Plan and execute                                                    */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Resolve everything a delete would touch, without writing anything.
+ * @param {object} ctx - host context.
+ * @param {string} id - session identity.
+ * @returns {Promise<object>} the plan.
+ */
+async function buildPlan(ctx, id) {
+  const persistence = service(ctx, 'sessionPersistence')
+  const registry = service(ctx, 'workspaceRegistry')
+  const root = sessionsRoot(persistence)
+
+  const rows = await storedHeaders(persistence)
+  const byId = new Map(rows.map((row) => [row.header.id, row]))
+  let target = byId.get(id)
+
+  if (target === undefined) {
+    let observed
+    try {
+      observed = await persistence?.stat?.(id)
+    } catch {
+      observed = undefined
+    }
+    if (observed !== undefined) target = { header: observed.header ?? observed }
+    if (target?.header?.id !== id) target = undefined
+  }
+
+  const descendants = target === undefined ? [] : collectDescendants(rows, id)
+  const ids = target === undefined ? [] : [id, ...descendants]
+
+  const targets = []
+  for (const targetId of ids) {
+    const row = byId.get(targetId)
+    const header = row?.header ?? (targetId === id ? target?.header : undefined) ?? { id: targetId }
+    let directory
+    if (target !== undefined) {
+      try {
+        directory = await resolveSessionDir(root, header, targetId, persistence)
+      } catch (error) {
+        if (error instanceof SessionPurgeError) throw error
+        directory = undefined
+      }
+    }
+    const activity = await activityOf(ctx, targetId)
+    targets.push({
+      id: targetId,
+      directory: directory ?? null,
+      missing: directory === undefined,
+      resident: isResident(ctx, targetId),
+      activity,
+      active: activity.length > 0,
+      sizeBytes: directory === undefined ? 0 : await directorySize(directory),
+    })
+  }
+
+  // The registry's pin/archive sets are lazy getters over persisted state, so a
+  // registry that has not finished loading throws instead of answering. A
+  // preview must never fail over a display-only fact.
+  const archived = includes(registry, 'archivedSessionIds', id)
+  const pinned = includes(registry, 'pinnedSessionIds', id)
+
+  return {
+    sessionId: id,
+    found: target !== undefined,
+    root,
+    // Any target counts, and the root id is checked directly as well: a session
+    // missing from persistence but still held in the store must not fall through
+    // to the ghost-cleanup path with its accounting rewritten underneath it.
+    pending: target === undefined ? false : await isPending(persistence, id),
+    resident: targets.some((row) => row.resident) || isResident(ctx, id),
+    residentIds: [...new Set([...targets.filter((row) => row.resident).map((row) => row.id), ...(isResident(ctx, id) ? [id] : [])])],
+    active: targets.some((row) => row.active),
+    activity: targets.flatMap((row) => row.activity.map((family) => ({ ...family, sessionId: row.id }))),
+    archived,
+    pinned,
+    sizeBytes: targets.reduce((sum, row) => sum + row.sizeBytes, 0),
+    targets,
+    descendants: targets.slice(1).map((row) => row.id),
+  }
+}
+
+/**
+ * Rename every resolved directory to a hidden sibling. Returns the quarantine
+ * records, or throws after restoring whatever it already moved.
+ * @param {Array<{id: string, directory: string}>} artifacts - validated directories.
+ * @returns {Promise<Array<{path: string, original: string, id: string}>>}
+ */
+async function quarantine(artifacts) {
+  /** @type {Array<{path: string, original: string, id: string}>} */
+  const moved = []
+  try {
+    for (const artifact of artifacts) {
+      const target = join(dirname(artifact.directory), `.${basename(artifact.directory)}.dsh-purge-${randomUUID()}`)
+      await rename(artifact.directory, target)
+      moved.push({ path: target, original: artifact.directory, id: artifact.id })
+    }
+    return moved
+  } catch (error) {
+    const rollback = []
+    for (const item of moved.reverse()) {
+      try {
+        await rename(item.path, item.original)
+      } catch (rollbackError) {
+        rollback.push(`${item.path}: ${messageOf(rollbackError)}`)
+      }
+    }
+    const suffix = rollback.length === 0 ? '' : ` Rollback also failed for ${rollback.join('; ')}.`
+    throw new SessionPurgeError('ARTIFACT_BUSY', `Could not quarantine a session directory: ${messageOf(error)}.${suffix}`, 409)
+  }
+}
+
+/**
+ * Ids whose delete is already running in this process, so two concurrent
+ * requests cannot quarantine the same directory twice.
+ */
+const inFlight = new Set()
+
+/**
+ * Delete one session tree.
+ *
+ * Every refusal is decided before the first mutation: `pending`, then both
+ * `activity` and `resident` are evaluated together and rejected together, so a
+ * request that will be refused never stopped work or detached an entry on its
+ * way there. Only after those answers are final does the mutation phase run:
+ * stop work (the waterfall needs the live agent) → release loaded entries →
+ * resolve and validate every directory → quarantine → metadata → purge.
+ *
+ * @param {object} ctx - host context.
+ * @param {string} id - session identity.
+ * @param {{force: boolean, stopActivity: boolean, includeDescendants: boolean}} options - request options.
+ * @returns {Promise<object>} the deletion report.
+ */
+export async function purgeSession(ctx, id, options) {
+  if (inFlight.has(id)) {
+    throw new SessionPurgeError('DELETE_IN_PROGRESS', `Session "${id}" is already being deleted.`, 409)
+  }
+  inFlight.add(id)
+  try {
+    return await runPurge(ctx, id, options)
+  } finally {
+    inFlight.delete(id)
+  }
+}
+
+/**
+ * @param {object} ctx - host context.
+ * @param {string} id - session identity.
+ * @param {{force: boolean, stopActivity: boolean, includeDescendants: boolean}} options - request options.
+ * @returns {Promise<object>} the deletion report.
+ */
+async function runPurge(ctx, id, options) {
+  const warnings = []
+  const scopeOf = (plan) => (options.includeDescendants ? plan.targets : plan.targets.slice(0, 1))
+  let plan = await buildPlan(ctx, id)
+  let released = false
+  let stopped = false
+
+  const scopedRows = scopeOf(plan)
+  const pendingTargets = await pendingIds(service(ctx, 'sessionPersistence'), scopedRows.map((row) => row.id))
+  if (plan.pending || pendingTargets.length > 0) {
+    const named = [...new Set([...(plan.pending ? [id] : []), ...pendingTargets])]
+    throw new SessionPurgeError(
+      'SESSION_PENDING',
+      `Session${named.length === 1 ? '' : 's'} ${named.map((value) => `"${value}"`).join(', ')} still ha${named.length === 1 ? 's' : 've'} an unmaterialized write handle. Retry once the first turn settles.`,
+      409,
+      { sessionIds: named },
+    )
+  }
+
+  // BOTH refusals are decided BEFORE the first mutation. If a request will be
+  // rejected, it must leave the host exactly as it found it: stopping work or
+  // detaching a live entry on the way to a SESSION_LOADED / SESSION_ACTIVE
+  // refusal would break that promise.
+  const scopeIds = (value) => (options.includeDescendants
+    ? value.residentIds
+    : value.residentIds.filter((residentId) => residentId === id))
+  const pendingRefusals = []
+  if (scopedRows.some((row) => row.active)) {
+    pendingRefusals.push({ code: 'SESSION_ACTIVE', need: 'stopActivity' })
+  }
+  if (scopeIds(plan).length > 0) {
+    pendingRefusals.push({ code: 'SESSION_LOADED', need: 'force' })
+  }
+  for (const refusal of pendingRefusals) {
+    if (options[refusal.need] === true) continue
+    if (refusal.code === 'SESSION_ACTIVE') {
+      throw new SessionPurgeError(
+        'SESSION_ACTIVE',
+        `Session "${id}" still has work in progress. Tick "Stop its running work" to stop it and delete anyway.`,
+        409,
+        { activity: plan.activity },
+      )
+    }
+    const residentIds = scopeIds(plan)
+    throw new SessionPurgeError(
+      'SESSION_LOADED',
+      `Session${residentIds.length === 1 ? '' : 's'} ${residentIds.map((value) => `"${value}"`).join(', ')} still loaded in this DSH process. Tick "Release it from memory" to delete now, or restart DSH and delete without opening ${residentIds.length === 1 ? 'it' : 'them'}.`,
+      409,
+      { sessionIds: residentIds },
+    )
+  }
+
+  // Now the mutations are allowed: stop work first (the waterfall needs the
+  // live agent), then release the still-loaded entries.
+  if (scopeOf(plan).some((row) => row.active)) {
+    const activeIds = scopeOf(plan).filter((row) => row.active).map((row) => row.id)
+    for (const activeId of activeIds) await stopActivity(ctx, activeId)
+    for (let attempt = 0; attempt < 12; attempt += 1) {
+      const stillActive = []
+      for (const activeId of activeIds) if ((await activityOf(ctx, activeId)).length > 0) stillActive.push(activeId)
+      if (stillActive.length === 0) break
+      await new Promise((settle) => setTimeout(settle, 250))
+    }
+    plan = await buildPlan(ctx, id)
+    if (scopeOf(plan).some((row) => row.active)) {
+      throw new SessionPurgeError(
+        'SESSION_STILL_ACTIVE',
+        `Session "${id}" is still running work after a stop request. Retry once it settles.`,
+        409,
+        { activity: plan.activity },
+      )
+    }
+    stopped = true
+  }
+
+  const residentIds = scopeIds(plan)
+  if (residentIds.length > 0) {
+    for (const residentId of residentIds) {
+      const release = await releaseResident(ctx, residentId)
+      if (!release.released) {
+        throw new SessionPurgeError(
+          'SESSION_RELEASE_FAILED',
+          `Session "${residentId}" could not be released from memory (${release.notes.join('; ')}). Close its tab and retry, or restart DSH.`,
+          409,
+        )
+      }
+    }
+    released = true
+    plan = await buildPlan(ctx, id)
+  }
+
+  if (!plan.found && plan.targets.every((row) => row.missing)) {
+    // Nothing on disk and no header: still clear any leftover accounting so the
+    // row does not survive as an unremovable ghost.
+    const cleared = await cleanWorkspace(ctx, id, warnings)
+    await cleanProjectionCache(ctx, id, warnings)
+    const ghost = cleared.unpinned || cleared.unarchived || cleared.detached > 0
+    if (!ghost) {
+      throw new SessionPurgeError('SESSION_NOT_FOUND', `Session "${id}" was not found.`, 404)
+    }
+    try {
+      ctx.emit('api-session/removed', id)
+    } catch (error) {
+      warnings.push({ code: 'REMOVED_EMIT_FAILED', message: `Removal broadcast failed for "${id}": ${messageOf(error)}` })
+    }
+    return {
+      sessionId: id,
+      deleted: [],
+      cleaned: [id],
+      failed: [],
+      cleanupOnly: true,
+      partial: false,
+      warnings,
+      released,
+      stopped,
+    }
+  }
+
+  const rows = scopeOf(plan)
+
+  // Validate every removable directory BEFORE moving anything: one refusal
+  // leaves the whole request untouched.
+  const artifacts = []
+  for (const row of rows) {
+    if (row.directory === null) continue
+    const directory = await assertRemovable(plan.root, row.directory, row.id)
+    artifacts.push({ id: row.id, directory })
+  }
+
+  // A stored session whose directory could not be resolved is NOT a delete.
+  // Clearing its accounting here would hide the row while its log stays on
+  // disk — the failure this plugin exists to prevent — so it is reported as a
+  // refusal instead of a silent success.
+  if (artifacts.length === 0 && plan.found) {
+    throw new SessionPurgeError(
+      'ARTIFACT_NOT_RESOLVED',
+      `Session "${id}" is recorded but its log directory could not be resolved under "${plan.root}". Nothing was changed.`,
+      409,
+      { sessionIds: rows.map((row) => row.id) },
+    )
+  }
+
+  const quarantined = await quarantine(artifacts)
+
+  const report = {
+    sessionId: id,
+    deleted: [],
+    cleaned: [],
+    failed: [],
+    warnings,
+    released,
+    stopped,
+  }
+
+  /** Ids whose accounting changed; a Set so one id is reported and broadcast once. */
+  const cleanedIds = new Set()
+  /** Ids whose directory this request actually quarantined. */
+  const quarantinedIds = new Set(quarantined.map((item) => item.id))
+
+  for (const row of rows) {
+    // A row whose directory could not be resolved may still have its log on
+    // disk. Clearing its accounting would hide the row while the log survives —
+    // the one failure this plugin exists to prevent — so it is reported instead
+    // of being counted as cleaned. (The root-only case is already refused above
+    // by ARTIFACT_NOT_RESOLVED; this covers a subagent in a mixed tree.)
+    if (!quarantinedIds.has(row.id)) {
+      warnings.push({
+        code: 'ARTIFACT_UNRESOLVED',
+        message: `Session "${row.id}" is recorded but its log directory could not be resolved; its accounting was left untouched.`,
+      })
+      report.failed.push({ id: row.id, code: 'ARTIFACT_UNRESOLVED', message: 'log directory could not be resolved' })
+      continue
+    }
+    const cleared = await cleanWorkspace(ctx, row.id, warnings)
+    await cleanProjectionCache(ctx, row.id, warnings)
+    await cleanSchedules(ctx, row.id, warnings)
+    await cleanSpill(ctx, row.id, warnings)
+    if (cleared.unpinned || cleared.unarchived || cleared.detached > 0) cleanedIds.add(row.id)
+  }
+  report.cleaned = [...cleanedIds]
+
+  for (const item of quarantined) {
+    try {
+      await rm(item.path, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 })
+      report.deleted.push(item.id)
+    } catch (error) {
+      warnings.push({
+        code: 'ARTIFACT_LEAK',
+        message: `Session data at "${item.path}" could not be removed: ${messageOf(error)}`,
+        path: item.path,
+      })
+      report.failed.push({ id: item.id, code: 'PURGE_FAILED', message: messageOf(error) })
+    }
+  }
+
+  await reconcileSearchIndex(ctx)
+
+  // Tell every connected surface to drop the row. `api-session/removed` is a
+  // declared host event the remote layer forwards to clients. The Set keeps one
+  // broadcast per id even when it is both deleted and cleaned.
+  for (const item of new Set([...report.deleted, ...report.cleaned])) {
+    try {
+      ctx.emit('api-session/removed', item)
+    } catch (error) {
+      warnings.push({ code: 'REMOVED_EMIT_FAILED', message: `Removal broadcast failed for "${item}": ${messageOf(error)}` })
+    }
+  }
+
+  // A quarantined directory the purge could not remove is a partial failure,
+  // not a success: the caller must be able to say so.
+  report.partial = report.failed.length > 0
+
+  for (const warning of warnings) ctx.logger?.warn?.(`[session-wipe] ${warning.code}: ${warning.message}`)
+
+  return report
+}
+
+/* ------------------------------------------------------------------ */
+/* Settings                                                            */
+/* ------------------------------------------------------------------ */
+
+/** @returns {string} absolute path to the plugin settings file. */
+function settingsPath() {
+  return join(dshHome(), ...SETTINGS_FILE)
+}
+
+/**
+ * Read the persisted plugin settings. Missing or unreadable files fall back to
+ * `{ language: 'auto' }`.
+ * @returns {Promise<{language: 'auto' | 'tr'}>}
+ */
+export async function readSettings() {
+  try {
+    const raw = await readFile(settingsPath(), 'utf8')
+    const parsed = JSON.parse(raw)
+    const language = typeof parsed?.language === 'string' && LANGUAGES.has(parsed.language)
+      ? /** @type {'auto' | 'tr'} */ (parsed.language)
+      : 'auto'
+    return { language }
+  } catch {
+    return { language: 'auto' }
+  }
+}
+
+/**
+ * Persist the plugin display language under `DSH_HOME`, so the choice survives
+ * Electron restarts where the local port (and `localStorage` origin) changes.
+ * @param {{language?: unknown}} patch - settings update.
+ * @returns {Promise<{language: 'auto' | 'tr'}>}
+ */
+export async function writeSettings(patch) {
+  const language = patch?.language
+  if (typeof language !== 'string' || !LANGUAGES.has(language)) {
+    throw new SessionPurgeError('INVALID_LANGUAGE', 'language must be "auto" or "tr".', 400)
+  }
+  const path = settingsPath()
+  await mkdir(dirname(path), { recursive: true })
+  await writeFile(path, JSON.stringify({ language, updatedAt: new Date().toISOString() }), 'utf8')
+  return { language: /** @type {'auto' | 'tr'} */ (language) }
+}
+
+/* ------------------------------------------------------------------ */
+/* Route                                                               */
+/* ------------------------------------------------------------------ */
+
+/** @param {number} status @param {unknown} payload @returns {Response} */
+function json(status, payload) {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': 'no-store',
+    },
+  })
+}
+
+/**
+ * Validate the request envelope.
+ * @param {unknown} body - parsed JSON body.
+ * @returns {{action: 'get-settings'} | {action: 'set-settings', language: string} | {action: 'preview' | 'delete', sessionId: string, force: boolean, stopActivity: boolean, includeDescendants: boolean}}
+ */
+function readEnvelope(body) {
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+    throw new SessionPurgeError('INVALID_REQUEST', 'The request body must be a JSON object.', 400)
+  }
+  const value = /** @type {Record<string, unknown>} */ (body)
+  const action = value.action
+  if (action === 'get-settings') return { action }
+  if (action === 'set-settings') {
+    const language = value.language
+    if (typeof language !== 'string' || !LANGUAGES.has(language)) {
+      throw new SessionPurgeError('INVALID_LANGUAGE', 'language must be "auto" or "tr".', 400)
+    }
+    return { action, language }
+  }
+  if (action !== 'preview' && action !== 'delete') {
+    throw new SessionPurgeError('INVALID_ACTION', 'action must be "preview", "delete", "get-settings" or "set-settings".', 400)
+  }
+  const sessionId = value.sessionId
+  if (typeof sessionId !== 'string' || !SESSION_ID.test(sessionId)) {
+    throw new SessionPurgeError(
+      'INVALID_SESSION_ID',
+      'sessionId must be 1-200 characters of letters, digits, dot, underscore or hyphen, and start with a letter or digit.',
+      400,
+    )
+  }
+  if (action === 'delete' && value.confirm !== true) {
+    throw new SessionPurgeError('CONFIRMATION_REQUIRED', 'Set confirm to true to delete a session.', 400)
+  }
+  return {
+    action,
+    sessionId,
+    force: value.force === true,
+    stopActivity: value.stopActivity === true,
+    includeDescendants: value.includeDescendants !== false,
+  }
+}
+
+/**
+ * Handle one request on the owner-only channel.
+ * @param {object} ctx - host context.
+ * @param {Request} request - authenticated request.
+ * @returns {Promise<Response>}
+ */
+async function handleRequest(ctx, request) {
+  // Measure the body itself. `content-length` is absent on a chunked request,
+  // so a header-only check is trivially bypassed; the buffered carrier has
+  // already materialized the text by the time this runs.
+  let text
+  try {
+    text = await request.text()
+  } catch {
+    return json(400, { ok: false, error: { code: 'INVALID_BODY', message: 'The request body could not be read.' } })
+  }
+  if (Buffer.byteLength(text, 'utf8') > MAX_BODY_BYTES) {
+    return json(413, { ok: false, error: { code: 'BODY_TOO_LARGE', message: 'The request body is too large.' } })
+  }
+
+  let body
+  try {
+    body = JSON.parse(text)
+  } catch {
+    return json(400, { ok: false, error: { code: 'INVALID_JSON', message: 'The request body must be JSON.' } })
+  }
+
+  let envelope
+  try {
+    envelope = readEnvelope(body)
+  } catch (error) {
+    if (error instanceof SessionPurgeError) {
+      return json(error.status, { ok: false, error: { code: error.code, message: error.message } })
+    }
+    return json(400, { ok: false, error: { code: 'INVALID_REQUEST', message: messageOf(error) } })
+  }
+
+  try {
+    if (envelope.action === 'get-settings') {
+      return json(200, { ok: true, data: await readSettings() })
+    }
+    if (envelope.action === 'set-settings') {
+      return json(200, { ok: true, data: await writeSettings({ language: envelope.language }) })
+    }
+    if (envelope.action === 'preview') {
+      const plan = await buildPlan(ctx, envelope.sessionId)
+      return json(200, {
+        ok: true,
+        data: {
+          ...plan,
+          // What the dialog renders as switches. `resident` is still returned
+          // for the warning line; these two name the action each switch takes.
+          needsRelease: plan.resident,
+          needsStop: plan.active,
+        },
+      })
+    }
+    const report = await purgeSession(ctx, envelope.sessionId, envelope)
+    return json(200, { ok: true, data: report })
+  } catch (error) {
+    if (error instanceof SessionPurgeError) {
+      return json(error.status, {
+        ok: false,
+        error: {
+          code: error.code,
+          message: error.message,
+          ...(error.details === undefined ? {} : { details: error.details }),
+        },
+      })
+    }
+    ctx.logger?.error?.(`[session-wipe] unexpected failure: ${error instanceof Error ? error.stack : String(error)}`)
+    return json(500, {
+      ok: false,
+      error: { code: 'INTERNAL_ERROR', message: `The session could not be deleted: ${messageOf(error)}` },
+    })
+  }
+}
+
+/**
+ * Mount the route on the shared owner-only `/api` channel.
+ * @param {object} ctx - host context.
+ */
+export function apply(ctx) {
+  ctx.effect(
+    () => ctx.connection.fetch.register({
+      path: ROUTE_PATH,
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: (request) => handleRequest(ctx, request),
+    }),
+    `[session-wipe] ${ROUTE_PATH} route`,
+  )
+}

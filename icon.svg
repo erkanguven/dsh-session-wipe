@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Session wipe">
+  <defs>
+    <linearGradient id="dspurge-body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5b8cff"/>
+      <stop offset="1" stop-color="#2f5fd6"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#101418"/>
+  <path d="M23 15.5a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3V19h6.5a2.5 2.5 0 0 1 0 5h-35a2.5 2.5 0 0 1 0-5H19v-3.5Zm3.5 1.5h11v2h-11v-2Z" fill="url(#dspurge-body)"/>
+  <path d="M15.5 27h33l-2.6 21.4A6 6 0 0 1 39.9 54H24.1a6 6 0 0 1-6-5.6L15.5 27Z" fill="none" stroke="url(#dspurge-body)" stroke-width="3.5" stroke-linejoin="round"/>
+  <path d="M26 33.5v13M32 33.5v13M38 33.5v13" stroke="#5b8cff" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M47 8.5l1.9 4.6 4.6 1.9-4.6 1.9L47 21.5l-1.9-4.6-4.6-1.9 4.6-1.9L47 8.5Z" fill="#ffd166"/>
+</svg>
