@@ -1,4 +1,6 @@
-﻿import { encodeSegment, projectKey, isInside, collectDescendants, conventionalSessionDir, sessionsRoot } from '../index.js'
+﻿import { join } from 'node:path'
+import { platform } from 'node:process'
+import { encodeSegment, projectKey, isInside, collectDescendants, conventionalSessionDir, sessionsRoot } from '../index.js'
 
 const fail = []
 const eq = (name, got, want) => { if (got !== want) fail.push(`${name}: got ${JSON.stringify(got)} want ${JSON.stringify(want)}`) }
@@ -12,14 +14,14 @@ eq('encode colon', encodeSegment('C:'), 'C~003A')
 eq('projectKey real', projectKey('C:\\Users\\alice\\Documents\\deepseek-harness\\default-workspace'), '--C-Users-alice-Documents-deepseek-harness-default-workspace--')
 eq('projectKey posix', projectKey('/home/a/b'), '--home-a-b--')
 
-const root = 'C:\\Users\\alice\\.dsh\\sessions'
-eq('inside ok', isInside(root, root + '\\--proj--\\session-1'), true)
+const root = platform === 'win32' ? 'C:\\Users\\alice\\.dsh\\sessions' : '/home/alice/.dsh/sessions'
+eq('inside ok', isInside(root, join(root, '--proj--', 'session-1')), true)
 eq('inside self', isInside(root, root), false)
-eq('inside escape', isInside(root, root + '\\..\\evil'), false)
+eq('inside escape', isInside(root, join(root, '..', 'evil')), false)
 
 eq('conventional', conventionalSessionDir(root, { cwd: 'C:\\Users\\alice\\Documents\\deepseek-harness\\default-workspace' }, 'session-1'),
-   root + '\\--C-Users-alice-Documents-deepseek-harness-default-workspace--\\session-1')
-eq('conventional nocwd', conventionalSessionDir(root, {}, 'session-1'), root + '\\_no-cwd\\session-1')
+   join(root, '--C-Users-alice-Documents-deepseek-harness-default-workspace--', 'session-1'))
+eq('conventional nocwd', conventionalSessionDir(root, {}, 'session-1'), join(root, '_no-cwd', 'session-1'))
 
 const rows = [
   { header: { id: 'a' } },
@@ -30,8 +32,8 @@ const rows = [
 ]
 eq('cascade', JSON.stringify(collectDescendants(rows, 'a')), JSON.stringify(['b', 'd', 'c']))
 
-const rooted = sessionsRoot({ root: 'C:\\Users\\alice\\.dsh\\sessions' })
-eq('root from service', rooted, 'C:\\Users\\alice\\.dsh\\sessions')
+const rooted = sessionsRoot({ root })
+eq('root from service', rooted, root)
 
 if (fail.length) { console.error('FAIL'); for (const f of fail) console.error(' - ' + f); process.exit(1) }
 console.log('all host path assertions passed')

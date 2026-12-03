@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs'
 
 const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
 
-const table = source.match(/const MESSAGES = \{[\s\S]*?\n    \}\n/)
+const table = source.match(/const MESSAGES = \{[\s\S]*?\r?\n    \}\r?\n/)
 if (table === null) throw new Error('MESSAGES table not found')
 const MESSAGES = eval(`(${table[0].trim().replace(/^const MESSAGES = /, '').replace(/;$/, '')})`)
 
