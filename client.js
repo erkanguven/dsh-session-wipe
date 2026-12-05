@@ -474,6 +474,12 @@ window.__ModuleLoader__.load({
         call({ action: 'delete', sessionId, confirm: true, force, stopActivity: stop })
           .then((report) => {
             requestStore.set(null)
+            const removedIds = new Set([
+              sessionId,
+              ...(Array.isArray(report?.deleted) ? report.deleted : []),
+              ...(Array.isArray(report?.cleaned) ? report.cleaned : []),
+            ])
+            props.clearIfOpen?.(removedIds)
             // The Host already emits `api-session/removed` for every id it
             // touched, and the session controller forwards that into
             // `sessions.handleSessionRemoved`; replaying it here would apply the
@@ -729,6 +735,26 @@ window.__ModuleLoader__.load({
       // catalog exists; the dialog needs it to drop the row after a delete.
       const sessions = ctx.sessions
 
+      // Clear the main conversation view if the deleted session (or one of its
+      // deleted sub-sessions) is currently open or persisted as the active
+      // selection. `UiWorkspaceService.watchNavigation()` only auto-clears
+      // archived sessions, not removed ones, so without this the deleted
+      // session stays on screen until the user navigates away.
+      const clearIfOpen = (removedIds) => {
+        try {
+          const uiWorkspace = ctx.get?.('uiWorkspace')
+          if (uiWorkspace === undefined || typeof uiWorkspace.clearMain !== 'function') return
+          const activeId = uiWorkspace.mainReference?.sessionId
+          const selectedId = uiWorkspace.selection?.getSnapshot?.()?.sessionId
+          if ((typeof activeId === 'string' && removedIds.has(activeId))
+            || (typeof selectedId === 'string' && removedIds.has(selectedId))) {
+            uiWorkspace.clearMain()
+          }
+        } catch {
+          // The Host already committed; a failed view clear is not a failed delete.
+        }
+      }
+
       ctx.slots.inject('sidebar.workspaces.session.menu.item', () => ctx.slots.register(
         {
           name: 'sidebar.workspaces.session.menu.item',
@@ -750,7 +776,7 @@ window.__ModuleLoader__.load({
           id: 'session-wipe-confirm',
           order: 40,
           locale: NS,
-          inject: () => ({ sessions }),
+          inject: () => ({ sessions, clearIfOpen }),
         },
         PurgeDialog,
       ))
