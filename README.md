@@ -13,15 +13,15 @@ nothing is touched.
 
 See [`docs/DETAIL.md`](docs/DETAIL.md) for the exact scope, the staged safety
 sequence, the refusal codes, and the limitations.
-[Türkçe](docs/DETAIL.tr.md) · [中文](docs/DETAIL.zh.md)
+[Türkçe](docs/DETAIL.tr.md) · [中文](docs/DETAIL.zh.md) · Part of the [`erkanguven/deepseek-harness-docker`](https://github.com/erkanguven/deepseek-harness-docker) ecosystem.
 
 ## Compatibility
 
 | Component | Tested / Supported |
 | --- | --- |
-| **DeepSeek Harness (Desktop)** | Tested on `v0.2.2-rc.5` (`engines.dsh >=0.2.1-rc.3 <0.3.0-0`) |
-| **Node.js** | `>=22` (tested on `v24.22.1`) |
-| **Platform** | Windows (tested), macOS / Linux |
+| **DeepSeek Harness** | Tested on `v0.2.2-rc.5` & `v0.3.0-rc.2` (`engines.dsh >=0.2.1-rc.3 <0.4.0-0`) |
+| **Node.js** | `>=22` (tested on `v24.24.0`) |
+| **Platform** | Linux (Docker arm64), Windows, macOS |
 | **Dependencies** | Zero runtime npm dependencies |
 
 > Note: Releasing a session that is still loaded in memory relies on the Host's
