@@ -76,6 +76,13 @@ window.__ModuleLoader__.load({
         'settings.keeps': 'Files created in your workspace, shared attachments, and independent forked sessions.',
         'settings.noteLabel': 'Safety',
         'settings.note': 'No undo. A loaded session requires ticking “Release it from memory first”; running work requires ticking “Stop its running work”.',
+        'menu.deleteAll': 'Delete all sessions…',
+        'batch.title': 'Delete all sessions permanently?',
+        'batch.count': '{count} sessions in “{name}”',
+        'batch.confirm': 'Delete all ({count})',
+        'batch.busy': 'Deleting {done} / {total}…',
+        'batch.toastDeleted': '{count} sessions permanently deleted',
+        'batch.toastPartial': 'Deleted {done} / {total} sessions ({failed} failed)',
       },
       zh: {
         'menu.delete': '彻底删除…',
@@ -125,6 +132,13 @@ window.__ModuleLoader__.load({
         'settings.keeps': '会话在工作区里生成的文件、与其他会话共享的附件，以及独立的分支（fork）会话。',
         'settings.noteLabel': '安全提示',
         'settings.note': '操作不可撤销。仍驻留内存的会话需勾选「先从内存中释放」；正在运行的工作需勾选「先停止其正在运行的工作」。',
+        'menu.deleteAll': '彻底删除所有会话…',
+        'batch.title': '彻底删除所有会话？',
+        'batch.count': '「{name}」中的 {count} 个会话',
+        'batch.confirm': '全部彻底删除 ({count})',
+        'batch.busy': '正在删除 {done} / {total}…',
+        'batch.toastDeleted': '已彻底删除 {count} 个会话',
+        'batch.toastPartial': '已删除 {done} / {total} 个会话（{failed} 个失败）',
       },
       tr: {
         'menu.delete': 'Kalıcı olarak sil…',
@@ -174,6 +188,13 @@ window.__ModuleLoader__.load({
         'settings.keeps': 'Çalışma alanında oluşturulan proje dosyaları, diğer oturumlarla paylaşılan ekler ve bağımsız fork oturumları.',
         'settings.noteLabel': 'Güvenlik',
         'settings.note': 'Geri alınamaz. Bellekte açık olan oturum için “Önce bellekten serbest bırak”, çalışan işi varsa “Çalışan işini durdur” seçeneği gerekir.',
+        'menu.deleteAll': 'Tüm oturumları kalıcı sil…',
+        'batch.title': 'Tüm oturumlar kalıcı olarak silinsin mi?',
+        'batch.count': '“{name}” içindeki {count} oturum',
+        'batch.confirm': 'Tümünü kalıcı sil ({count})',
+        'batch.busy': 'Siliniyor {done} / {total}…',
+        'batch.toastDeleted': '{count} oturum kalıcı olarak silindi',
+        'batch.toastPartial': '{done} / {total} oturum silindi ({failed} başarısız)',
       },
     }
 
@@ -309,6 +330,7 @@ window.__ModuleLoader__.load({
 
     /** One pending purge request: `{sessionId, displayTitle, seq}` or null. */
     let requestStore = createStore(null)
+    let batchRequestStore = createStore(null)
 
     /**
      * Live notices and their dismissal timers, so unloading the plugin cannot
@@ -612,6 +634,144 @@ window.__ModuleLoader__.load({
             }, translate(t, 'dialog.confirm')))))
     }
 
+    /** Frame-wide batch confirmation dialog for deleting all sessions in a workspace. */
+    function BatchPurgeDialog(props) {
+      React.useSyncExternalStore(
+        (notify) => languageStore.subscribe(notify),
+        () => languageStore.getSnapshot(),
+      )
+      const request = React.useSyncExternalStore(
+        (notify) => batchRequestStore.subscribe(notify),
+        () => batchRequestStore.getSnapshot(),
+      )
+      const [acknowledged, setAcknowledged] = React.useState(false)
+      const [stop, setStop] = React.useState(true)
+      const [busy, setBusy] = React.useState(false)
+      const [progress, setProgress] = React.useState({ done: 0, total: 0 })
+      const [error, setError] = React.useState(null)
+
+      const seq = request?.seq ?? null
+
+      React.useEffect(() => {
+        if (seq === null) return undefined
+        setAcknowledged(false)
+        setStop(true)
+        setBusy(false)
+        setProgress({ done: 0, total: request.sessionIds.length })
+        setError(null)
+        return undefined
+      }, [seq])
+
+      React.useEffect(() => {
+        if (seq === null || typeof window === 'undefined') return undefined
+        const onKey = (event) => {
+          if (event.key !== 'Escape' || busy) return
+          batchRequestStore.set(null)
+        }
+        window.addEventListener('keydown', onKey)
+        return () => window.removeEventListener('keydown', onKey)
+      }, [seq, busy])
+
+      if (request === null) return null
+
+      const t = props.t
+      const total = request.sessionIds.length
+      const close = () => {
+        if (busy) return
+        batchRequestStore.set(null)
+      }
+
+      const confirm = async () => {
+        if (busy || !acknowledged || total === 0) return
+        setBusy(true)
+        setError(null)
+        const removedIds = new Set()
+        let done = 0
+        let failed = 0
+        let lastError = null
+        for (const id of request.sessionIds) {
+          try {
+            const report = await call({ action: 'delete', sessionId: id, confirm: true, force: true, stopActivity: stop })
+            removedIds.add(id)
+            if (Array.isArray(report?.deleted)) for (const d of report.deleted) removedIds.add(d)
+            if (Array.isArray(report?.cleaned)) for (const c of report.cleaned) removedIds.add(c)
+            done += 1
+          } catch (reason) {
+            failed += 1
+            lastError = reason?.message ?? String(reason)
+          }
+          setProgress({ done, total })
+        }
+        if (removedIds.size > 0) {
+          props.clearIfOpen?.(removedIds)
+          try {
+            props.sessions?.refresh?.()
+          } catch {
+            // Best-effort refresh after host commit.
+          }
+        }
+        if (failed === 0) {
+          batchRequestStore.set(null)
+          showToast(translate(t, 'batch.toastDeleted', { count: done }))
+        } else if (done > 0) {
+          batchRequestStore.set(null)
+          showToast(translate(t, 'batch.toastPartial', { done, total, failed }))
+        } else {
+          setBusy(false)
+          setError(lastError)
+        }
+      }
+
+      return h('div', { className: `${PREFIX}-root` },
+        h('div', { className: `${PREFIX}-mask`, onClick: close, 'aria-hidden': true }),
+        h('div', {
+          className: `${PREFIX}-dialog`,
+          role: 'alertdialog',
+          'aria-modal': 'true',
+          'aria-label': translate(t, 'batch.title'),
+        },
+          h('h2', { className: `${PREFIX}-title` }, translate(t, 'batch.title')),
+          h('p', { className: `${PREFIX}-lede` }, translate(t, 'batch.count', { count: total, name: request.workspaceTitle })),
+          h('p', { className: `${PREFIX}-note` }, translate(t, 'dialog.removes')),
+
+          h('label', { className: `${PREFIX}-check` },
+            h('input', {
+              type: 'checkbox',
+              checked: acknowledged,
+              disabled: busy,
+              onChange: (event) => setAcknowledged(event.target.checked),
+            }),
+            h('span', null, translate(t, 'dialog.ack'))),
+
+          h('label', { className: `${PREFIX}-check` },
+            h('input', {
+              type: 'checkbox',
+              checked: stop,
+              disabled: busy,
+              onChange: (event) => setStop(event.target.checked),
+            }),
+            h('span', null, translate(t, 'dialog.stop'))),
+
+          busy
+            ? h('p', { className: `${PREFIX}-status`, role: 'status' }, translate(t, 'batch.busy', { done: progress.done, total: progress.total }))
+            : null,
+          error !== null ? h('p', { className: `${PREFIX}-error`, role: 'alert' }, error) : null,
+
+          h('div', { className: `${PREFIX}-footer` },
+            h('button', {
+              type: 'button',
+              className: `${PREFIX}-btn ${PREFIX}-btn-ghost`,
+              disabled: busy,
+              onClick: close,
+            }, translate(t, 'dialog.cancel')),
+            h('button', {
+              type: 'button',
+              className: `${PREFIX}-btn ${PREFIX}-btn-danger`,
+              disabled: busy || !acknowledged || total === 0,
+              onClick: () => { void confirm() },
+            }, translate(t, 'batch.confirm', { count: total })))))
+    }
+
     /** Language selector shown on this plugin's page under Plugins. */
     function SettingsPanel(props) {
       const language = React.useSyncExternalStore(
@@ -676,6 +836,7 @@ window.__ModuleLoader__.load({
      */
     function apply(ctx) {
       requestStore = createStore(null)
+      batchRequestStore = createStore(null)
       languageStore = createStore('auto')
 
       // Load the persisted display language once on startup.
@@ -780,6 +941,48 @@ window.__ModuleLoader__.load({
         },
         PurgeDialog,
       ))
+
+      ctx.slots.inject('shell.overlay', () => ctx.slots.register(
+        {
+          name: 'shell.overlay',
+          id: 'session-wipe-batch-confirm',
+          order: 41,
+          locale: NS,
+          inject: () => ({ sessions, clearIfOpen }),
+        },
+        BatchPurgeDialog,
+      ))
+
+      ctx.inject(['contextMenus', 'workspaces'], (inner) => {
+        inner.effect(() => inner.contextMenus.register({
+          id: 'session-wipe.deleteAllSessions',
+          target: 'workspace',
+          order: 260,
+          resolve: ({ workspaceId, displayTitle }) => {
+            const snapshot = inner.workspaces?.list?.getSnapshot?.()
+            const row = snapshot?.items?.find((item) => item.workspaceId === workspaceId)
+            const members = Array.isArray(row?.sessionIds) ? row.sessionIds : []
+            const localeSeat = inner.get?.('locale')?.bind?.(NS)
+            const workspaceTitle = displayTitle || row?.title || workspaceId
+            return [{
+              id: 'deleteAllSessions',
+              label: translate(localeSeat, 'menu.deleteAll'),
+              icon: { key: 'workspace.delete' },
+              danger: true,
+              disabled: members.length === 0,
+              run: () => {
+                if (members.length === 0) return
+                batchRequestStore.set({
+                  workspaceId,
+                  workspaceTitle,
+                  sessionIds: [...members],
+                  seq: Date.now(),
+                })
+              },
+            }]
+          },
+        }), `${NS}: workspace delete-all menu action`)
+      })
 
       ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register(
         {
