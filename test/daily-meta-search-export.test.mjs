@@ -6,10 +6,11 @@ import {
   searchSessionsContent,
   exportSessionMarkdown,
   sessionMetaPath,
+  searchIndexPath,
   scanZstdFrames,
   foldForSearch,
 } from '../index.js'
-import { mkdtemp, mkdir, writeFile, rm, access } from 'node:fs/promises'
+import { mkdtemp, mkdir, writeFile, readFile, rm, access } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { zstdCompressSync } from 'node:zlib'
@@ -34,11 +35,11 @@ await mkdir(dirSub, { recursive: true })
 
 // Real DSH v4 multi-frame concatenated zstd log:
 // - Frame 1: session header (`type: "session"`, `version: 4`, no `title`)
-// - Frame 2: injected runtime context (`user/message`, `source.kind: "context"`) -> MUST NOT match search/export
-// - Frame 3: real human prompt (`user/message`, `source.kind: "user"`, `data.content` blocks, Turkish `İçerik` / `İSTANBUL`)
-// - Frame 4: real assistant turn step 1 (`assistant/message`, `data.message.content` with `reasoning`, `text`, `tool-call`)
-// - Frame 5: `tool/call` (duplicate callId) + `tool/result` (MUST NOT match search/export) + step 2 assistant text
-// - Trailing torn frame bytes simulating an active session mid-write -> MUST be tolerated
+// - Frame 2: system + injected runtime context + compact-checkpoint
+// - Frame 3: real human prompt (`user/message`, `source.kind: "user"`, Turkish `İçerik` / `İSTANBUL`)
+// - Frame 4: assistant step 1 (`reasoning` + `text` + `tool-call`)
+// - Frame 5: `tool/call` (duplicate callId) + `tool/result` + assistant step 2 text
+// - Trailing torn frame bytes simulating an active session mid-write
 const frame1 = zstdCompressSync(Buffer.from(
   JSON.stringify({ type: 'session', version: 4, id: 'session-v4-real', cwd: '/workspace', createdAt: 1700000000000 }) + '\n',
   'utf8',
@@ -57,13 +58,19 @@ const frame2 = zstdCompressSync(Buffer.from(
       time: 1700000002000,
       data: { source: { kind: 'runtime-context' }, content: [{ type: 'text', text: 'injected_context_noise_xyz' }] },
     }),
+    JSON.stringify({
+      type: 'user/message',
+      seq: 3,
+      time: 1700000002500,
+      data: { source: { kind: 'compact-checkpoint' }, content: [{ type: 'text', text: 'checkpoint_summary_only_export_xyz' }] },
+    }),
   ].join('\n') + '\n',
   'utf8',
 ))
 const frame3 = zstdCompressSync(Buffer.from(
   JSON.stringify({
     type: 'user/message',
-    seq: 3,
+    seq: 4,
     time: 1700000003000,
     data: {
       source: { kind: 'user' },
@@ -75,7 +82,7 @@ const frame3 = zstdCompressSync(Buffer.from(
 const frame4 = zstdCompressSync(Buffer.from(
   JSON.stringify({
     type: 'assistant/message',
-    seq: 4,
+    seq: 5,
     time: 1700000004000,
     data: {
       message: {
@@ -83,7 +90,7 @@ const frame4 = zstdCompressSync(Buffer.from(
         content: [
           { type: 'reasoning', text: 'internal_secret_reasoning_token_xyz' },
           { type: 'text', text: 'Mount dsh_sessions at /home/node/.dsh/sessions so container resets keep history.' },
-          { type: 'tool-call', id: 'call_1', name: 'run_command', arguments: '{"command":"ls"}' },
+          { type: 'tool-call', id: 'call_1', name: 'run_command', arguments: '{"command":"ls -la /home/node/.dsh"}' },
         ],
       },
     },
@@ -94,19 +101,19 @@ const frame5 = zstdCompressSync(Buffer.from(
   [
     JSON.stringify({
       type: 'tool/call',
-      seq: 5,
+      seq: 6,
       time: 1700000005000,
-      data: { callId: 'call_1', name: 'run_command', arguments: '{"command":"ls"}' },
+      data: { callId: 'call_1', name: 'run_command', arguments: '{"command":"ls -la /home/node/.dsh"}' },
     }),
     JSON.stringify({
       type: 'tool/result',
-      seq: 6,
+      seq: 7,
       time: 1700000006000,
-      data: { message: { toolCallId: 'call_1', content: [{ type: 'text', text: 'tool_result_noise_xyz' }] } },
+      data: { message: { toolCallId: 'call_1', content: [{ type: 'text', text: 'tool_result_noise_xyz total 12' }] } },
     }),
     JSON.stringify({
       type: 'assistant/message',
-      seq: 7,
+      seq: 8,
       time: 1700000007000,
       data: {
         message: {
@@ -160,6 +167,9 @@ const openFallbackEvents = [
 
 let locateSawHeaderObject = false
 let openClosed = false
+const nativePinned = new Set(['session-plain'])
+const pinSyncLog = []
+
 const persistence = {
   root,
   list: async () => [
@@ -175,7 +185,6 @@ const persistence = {
     if (id === 'session-virtual') return { header: { id, cwd: '/workspace', createdAt: 1700000012000 } }
     return undefined
   },
-  // Real DSH `locate(header)` expects a header object, NOT a string id!
   locate: (header) => {
     if (typeof header !== 'object' || header === null) throw new TypeError('expected header object')
     locateSawHeaderObject = true
@@ -194,6 +203,14 @@ const persistence = {
   },
 }
 
+const workspaceRegistry = {
+  get pinnedSessionIds() { return [...nativePinned] },
+}
+const workspaceController = {
+  pinSession: async ({ sessionId }) => { nativePinned.add(sessionId); pinSyncLog.push(`pin:${sessionId}`) },
+  unpinSession: async ({ sessionId }) => { nativePinned.delete(sessionId); pinSyncLog.push(`unpin:${sessionId}`) },
+}
+
 let route
 const ctx = {
   get(name) {
@@ -205,6 +222,8 @@ const ctx = {
       }
     }
     if (name === 'sessionPersistence') return persistence
+    if (name === 'workspaceRegistry') return workspaceRegistry
+    if (name === 'workspaceController') return workspaceController
     return undefined
   },
   emit: () => {},
@@ -225,87 +244,104 @@ async function post(body) {
 }
 
 try {
-  // 0. Multi-frame zstd scanner detects all 5 complete frames + torn tail
+  // 0. Multi-frame zstd scanner & Turkish folding
   const scanned = scanZstdFrames(multiFrameLog)
   eq('scanZstdFrames finds 5 complete frames', scanned.frames.length, 5)
   is('scanZstdFrames reports torn trailing frame', scanned.tornStart !== null)
   eq('foldForSearch handles Turkish İ', foldForSearch('İçerik İSTANBUL'), 'içerik istanbul')
 
-  // 1. Metadata lives inside sessions root
+  // 1. Metadata + Native DSH Pin Sync + Reserved ID guard
   is('meta path inside sessions root', sessionMetaPath(ctx).startsWith(root))
-  eq('initial meta empty', (await readSessionMeta(ctx)).sessions, {})
+  is('search index path inside sessions root', searchIndexPath(ctx).startsWith(root))
 
+  // Native sidebar pin on `session-plain` is visible in `get-meta` immediately
+  const initMeta = await readSessionMeta(ctx)
+  eq('native pin merged into readSessionMeta', initMeta.sessions['session-plain']?.pinned, true)
+
+  // Reserved prototype keys are rejected
+  const protoBad = await post({ action: 'set-meta', sessionId: 'constructor', pinned: true })
+  eq('reserved id rejected', protoBad.status, 400)
+  eq('reserved id code', protoBad.payload.error.code, 'INVALID_SESSION_ID')
+
+  const longNote = 'Long note line 1.\n' + 'x'.repeat(400)
   const set1 = await post({
     action: 'set-meta',
     sessionId: 'session-v4-real',
     pinned: true,
     tags: [' Docker ', 'docker', 'İnfra', 'infra', ''],
-    note: '  Main volume architecture  ',
+    note: longNote,
   })
   eq('set-meta status', set1.status, 200)
   eq('set-meta pinned', set1.payload.data.meta.pinned, true)
   eq('set-meta deduped tags (incl Turkish İ)', set1.payload.data.meta.tags, ['Docker', 'İnfra'])
-  eq('set-meta trimmed note', set1.payload.data.meta.note, 'Main volume architecture')
+  eq('set-meta preserves multiline long note (>200 chars)', set1.payload.data.meta.note.length, longNote.length)
+  is('pin synced natively to workspaceController', pinSyncLog.includes('pin:session-v4-real'))
+  is('nativePinned set updated', nativePinned.has('session-v4-real'))
 
-  const gotMeta = await post({ action: 'get-meta' })
-  eq('get-meta status', gotMeta.status, 200)
-  eq('get-meta has v4', gotMeta.payload.data.sessions['session-v4-real'].pinned, true)
+  const unpinRes = await writeSessionMeta(ctx, 'session-v4-real', { pinned: false, tags: [], note: '' })
+  eq('cleared entry is null', unpinRes.meta, null)
+  is('unpin synced natively to workspaceController', pinSyncLog.includes('unpin:session-v4-real'))
+  is('nativePinned removed after unpin', !nativePinned.has('session-v4-real'))
 
-  const cleared = await writeSessionMeta(ctx, 'session-v4-real', { pinned: false, tags: [], note: '' })
-  eq('cleared entry is null', cleared.meta, null)
-  eq('cleared map empty', (await readSessionMeta(ctx)).sessions, {})
-
-  // 2. Full-text search across real multi-frame DSH v4 zstd log (with torn tail)
+  // 2. Full-text search + persistent disk cache + incremental progress fields
   const search1 = await post({ action: 'search', query: 'dsh_sessions' })
   eq('search status', search1.status, 200)
   is('locate received header object', locateSawHeaderObject)
+  eq('search ready true', search1.payload.data.ready, true)
+  eq('search total top-level sessions', search1.payload.data.total, 4)
+  eq('search indexed equals total', search1.payload.data.indexed, 4)
   eq('search matches only top-level v4 (subagent excluded)', search1.payload.data.matches.map((m) => m.sessionId), ['session-v4-real'])
   is('search found matches across frames 3 and 4 (>=2)', search1.payload.data.matches[0].matchCount >= 2)
   is('search snippet contains needle', search1.payload.data.matches[0].snippet.toLowerCase().includes('dsh_sessions'))
+
+  // Verify persistent disk search index file was written under sessionsRoot
+  await access(searchIndexPath(ctx))
+  const diskIndex = JSON.parse(await readFile(searchIndexPath(ctx), 'utf8'))
+  eq('disk index version', diskIndex.version, 1)
+  is('disk index contains session-v4-real', typeof diskIndex.sessions['session-v4-real']?.text === 'string')
 
   // Matches text in frame 5 (last complete frame before torn tail)
   const searchFrame5 = await searchSessionsContent(ctx, 'backup policy')
   eq('search reads later zstd frames', searchFrame5.matches.map((m) => m.sessionId), ['session-v4-real'])
 
-  // Turkish case-folding (`içerik` / `istanbul` matches `İçerik` / `İSTANBUL`)
+  // Turkish case-folding (`istanbul` matches `İSTANBUL`)
   const searchTurkish = await searchSessionsContent(ctx, 'istanbul')
   eq('Turkish İ/i search matches', searchTurkish.matches.map((m) => m.sessionId), ['session-v4-real'])
   is('Turkish snippet aligned', searchTurkish.matches[0].snippet.includes('İSTANBUL'))
 
-  // Excluded noise: reasoning, system prompt, injected runtime context, tool results
-  eq('reasoning excluded', (await searchSessionsContent(ctx, 'internal_secret_reasoning_token_xyz')).matches.length, 0)
-  eq('system prompt excluded', (await searchSessionsContent(ctx, 'secret_system_prompt_xyz')).matches.length, 0)
-  eq('injected context excluded', (await searchSessionsContent(ctx, 'injected_context_noise_xyz')).matches.length, 0)
-  eq('tool result excluded', (await searchSessionsContent(ctx, 'tool_result_noise_xyz')).matches.length, 0)
+  // Excluded noise from search: reasoning, system prompt, injected runtime context, checkpoint, tool results
+  eq('reasoning excluded from search', (await searchSessionsContent(ctx, 'internal_secret_reasoning_token_xyz')).matches.length, 0)
+  eq('system prompt excluded from search', (await searchSessionsContent(ctx, 'secret_system_prompt_xyz')).matches.length, 0)
+  eq('injected context excluded from search', (await searchSessionsContent(ctx, 'injected_context_noise_xyz')).matches.length, 0)
+  eq('checkpoint excluded from search', (await searchSessionsContent(ctx, 'checkpoint_summary_only_export_xyz')).matches.length, 0)
+  eq('tool result excluded from search', (await searchSessionsContent(ctx, 'tool_result_noise_xyz')).matches.length, 0)
 
-  // Legacy plain jsonl log
-  const searchPlain = await searchSessionsContent(ctx, 'safe-area-inset-bottom')
-  eq('plain jsonl search matched', searchPlain.matches.map((m) => m.sessionId), ['session-plain'])
-
-  // Live in-memory session & persistence.open fallback
-  const searchLive = await searchSessionsContent(ctx, 'zeppelin_live')
-  eq('live session search matched', searchLive.matches.map((m) => m.sessionId), ['session-live'])
-
-  const searchVirtual = await searchSessionsContent(ctx, 'quasar_handle')
-  eq('persistence.open fallback matched', searchVirtual.matches.map((m) => m.sessionId), ['session-virtual'])
+  // Legacy plain jsonl, live memory, and persistence.open fallback
+  eq('plain jsonl search matched', (await searchSessionsContent(ctx, 'safe-area-inset-bottom')).matches.map((m) => m.sessionId), ['session-plain'])
+  eq('live session search matched', (await searchSessionsContent(ctx, 'zeppelin_live')).matches.map((m) => m.sessionId), ['session-live'])
+  eq('persistence.open fallback matched', (await searchSessionsContent(ctx, 'quasar_handle')).matches.map((m) => m.sessionId), ['session-virtual'])
   is('persistence.open handle was closed', openClosed)
 
-  // 3. Markdown export on real multi-frame DSH v4 log
+  // 3. Rich Markdown export on real multi-frame DSH v4 log
   const exp = await post({ action: 'export', sessionId: 'session-v4-real', title: 'Docker Volume Plan' })
   eq('export status', exp.status, 200)
   eq('export filename', exp.payload.data.filename, 'docker-volume-plan.md')
-  // Consecutive assistant steps (frame 4 + frame 5) merged into 1 assistant turn -> 1 user + 1 assistant = 2
-  eq('export turnCount', exp.payload.data.turnCount, 2)
-  is('export has client title heading', exp.payload.data.markdown.includes('# Docker Volume Plan'))
-  is('export has date from event.time', exp.payload.data.markdown.includes('- **Date:** 2023-11-14'))
-  is('export has user text', exp.payload.data.markdown.includes('İSTANBUL'))
-  is('export has assistant step 1 and step 2 text',
-    exp.payload.data.markdown.includes('Mount dsh_sessions') && exp.payload.data.markdown.includes('Verified volume mount'))
-  // Tool call deduped by callId (`run_command` appears once, not twice)
-  eq('export dedupes tool call', exp.payload.data.markdown.match(/`run_command`/g)?.length, 1)
-  is('export omits reasoning', !exp.payload.data.markdown.includes('internal_secret_reasoning'))
-  is('export omits injected context', !exp.payload.data.markdown.includes('injected_context_noise'))
-  is('export omits tool results', !exp.payload.data.markdown.includes('tool_result_noise'))
+  // 1 checkpoint + 1 user + 1 merged assistant = 3 turns
+  eq('export turnCount (checkpoint + user + assistant)', exp.payload.data.turnCount, 3)
+  const md = exp.payload.data.markdown
+  is('export has client title heading', md.includes('# Docker Volume Plan'))
+  is('export has date from event.time', md.includes('- **Date:** 2023-11-14'))
+  is('export has summary counters', md.includes('- **Summary:** 1 user · 1 assistant · 1 tool calls'))
+  is('export includes compaction checkpoint labelled', md.includes('## Context summary') && md.includes('checkpoint_summary_only_export_xyz'))
+  is('export has per-turn timestamp', md.includes('## User · 2023-11-14'))
+  is('export has user text', md.includes('İSTANBUL'))
+  is('export has merged assistant step 1 & step 2', md.includes('Mount dsh_sessions') && md.includes('Verified volume mount'))
+  is('export renders collapsible tool details with command hint', md.includes('<details><summary>Tool · <code>run_command</code> — ls -la /home/node/.dsh</summary>'))
+  is('export includes tool arguments json', md.includes('"command": "ls -la /home/node/.dsh"'))
+  is('export attaches tool output inside details', md.includes('**Output**') && md.includes('tool_result_noise_xyz total 12'))
+  eq('export dedupes tool call by callId', md.match(/<code>run_command<\/code>/g)?.length, 1)
+  is('export omits reasoning', !md.includes('internal_secret_reasoning'))
+  is('export omits injected context', !md.includes('injected_context_noise'))
 
   const expMissing = await post({ action: 'export', sessionId: 'session-does-not-exist' })
   eq('export missing status', expMissing.status, 404)

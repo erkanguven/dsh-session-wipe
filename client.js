@@ -90,6 +90,7 @@ window.__ModuleLoader__.load({
         'daily.searchContent': 'Content',
         'daily.searchContentTitle': 'Search inside conversation messages',
         'daily.searching': 'Searching content…',
+        'daily.indexing': 'Indexing conversations {indexed}/{total}…',
         'daily.searchFailed': 'Content search failed: {message}',
         'daily.all': 'All',
         'daily.pinned': 'Pinned',
@@ -179,6 +180,7 @@ window.__ModuleLoader__.load({
         'daily.searchContent': '正文',
         'daily.searchContentTitle': '在对话正文中搜索',
         'daily.searching': '正在搜索正文…',
+        'daily.indexing': '正在建立正文索引 {indexed}/{total}…',
         'daily.searchFailed': '正文搜索失败：{message}',
         'daily.all': '全部',
         'daily.pinned': '已固定',
@@ -268,6 +270,7 @@ window.__ModuleLoader__.load({
         'daily.searchContent': 'İçerik',
         'daily.searchContentTitle': 'Konuşma mesajlarının içinde ara',
         'daily.searching': 'İçerik aranıyor…',
+        'daily.indexing': 'Konuşmalar indeksleniyor {indexed}/{total}…',
         'daily.searchFailed': 'İçerik araması başarısız: {message}',
         'daily.all': 'Tümü',
         'daily.pinned': 'Sabitlenenler',
@@ -473,6 +476,9 @@ window.__ModuleLoader__.load({
 .${PREFIX}-daily-act-danger{color:var(--dsw-alias-status-danger-fg,#d92d20);border-color:var(--dsw-alias-status-danger-fg,rgba(217,45,32,.4))}
 .${PREFIX}-daily-editor{display:flex;flex-direction:column;gap:6px;margin:2px 8px 8px 14px;padding:8px 10px;border:.5px solid var(--dsw-alias-border-l3,rgba(128,128,128,.3));border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-secondary,rgba(128,128,128,.07))}
 .${PREFIX}-daily-field{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--dsw-alias-label-secondary,#6b6b70)}
+.${PREFIX}-daily-textarea{width:100%;box-sizing:border-box;min-height:54px;max-height:140px;padding:6px 10px;border:.5px solid var(--dsw-alias-border-l3,rgba(128,128,128,.3));border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-secondary,rgba(128,128,128,.08));color:inherit;font:inherit;font-size:13px;line-height:18px;resize:vertical;outline:none}
+.${PREFIX}-daily-textarea:focus{border-color:var(--dsw-alias-interactive-bg-primary,#247bbf)}
+.${PREFIX}-daily-tag-picker{display:flex;flex-wrap:wrap;gap:4px;padding-top:2px}
 .${PREFIX}-daily-ed-btns{display:flex;justify-content:flex-end;gap:6px;padding-top:2px}
 .${PREFIX}-daily-bar{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));border-top:.5px solid var(--dsw-alias-border-l3,rgba(128,128,128,.22));background:var(--dsw-alias-bg-elevated,var(--dsw-alias-bg-page,inherit))}
 .${PREFIX}-daily-bar-cnt{font-size:12px;font-weight:600;margin-right:auto}
@@ -1343,7 +1349,14 @@ window.__ModuleLoader__.load({
 
       const [query, setQuery] = React.useState('')
       const [contentMode, setContentMode] = React.useState(false)
-      const [contentSearch, setContentSearch] = React.useState({ query: '', matches: null, error: null })
+      const [contentSearch, setContentSearch] = React.useState({
+        query: '',
+        matches: null,
+        error: null,
+        ready: true,
+        indexed: 0,
+        total: 0,
+      })
       const [searchingContent, setSearchingContent] = React.useState(false)
       const [filterMode, setFilterMode] = React.useState('all') // 'all' | 'pinned' | 'tag:<name>'
       const [toggledDays, setToggledDays] = React.useState({})
@@ -1360,39 +1373,49 @@ window.__ModuleLoader__.load({
       const [savingMeta, setSavingMeta] = React.useState(false)
       const [exportingId, setExportingId] = React.useState(null)
 
-      // Load persistent metadata once on mount.
+      // Refresh persistent metadata + DSH native pins on mount.
       React.useEffect(() => {
-        if (metaLoaded) return
-        metaLoaded = true
+        let cancelled = false
         call({ action: 'get-meta' })
           .then((data) => {
+            if (cancelled) return
+            metaLoaded = true
             if (data?.sessions && typeof data.sessions === 'object') {
               metaStore.set(data.sessions)
             }
           })
           .catch(() => {
-            metaLoaded = false
+            if (!metaLoaded) metaLoaded = false
           })
+        return () => { cancelled = true }
       }, [])
 
-      // Debounced full-text content search when Content toggle is active.
+      // Debounced full-text content search with budgeted incremental polling when Content toggle is active.
       React.useEffect(() => {
         const trimmed = query.trim()
         if (!contentMode || trimmed === '') {
-          setContentSearch({ query: '', matches: null, error: null })
+          setContentSearch({ query: '', matches: null, error: null, ready: true, indexed: 0, total: 0 })
           setSearchingContent(false)
-          return
+          return undefined
         }
         let cancelled = false
+        let timer = 0
         setSearchingContent(true)
-        const timer = setTimeout(() => {
+        const runPass = () => {
           call({ action: 'search', query: trimmed })
             .then((data) => {
               if (cancelled) return
               const map = new Map()
               for (const m of data?.matches ?? []) map.set(m.sessionId, m)
-              setContentSearch({ query: trimmed, matches: map, error: null })
-              setSearchingContent(false)
+              const ready = data?.ready !== false
+              const indexed = typeof data?.indexed === 'number' ? data.indexed : 0
+              const total = typeof data?.total === 'number' ? data.total : 0
+              setContentSearch({ query: trimmed, matches: map, error: null, ready, indexed, total })
+              if (ready) {
+                setSearchingContent(false)
+              } else {
+                timer = setTimeout(runPass, 550)
+              }
             })
             .catch((err) => {
               if (cancelled) return
@@ -1400,10 +1423,14 @@ window.__ModuleLoader__.load({
                 query: trimmed,
                 matches: new Map(),
                 error: err?.message ?? String(err),
+                ready: true,
+                indexed: 0,
+                total: 0,
               })
               setSearchingContent(false)
             })
-        }, 240)
+        }
+        timer = setTimeout(runPass, 220)
         return () => {
           cancelled = true
           clearTimeout(timer)
@@ -1416,6 +1443,9 @@ window.__ModuleLoader__.load({
         : null
       const activeSearchError = contentMode && contentSearch.query === trimmedQuery && contentSearch.error !== null
         ? t('daily.searchFailed', { message: contentSearch.error })
+        : null
+      const indexingProgress = contentMode && contentSearch.query === trimmedQuery && !contentSearch.ready && contentSearch.total > 0
+        ? { indexed: contentSearch.indexed, total: contentSearch.total }
         : null
 
       // Eligible top-level sessions sorted newest-first.
@@ -1538,6 +1568,8 @@ window.__ModuleLoader__.load({
           if (res.meta === null) delete next[item.id]
           else next[item.id] = res.meta
           metaStore.set(next)
+          try { ctx.get?.('workspaces')?.refresh?.() } catch { /* ignore */ }
+          try { sessions.refresh?.() } catch { /* ignore */ }
         } catch (err) {
           setErrorMsg(err?.message ?? String(err))
         }
@@ -1548,6 +1580,16 @@ window.__ModuleLoader__.load({
         setEditingId(item.id)
         setEditTags(item.tags.join(', '))
         setEditNote(item.note)
+      }
+
+      const toggleEditTag = (tag) => {
+        const current = editTags.split(',').map((s) => s.trim()).filter(Boolean)
+        const targetKey = foldForSearch(tag)
+        const exists = current.some((tItem) => foldForSearch(tItem) === targetKey)
+        const next = exists
+          ? current.filter((tItem) => foldForSearch(tItem) !== targetKey)
+          : [...current, tag]
+        setEditTags(next.join(', '))
       }
 
       const saveEditMeta = async (sessionId) => {
@@ -1707,15 +1749,39 @@ window.__ModuleLoader__.load({
                 value: editTags,
                 placeholder: t('daily.tagsPlaceholder'),
                 onChange: (e) => setEditTags(e.target.value),
+                onKeyDown: (e) => {
+                  if (e.key === 'Enter' && !savingMeta) {
+                    e.preventDefault()
+                    void saveEditMeta(item.id)
+                  }
+                },
+              })),
+            allTags.length > 0 && h('div', { className: `${PREFIX}-daily-tag-picker` },
+              ...allTags.map((tag) => {
+                const picked = editTags.split(',').map((s) => foldForSearch(s.trim())).includes(foldForSearch(tag))
+                return h('button', {
+                  key: tag,
+                  type: 'button',
+                  className: `${PREFIX}-daily-chip`,
+                  'aria-pressed': picked ? 'true' : 'false',
+                  onClick: () => toggleEditTag(tag),
+                }, `#${tag}`)
               })),
             h('label', { className: `${PREFIX}-daily-field` },
               h('span', null, t('daily.noteLabel')),
-              h('input', {
-                type: 'text',
-                className: `${PREFIX}-daily-input`,
+              h('textarea', {
+                className: `${PREFIX}-daily-textarea`,
+                rows: 2,
+                maxLength: 1000,
                 value: editNote,
                 placeholder: t('daily.notePlaceholder'),
                 onChange: (e) => setEditNote(e.target.value),
+                onKeyDown: (e) => {
+                  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !savingMeta) {
+                    e.preventDefault()
+                    void saveEditMeta(item.id)
+                  }
+                },
               })),
             h('div', { className: `${PREFIX}-daily-ed-btns` },
               h('button', {
@@ -1793,7 +1859,10 @@ window.__ModuleLoader__.load({
         h('div', { className: `${PREFIX}-daily-body` },
           errorMsg && h('div', { className: `${PREFIX}-daily-err`, role: 'alert' }, errorMsg),
           activeSearchError && h('div', { className: `${PREFIX}-daily-err`, role: 'alert' }, activeSearchError),
-          searchingContent && h('div', { className: `${PREFIX}-daily-status`, role: 'status' }, t('daily.searching')),
+          searchingContent && h('div', { className: `${PREFIX}-daily-status`, role: 'status' },
+            indexingProgress !== null
+              ? t('daily.indexing', indexingProgress)
+              : t('daily.searching')),
 
           // Pinned group at top (only in default unfiltered view when pins exist)
           pinnedItems.length > 0 && h('div', { className: `${PREFIX}-daily-sec` },

@@ -1200,7 +1200,9 @@ async function runPurge(ctx, id, options) {
   }
 
   await reconcileSearchIndex(ctx)
-  await pruneSessionMeta(ctx, [...report.deleted, ...report.cleaned])
+  const purgedIds = [...report.deleted, ...report.cleaned]
+  await pruneSessionMeta(ctx, purgedIds)
+  await pruneSearchIndex(ctx, purgedIds)
 
   // Tell every connected surface to drop the row. `api-session/removed` is a
   // declared host event the remote layer forwards to clients. The Set keeps one
@@ -1271,23 +1273,37 @@ export async function writeSettings(patch) {
 /* ------------------------------------------------------------------ */
 
 const META_FILE_NAME = '.dsh-session-meta.json'
-const MAX_META_TAGS = 10
-const MAX_TAG_LENGTH = 24
-const MAX_NOTE_LENGTH = 200
+const SEARCH_INDEX_FILE_NAME = '.dsh-session-search-index.json'
+const SEARCH_INDEX_VERSION = 1
+const MAX_META_TAGS = 20
+const MAX_TAG_LENGTH = 32
+const MAX_NOTE_LENGTH = 1000
 const MAX_SEARCH_QUERY_LENGTH = 200
 const MAX_SEARCH_RESULTS = 60
+const DEFAULT_SEARCH_BUDGET_MS = 220
+const SEARCH_FLUSH_AFTER_MS = 3000
 const MAX_COMPRESSED_LOG_BYTES = 64 * 1024 * 1024
 const MAX_SINGLE_FRAME_BYTES = 16 * 1024 * 1024
 const MAX_PLAIN_LOG_BYTES = 32 * 1024 * 1024
 const MAX_SEARCHABLE_TEXT_CHARS = 120_000
 const SEARCHABLE_HEAD_CHARS = 72_000
-const LOG_TEXT_CACHE_MAX = 1000
+const MD_RESULT_LIMIT = 4000
 const ZSTD_MAGIC = 0xfd2fb528
 const ZSTD_SKIPPABLE_MIN = 0x184d2a50
 const ZSTD_SKIPPABLE_MAX = 0x184d2a5f
+const RESERVED_SESSION_IDS = new Set(['__proto__', 'constructor', 'prototype'])
 
-/** @type {Map<string, { mtimeMs: number, size: number, text: string }>} */
-const logTextCache = new Map()
+/**
+ * Per-root in-memory mirror of `<sessionsRoot>/.dsh-session-search-index.json`.
+ * Keyed by resolved `sessionsRoot` so distinct roots (and tests) stay isolated.
+ * @type {Map<string, { loaded: boolean, entries: Map<string, { sig: string, text: string }>, dirty: boolean, lastFlushAt: number }>}
+ */
+const searchIndexByRoot = new Map()
+
+/** @param {unknown} id @returns {boolean} */
+function isValidSessionId(id) {
+  return typeof id === 'string' && SESSION_ID.test(id) && !RESERVED_SESSION_IDS.has(id)
+}
 
 /**
  * Absolute path of the persistent session metadata JSON file.
@@ -1298,6 +1314,33 @@ const logTextCache = new Map()
  */
 export function sessionMetaPath(ctx) {
   return join(sessionsRoot(service(ctx, 'sessionPersistence')), META_FILE_NAME)
+}
+
+/**
+ * Absolute path of the derived full-text search index cache.
+ * Lives under `sessionsRoot` so restarts do not have to re-decompress every log.
+ * @param {object} [ctx]
+ * @returns {string}
+ */
+export function searchIndexPath(ctx) {
+  return join(sessionsRoot(service(ctx, 'sessionPersistence')), SEARCH_INDEX_FILE_NAME)
+}
+
+/**
+ * Atomically write a UTF-8 JSON file via temp sibling + rename.
+ * @param {string} target
+ * @param {string} payload
+ */
+async function writeAtomicJson(target, payload) {
+  await mkdir(dirname(target), { recursive: true })
+  const tmp = `${target}.${randomUUID()}.tmp`
+  await writeFile(tmp, payload, 'utf8')
+  try {
+    await rename(tmp, target)
+  } catch (error) {
+    await unlink(tmp).catch(() => {})
+    throw error
+  }
 }
 
 /**
@@ -1330,28 +1373,97 @@ function normalizeMetaEntry(raw) {
 }
 
 /**
- * Read all session metadata entries (`{ sessions: Record<string, SessionMeta> }`).
+ * Read the raw on-disk metadata file without merging native DSH pins.
  * @param {object} [ctx]
- * @returns {Promise<{ sessions: Record<string, { pinned: boolean, tags: string[], note: string, updatedAt?: string }> }>}
+ * @returns {Promise<Record<string, { pinned: boolean, tags: string[], note: string, updatedAt?: string }>>}
  */
-export async function readSessionMeta(ctx) {
+async function readSessionMetaFile(ctx) {
   try {
     const raw = await readFile(sessionMetaPath(ctx), 'utf8')
     const parsed = JSON.parse(raw)
     const source = parsed?.sessions
     /** @type {Record<string, { pinned: boolean, tags: string[], note: string, updatedAt?: string }>} */
-    const sessions = {}
+    const sessions = Object.create(null)
     if (source !== null && typeof source === 'object' && !Array.isArray(source)) {
       for (const [id, value] of Object.entries(source)) {
-        if (!SESSION_ID.test(id)) continue
+        if (!isValidSessionId(id)) continue
         const normalized = normalizeMetaEntry(value)
         if (normalized !== null) sessions[id] = normalized
       }
     }
-    return { sessions }
+    return { ...sessions }
   } catch {
-    return { sessions: {} }
+    return {}
   }
+}
+
+/**
+ * Read DSH's native pinned session id list defensively (the getter throws
+ * before the workspace registry finishes loading).
+ * @param {object} [ctx]
+ * @returns {string[]}
+ */
+function readNativePinnedIds(ctx) {
+  const registry = service(ctx, 'workspaceRegistry')
+  if (registry === undefined) return []
+  try {
+    const value = registry.pinnedSessionIds
+    return Array.isArray(value) ? value.filter((id) => isValidSessionId(id)) : []
+  } catch {
+    return []
+  }
+}
+
+/**
+ * Best-effort sync of a pin toggle to DSH's native workspace pin state so the
+ * left sidebar and Daily stay in sync. Never fails the Daily metadata write.
+ * @param {object} ctx
+ * @param {string} sessionId
+ * @param {boolean} pinned
+ */
+async function syncNativePin(ctx, sessionId, pinned) {
+  const controller = service(ctx, 'workspaceController')
+  const registry = service(ctx, 'workspaceRegistry')
+  try {
+    if (pinned) {
+      if (typeof controller?.pinSession === 'function') {
+        await controller.pinSession({ sessionId })
+        return
+      }
+      if (typeof registry?.pinSession === 'function' && !includes(registry, 'pinnedSessionIds', sessionId)) {
+        await registry.pinSession(sessionId)
+      }
+    } else {
+      if (typeof controller?.unpinSession === 'function') {
+        await controller.unpinSession({ sessionId })
+        return
+      }
+      if (typeof registry?.unpinSession === 'function' && includes(registry, 'pinnedSessionIds', sessionId)) {
+        await registry.unpinSession(sessionId)
+      }
+    }
+  } catch {
+    // Native pin may decline (e.g. archived session or unmounted controller); Daily meta stays authoritative on disk.
+  }
+}
+
+/**
+ * Read all session metadata entries (`{ sessions: Record<string, SessionMeta> }`),
+ * merged with DSH's native pinned sessions so sidebar pins appear in Daily too.
+ * @param {object} [ctx]
+ * @returns {Promise<{ sessions: Record<string, { pinned: boolean, tags: string[], note: string, updatedAt?: string }> }>}
+ */
+export async function readSessionMeta(ctx) {
+  const sessions = await readSessionMetaFile(ctx)
+  for (const id of readNativePinnedIds(ctx)) {
+    const existing = sessions[id]
+    if (existing !== undefined) {
+      if (!existing.pinned) sessions[id] = { ...existing, pinned: true }
+    } else {
+      sessions[id] = { pinned: true, tags: [], note: '' }
+    }
+  }
+  return { sessions }
 }
 
 /**
@@ -1361,44 +1473,41 @@ export async function readSessionMeta(ctx) {
  */
 async function saveSessionMetaMap(ctx, sessions) {
   const target = sessionMetaPath(ctx)
-  await mkdir(dirname(target), { recursive: true })
-  const tmp = `${target}.${randomUUID()}.tmp`
   const payload = JSON.stringify({ version: 1, sessions }, null, 2)
-  await writeFile(tmp, payload, 'utf8')
-  try {
-    await rename(tmp, target)
-  } catch (error) {
-    await unlink(tmp).catch(() => {})
-    throw error
-  }
+  await writeAtomicJson(target, payload)
 }
 
 /**
- * Update pin, tags, or note for one session.
+ * Update pin, tags, or note for one session, syncing pins with DSH natively.
  * @param {object} ctx
  * @param {string} sessionId
  * @param {{ pinned?: unknown, tags?: unknown, note?: unknown }} patch
  * @returns {Promise<{ sessionId: string, meta: { pinned: boolean, tags: string[], note: string, updatedAt?: string } | null }>}
  */
 export async function writeSessionMeta(ctx, sessionId, patch) {
-  if (typeof sessionId !== 'string' || !SESSION_ID.test(sessionId)) {
+  if (!isValidSessionId(sessionId)) {
     throw new SessionPurgeError('INVALID_SESSION_ID', 'Invalid sessionId.', 400)
   }
-  const current = await readSessionMeta(ctx)
-  const prev = current.sessions[sessionId] ?? { pinned: false, tags: [], note: '' }
+  const diskSessions = await readSessionMetaFile(ctx)
+  const nativePinned = readNativePinnedIds(ctx).includes(sessionId)
+  const prev = diskSessions[sessionId] ?? { pinned: nativePinned, tags: [], note: '' }
+  const nextPinned = patch?.pinned !== undefined ? patch.pinned === true : prev.pinned
   const merged = {
-    pinned: patch?.pinned !== undefined ? patch.pinned === true : prev.pinned,
+    pinned: nextPinned,
     tags: patch?.tags !== undefined ? patch.tags : prev.tags,
     note: patch?.note !== undefined ? patch.note : prev.note,
     updatedAt: new Date().toISOString(),
   }
   const normalized = normalizeMetaEntry(merged)
   if (normalized === null) {
-    delete current.sessions[sessionId]
+    delete diskSessions[sessionId]
   } else {
-    current.sessions[sessionId] = normalized
+    diskSessions[sessionId] = normalized
   }
-  await saveSessionMetaMap(ctx, current.sessions)
+  await saveSessionMetaMap(ctx, diskSessions)
+  if (patch?.pinned !== undefined) {
+    await syncNativePin(ctx, sessionId, nextPinned)
+  }
   return { sessionId, meta: normalized }
 }
 
@@ -1410,22 +1519,22 @@ export async function writeSessionMeta(ctx, sessionId, patch) {
 async function pruneSessionMeta(ctx, ids) {
   if (!Array.isArray(ids) || ids.length === 0) return
   try {
-    const current = await readSessionMeta(ctx)
+    const diskSessions = await readSessionMetaFile(ctx)
     let changed = false
     for (const id of ids) {
-      if (Object.hasOwn(current.sessions, id)) {
-        delete current.sessions[id]
+      if (Object.hasOwn(diskSessions, id)) {
+        delete diskSessions[id]
         changed = true
       }
     }
-    if (changed) await saveSessionMetaMap(ctx, current.sessions)
+    if (changed) await saveSessionMetaMap(ctx, diskSessions)
   } catch {
     // Metadata pruning must never fail a completed purge.
   }
 }
 
 /* ------------------------------------------------------------------ */
-/* Session log reading, full-text search, and Markdown export          */
+/* Session log reading, persistent content index, and Markdown export  */
 /* ------------------------------------------------------------------ */
 
 /**
@@ -1633,16 +1742,50 @@ async function readLogUtf8(filePath) {
 }
 
 /**
+ * Parse a JSON string of tool arguments defensively, keeping raw text on failure.
+ * @param {unknown} raw
+ * @returns {{ raw: unknown, value: unknown }}
+ */
+function parseToolArguments(raw) {
+  if (typeof raw !== 'string') return { raw, value: raw ?? null }
+  try {
+    return { raw, value: JSON.parse(raw) }
+  } catch {
+    return { raw, value: raw }
+  }
+}
+
+/**
+ * Short one-line hint for a tool call summary (command, path, query, url, etc.).
+ * @param {unknown} args
+ * @param {number} [limit]
+ * @returns {string}
+ */
+function toolCallHint(args, limit = 72) {
+  if (args === null || typeof args !== 'object') return ''
+  const obj = /** @type {Record<string, unknown>} */ (args)
+  for (const key of ['description', 'command', 'path', 'file_path', 'pattern', 'query', 'prompt', 'url', 'name']) {
+    const val = obj[key]
+    if (typeof val === 'string' && val.trim() !== '') {
+      const flat = val.replace(/\s+/g, ' ').trim()
+      const cps = Array.from(flat)
+      return cps.length <= limit ? flat : `${cps.slice(0, limit).join('')}…`
+    }
+  }
+  return ''
+}
+
+/**
  * Extract plain readable text and tool call references from a message content field.
  * Skips thinking/reasoning blocks so internal model thought never pollutes search or export.
  * @param {unknown} content
- * @returns {{ text: string, tools: Array<{ name: string, callId?: string }> }}
+ * @returns {{ text: string, tools: Array<{ name: string, callId?: string, rawArgs?: unknown, args?: unknown }> }}
  */
 function extractContentParts(content) {
   if (typeof content === 'string') return { text: content.trim(), tools: [] }
   if (!Array.isArray(content)) return { text: '', tools: [] }
   const texts = []
-  /** @type {Array<{ name: string, callId?: string }>} */
+  /** @type {Array<{ name: string, callId?: string, rawArgs?: unknown, args?: unknown }>} */
   const tools = []
   for (const block of content) {
     if (typeof block === 'string') {
@@ -1658,7 +1801,15 @@ function extractContentParts(content) {
     } else if (type === 'tool-call' || type === 'tool_use' || type === 'toolcall' || type === 'function_call') {
       const name = typeof block.name === 'string' ? block.name : typeof block.toolName === 'string' ? block.toolName : ''
       const callId = typeof block.callId === 'string' ? block.callId : typeof block.id === 'string' ? block.id : undefined
-      if (name !== '') tools.push(callId ? { name, callId } : { name })
+      const parsedArgs = parseToolArguments(block.arguments ?? block.input ?? null)
+      if (name !== '') {
+        tools.push({
+          name,
+          ...(callId ? { callId } : {}),
+          rawArgs: parsedArgs.raw,
+          args: parsedArgs.value,
+        })
+      }
     }
   }
   return { text: texts.join('\n\n'), tools }
@@ -1683,9 +1834,11 @@ const NON_CHAT_EVENT_PREFIXES = [
 /**
  * Create a mutable accumulator for parsing a stream of session JSONL entries.
  * @param {object} [headerOverride]
+ * @param {{ includeTools?: boolean }} [options]
  */
-function createParseState(headerOverride) {
+function createParseState(headerOverride, options = {}) {
   return {
+    includeTools: options.includeTools === true,
     title: typeof headerOverride?.title === 'string' ? headerOverride.title.trim() : '',
     cwd: typeof headerOverride?.cwd === 'string' ? headerOverride.cwd.trim() : '',
     createdAt: typeof headerOverride?.createdAt === 'number' && Number.isFinite(headerOverride.createdAt)
@@ -1694,10 +1847,10 @@ function createParseState(headerOverride) {
     updatedAt: typeof headerOverride?.updatedAt === 'number' && Number.isFinite(headerOverride.updatedAt)
       ? headerOverride.updatedAt
       : undefined,
-    /** @type {Array<{ role: 'user' | 'assistant', text: string, tools: string[], time?: number, _callIds?: Set<string> }>} */
+    /** @type {Array<{ role: 'user' | 'assistant' | 'checkpoint', text: string, tools: string[], toolDetails: Array<{ callId: string | null, name: string, rawArgs: unknown, args: unknown, result: string | null, isError: boolean }>, time?: number }>} */
     turns: [],
-    /** @type {Set<string>} */
-    seenCallIds: new Set(),
+    /** @type {Map<string, { callId: string | null, name: string, rawArgs: unknown, args: unknown, result: string | null, isError: boolean }>} */
+    byCallId: new Map(),
   }
 }
 
@@ -1706,26 +1859,50 @@ function createParseState(headerOverride) {
  * into a single chronological assistant turn (matching real DSH multi-step turns).
  * @param {ReturnType<typeof createParseState>} state
  * @param {string} text
- * @param {Array<{ name: string, callId?: string }>} tools
+ * @param {Array<{ name: string, callId?: string, rawArgs?: unknown, args?: unknown }>} tools
  * @param {number | undefined} time
  */
 function pushAssistantChunk(state, text, tools, time) {
-  const newToolNames = []
+  /** @type {Array<{ callId: string | null, name: string, rawArgs: unknown, args: unknown, result: string | null, isError: boolean }>} */
+  const newDetails = []
   for (const tool of tools) {
-    if (tool.callId) {
-      if (state.seenCallIds.has(tool.callId)) continue
-      state.seenCallIds.add(tool.callId)
+    if (tool.callId && state.byCallId.has(tool.callId)) {
+      const existing = state.byCallId.get(tool.callId)
+      // Update arguments if the streaming `tool/call` event supplied richer final args.
+      if (existing && (existing.args === null || existing.args === undefined) && tool.args !== null && tool.args !== undefined) {
+        existing.args = tool.args
+        existing.rawArgs = tool.rawArgs
+      }
+      continue
     }
-    newToolNames.push(tool.name)
+    const detail = {
+      callId: tool.callId ?? null,
+      name: tool.name,
+      rawArgs: tool.rawArgs ?? null,
+      args: tool.args ?? null,
+      result: null,
+      isError: false,
+    }
+    if (detail.callId) state.byCallId.set(detail.callId, detail)
+    newDetails.push(detail)
   }
-  if (text === '' && newToolNames.length === 0) return
+  if (text === '' && newDetails.length === 0) return
   const last = state.turns[state.turns.length - 1]
   if (last !== undefined && last.role === 'assistant') {
     if (text !== '') last.text = last.text !== '' ? `${last.text}\n\n${text}` : text
-    for (const name of newToolNames) last.tools.push(name)
+    for (const detail of newDetails) {
+      last.tools.push(detail.name)
+      last.toolDetails.push(detail)
+    }
     return
   }
-  state.turns.push({ role: 'assistant', text, tools: newToolNames, ...(time !== undefined ? { time } : {}) })
+  state.turns.push({
+    role: 'assistant',
+    text,
+    tools: newDetails.map((d) => d.name),
+    toolDetails: newDetails,
+    ...(time !== undefined ? { time } : {}),
+  })
 }
 
 /**
@@ -1771,10 +1948,19 @@ function consumeSessionEntry(state, entry) {
   }
 
   // Real DSH v4 `user/message`: content lives directly on `entry.data.content`.
-  // Only human messages (`source.kind === 'user'` or absent `source`) are kept;
-  // injected context, skill catalogs, and compaction checkpoints are skipped.
+  // Only human messages (`source.kind === 'user'` or absent `source`) count as user turns;
+  // compaction checkpoints are preserved for export only; injected context is skipped.
   if (type === 'user/message') {
     const sourceKind = typeof data?.source?.kind === 'string' ? data.source.kind : ''
+    if (sourceKind === 'compact-checkpoint') {
+      if (!state.includeTools) return
+      const rawContent = data?.content !== undefined ? data.content : data?.message?.content
+      const { text } = extractContentParts(rawContent)
+      if (text !== '') {
+        state.turns.push({ role: 'checkpoint', text, tools: [], toolDetails: [], ...(eventTime !== undefined ? { time: eventTime } : {}) })
+      }
+      return
+    }
     if (sourceKind !== '' && sourceKind !== 'user') return
     const rawContent = data?.content !== undefined
       ? data.content
@@ -1783,7 +1969,7 @@ function consumeSessionEntry(state, entry) {
         : entry.content
     const { text } = extractContentParts(rawContent)
     if (text !== '') {
-      state.turns.push({ role: 'user', text, tools: [], ...(eventTime !== undefined ? { time: eventTime } : {}) })
+      state.turns.push({ role: 'user', text, tools: [], toolDetails: [], ...(eventTime !== undefined ? { time: eventTime } : {}) })
     }
     return
   }
@@ -1806,11 +1992,28 @@ function consumeSessionEntry(state, entry) {
   if (type === 'tool/call') {
     const name = typeof data?.name === 'string' ? data.name : ''
     const callId = typeof data?.callId === 'string' ? data.callId : typeof data?.id === 'string' ? data.id : undefined
-    if (name !== '') pushAssistantChunk(state, '', [callId ? { name, callId } : { name }], eventTime)
+    const parsedArgs = parseToolArguments(data?.arguments ?? null)
+    if (name !== '') {
+      pushAssistantChunk(state, '', [{ name, ...(callId ? { callId } : {}), rawArgs: parsedArgs.raw, args: parsedArgs.value }], eventTime)
+    }
     return
   }
 
-  // Explicitly skip all other namespaced DSH events (tool/result, system/message, etc.).
+  // Real DSH v4 `tool/result` event — attached to its matching call for Markdown export only.
+  if (type === 'tool/result') {
+    if (!state.includeTools) return
+    const callId = typeof data?.message?.toolCallId === 'string' ? data.message.toolCallId : null
+    if (callId === null) return
+    const detail = state.byCallId.get(callId)
+    if (!detail) return
+    const rawContent = data?.message?.content !== undefined ? data.message.content : data?.content
+    const { text } = extractContentParts(rawContent)
+    if (text !== '') detail.result = text
+    if (data?.message?.isError === true) detail.isError = true
+    return
+  }
+
+  // Explicitly skip all other namespaced DSH events (system/message, compaction/*, etc.).
   if (type !== '' && (type.includes('/') || NON_CHAT_EVENT_PREFIXES.some((prefix) => type === prefix || type.startsWith(prefix)))) {
     return
   }
@@ -1822,21 +2025,26 @@ function consumeSessionEntry(state, entry) {
   const rawContent = msg.content !== undefined ? msg.content : msg.text
   const { text, tools } = extractContentParts(rawContent)
   if (rawRole === 'user') {
-    if (text !== '') state.turns.push({ role: 'user', text, tools: [], ...(eventTime !== undefined ? { time: eventTime } : {}) })
+    if (text !== '') state.turns.push({ role: 'user', text, tools: [], toolDetails: [], ...(eventTime !== undefined ? { time: eventTime } : {}) })
   } else {
     pushAssistantChunk(state, text, tools, eventTime)
   }
 }
 
 /**
- * Fast pre-filter for giant non-chat JSONL lines (e.g. multi-megabyte `tool/result`
- * command output or base64 attachments) so we avoid `JSON.parse` overhead on them.
+ * Fast pre-filter for giant non-chat JSONL lines during search indexing (e.g.
+ * multi-megabyte `tool/result` command output or base64 attachments) so we avoid
+ * `JSON.parse` overhead on them. Export mode (`includeTools: true`) keeps `tool/result`.
  * @param {string} trimmed
- * @returns {boolean} true if the line can be safely skipped without JSON.parse.
+ * @param {boolean} includeTools
+ * @returns {boolean}
  */
-function shouldSkipHugeLine(trimmed) {
+function shouldSkipHugeLine(trimmed, includeTools) {
   if (trimmed.length < 4096) return false
   const head = trimmed.slice(0, 160)
+  if (includeTools) {
+    return /"type"\s*:\s*"(?:system\/message|developer\/message|agent\/inbox\/spliced|compaction\/)/.test(head)
+  }
   return /"type"\s*:\s*"(?:tool\/result|system\/message|developer\/message|agent\/inbox\/spliced|compaction\/)/.test(head)
 }
 
@@ -1855,7 +2063,7 @@ function consumeJsonlChunk(state, chunk, carry) {
   for (const line of lines) {
     const trimmed = line.trim()
     if (trimmed === '' || trimmed[0] !== '{') continue
-    if (shouldSkipHugeLine(trimmed)) continue
+    if (shouldSkipHugeLine(trimmed, state.includeTools)) continue
     let entry
     try {
       entry = JSON.parse(trimmed)
@@ -1877,25 +2085,26 @@ function finalizeParseState(state) {
     cwd: state.cwd,
     createdAt: state.createdAt,
     updatedAt: state.updatedAt,
-    turns: state.turns.map(({ role, text, tools, time }) => ({
+    turns: state.turns.map(({ role, text, tools, toolDetails, time }) => ({
       role,
       text,
       tools,
+      toolDetails,
       ...(time !== undefined ? { time } : {}),
     })),
   }
 }
 
 /**
- * Parse a decoded JSONL log into header metadata and chronological user/assistant turns.
+ * Parse a decoded JSONL log into header metadata and chronological turns.
  * @param {string} utf8
- * @returns {{ title: string, cwd: string, createdAt?: number, updatedAt?: number, turns: Array<{ role: 'user' | 'assistant', text: string, tools: string[], time?: number }> }}
+ * @param {{ includeTools?: boolean }} [options]
  */
-export function parseSessionJsonl(utf8) {
-  const state = createParseState()
+export function parseSessionJsonl(utf8, options = {}) {
+  const state = createParseState(undefined, options)
   const rest = consumeJsonlChunk(state, String(utf8 ?? ''), '')
   const trimmed = rest.trim()
-  if (trimmed !== '' && trimmed[0] === '{' && !shouldSkipHugeLine(trimmed)) {
+  if (trimmed !== '' && trimmed[0] === '{' && !shouldSkipHugeLine(trimmed, state.includeTools)) {
     try {
       consumeSessionEntry(state, JSON.parse(trimmed))
     } catch {
@@ -1910,9 +2119,10 @@ export function parseSessionJsonl(utf8) {
  * or `sessionPersistence.open(id, 'read')`).
  * @param {readonly any[]} events
  * @param {object} [header]
+ * @param {{ includeTools?: boolean }} [options]
  */
-export function parseSessionEvents(events, header) {
-  const state = createParseState(header)
+export function parseSessionEvents(events, header, options = {}) {
+  const state = createParseState(header, options)
   if (Array.isArray(events)) {
     for (const event of events) consumeSessionEntry(state, event)
   }
@@ -1924,18 +2134,19 @@ export function parseSessionEvents(events, header) {
  * logs with multi-megabyte tool results never blow memory limits or drop frames.
  * @param {string} filePath
  * @param {object} [header]
+ * @param {{ includeTools?: boolean }} [options]
  */
-async function parseLogFile(filePath, header) {
+async function parseLogFile(filePath, header, options = {}) {
   const info = await stat(filePath)
   if (info.size > MAX_COMPRESSED_LOG_BYTES) {
-    return finalizeParseState(createParseState(header))
+    return finalizeParseState(createParseState(header, options))
   }
   const raw = await readFile(filePath)
   const isCompressed = filePath.endsWith('.zstd') || filePath.endsWith('.zst')
     || (raw.length >= 4 && raw.readUInt32LE(0) === ZSTD_MAGIC)
   if (!isCompressed) {
     const slice = raw.byteLength > MAX_PLAIN_LOG_BYTES ? raw.subarray(0, MAX_PLAIN_LOG_BYTES) : raw
-    const parsed = parseSessionJsonl(slice.toString('utf8'))
+    const parsed = parseSessionJsonl(slice.toString('utf8'), options)
     if (parsed.cwd === '' && typeof header?.cwd === 'string') parsed.cwd = header.cwd
     if (parsed.createdAt === undefined && typeof header?.createdAt === 'number') parsed.createdAt = header.createdAt
     return parsed
@@ -1944,10 +2155,10 @@ async function parseLogFile(filePath, header) {
   const scan = scanZstdFrames(raw)
   if (scan.frames.length === 0) {
     const utf8 = await readLogUtf8(filePath)
-    return parseSessionJsonl(utf8)
+    return parseSessionJsonl(utf8, options)
   }
 
-  const state = createParseState(header)
+  const state = createParseState(header, options)
   let carry = ''
   for (const frame of scan.frames) {
     let decoded
@@ -1959,7 +2170,7 @@ async function parseLogFile(filePath, header) {
     carry = consumeJsonlChunk(state, decoded.toString('utf8'), carry)
   }
   const tail = carry.trim()
-  if (tail !== '' && tail[0] === '{' && !shouldSkipHugeLine(tail)) {
+  if (tail !== '' && tail[0] === '{' && !shouldSkipHugeLine(tail, state.includeTools)) {
     try {
       consumeSessionEntry(state, JSON.parse(tail))
     } catch {
@@ -1970,14 +2181,15 @@ async function parseLogFile(filePath, header) {
 }
 
 /**
- * Build clamped searchable plain text from a parsed session.
- * @param {{ title: string, turns: Array<{ text: string }> }} parsed
+ * Build clamped searchable plain text from a parsed session (user + assistant voices only).
+ * @param {{ title: string, turns: Array<{ role: string, text: string }> }} parsed
  * @returns {string}
  */
 function buildSearchableText(parsed) {
   const chunks = []
   if (parsed.title !== '') chunks.push(parsed.title)
   for (const turn of parsed.turns) {
+    if (turn.role !== 'user' && turn.role !== 'assistant') continue
     if (turn.text !== '') chunks.push(turn.text)
   }
   const joined = chunks.join('\n')
@@ -1992,15 +2204,16 @@ function buildSearchableText(parsed) {
  * @param {object} ctx
  * @param {string} sessionId
  * @param {object} [header]
+ * @param {{ includeTools?: boolean }} [options]
  * @returns {Promise<ReturnType<typeof finalizeParseState> | null>}
  */
-async function readParsedSession(ctx, sessionId, header) {
+async function readParsedSession(ctx, sessionId, header, options = {}) {
   const live = service(ctx, 'sessions')?.get?.(sessionId)
   if (live !== undefined && typeof live.snapshotEvents === 'function') {
     try {
       const events = live.snapshotEvents()
       if (Array.isArray(events) && events.length > 0) {
-        return parseSessionEvents(events, live.header ?? header)
+        return parseSessionEvents(events, live.header ?? header, options)
       }
     } catch {
       // Fall through to disk/persistence read.
@@ -2009,7 +2222,7 @@ async function readParsedSession(ctx, sessionId, header) {
 
   const filePath = await resolveLogFile(ctx, sessionId, header)
   if (filePath !== null) {
-    return parseLogFile(filePath, header)
+    return parseLogFile(filePath, header, options)
   }
 
   const persistence = service(ctx, 'sessionPersistence')
@@ -2018,7 +2231,7 @@ async function readParsedSession(ctx, sessionId, header) {
     try {
       handle = await persistence.open(sessionId, 'read')
       const result = await handle.read()
-      return parseSessionEvents(result?.events ?? [], handle.header ?? header)
+      return parseSessionEvents(result?.events ?? [], handle.header ?? header, options)
     } catch {
       return null
     } finally {
@@ -2029,47 +2242,76 @@ async function readParsedSession(ctx, sessionId, header) {
 }
 
 /**
- * Read a session's searchable plain text with an mtime+size LRU cache on disk logs.
- * @param {object} ctx
- * @param {string} sessionId
- * @param {object} [header]
- * @returns {Promise<string | null>}
+ * Load (once per root) the persistent search index cache from disk.
+ * Corrupt or older-version files are safely ignored and overwritten on next flush.
+ * @param {string} root
  */
-async function searchableTextOfSession(ctx, sessionId, header) {
-  const live = service(ctx, 'sessions')?.get?.(sessionId)
-  if (live !== undefined && typeof live.snapshotEvents === 'function') {
-    try {
-      const events = live.snapshotEvents()
-      if (Array.isArray(events) && events.length > 0) {
-        return buildSearchableText(parseSessionEvents(events, live.header ?? header))
+async function openSearchIndex(root) {
+  let state = searchIndexByRoot.get(root)
+  if (state !== undefined && state.loaded) return state
+  state = { loaded: true, entries: new Map(), dirty: false, lastFlushAt: Date.now() }
+  searchIndexByRoot.set(root, state)
+  try {
+    const raw = await readFile(join(root, SEARCH_INDEX_FILE_NAME), 'utf8')
+    const parsed = JSON.parse(raw)
+    if (parsed?.version === SEARCH_INDEX_VERSION && parsed.sessions && typeof parsed.sessions === 'object') {
+      for (const [id, record] of Object.entries(parsed.sessions)) {
+        if (!isValidSessionId(id)) continue
+        if (record && typeof record.sig === 'string' && typeof record.text === 'string') {
+          state.entries.set(id, { sig: record.sig, text: record.text })
+        }
       }
-    } catch {
-      // Fall through to disk log.
     }
+  } catch {
+    // Missing or unreadable index is a normal cold start.
   }
+  return state
+}
 
-  const filePath = await resolveLogFile(ctx, sessionId, header)
-  if (filePath !== null) {
-    const info = await stat(filePath)
-    const cached = logTextCache.get(filePath)
-    if (cached !== undefined && cached.mtimeMs === info.mtimeMs && cached.size === info.size) {
-      // LRU refresh
-      logTextCache.delete(filePath)
-      logTextCache.set(filePath, cached)
-      return cached.text
-    }
-    const parsed = await parseLogFile(filePath, header)
-    const text = buildSearchableText(parsed)
-    if (logTextCache.size >= LOG_TEXT_CACHE_MAX) {
-      const oldest = logTextCache.keys().next().value
-      if (oldest !== undefined) logTextCache.delete(oldest)
-    }
-    logTextCache.set(filePath, { mtimeMs: info.mtimeMs, size: info.size, text })
-    return text
+/**
+ * Flush the persistent search index to disk atomically (best-effort; never throws).
+ * @param {string} root
+ * @param {{ entries: Map<string, { sig: string, text: string }>, dirty: boolean, lastFlushAt: number }} state
+ * @param {boolean} [force]
+ */
+async function flushSearchIndex(root, state, force = false) {
+  if (!state.dirty && !force) return
+  /** @type {Record<string, { sig: string, text: string }>} */
+  const sessions = {}
+  for (const [id, entry] of state.entries) {
+    sessions[id] = { sig: entry.sig, text: entry.text }
   }
+  try {
+    const payload = JSON.stringify({ version: SEARCH_INDEX_VERSION, savedAt: Date.now(), sessions })
+    await writeAtomicJson(join(root, SEARCH_INDEX_FILE_NAME), payload)
+    state.dirty = false
+    state.lastFlushAt = Date.now()
+  } catch {
+    // A derived cache write failure must never break search or purge.
+  }
+}
 
-  const parsed = await readParsedSession(ctx, sessionId, header)
-  return parsed === null ? null : buildSearchableText(parsed)
+/**
+ * Drop deleted session ids from the persistent content search index immediately.
+ * @param {object} ctx
+ * @param {string[]} ids
+ */
+async function pruneSearchIndex(ctx, ids) {
+  if (!Array.isArray(ids) || ids.length === 0) return
+  try {
+    const root = sessionsRoot(service(ctx, 'sessionPersistence'))
+    const state = await openSearchIndex(root)
+    let changed = false
+    for (const id of ids) {
+      if (state.entries.delete(id)) changed = true
+    }
+    if (changed) {
+      state.dirty = true
+      await flushSearchIndex(root, state, true)
+    }
+  } catch {
+    // Best-effort derived cache cleanup.
+  }
 }
 
 /**
@@ -2091,17 +2333,25 @@ async function readProjCacheTitle(sessionId) {
 }
 
 /**
- * Full-text search across top-level session logs.
+ * Full-text search across top-level session logs, backed by a persistent
+ * mtime+size disk cache and optional time-budgeted incremental indexing.
  * @param {object} ctx
  * @param {string} query
  * @param {number} [limit]
- * @returns {Promise<{ query: string, matches: Array<{ sessionId: string, snippet: string, matchCount: number }> }>}
+ * @param {{ budgetMs?: number }} [options]
+ * @returns {Promise<{ query: string, matches: Array<{ sessionId: string, snippet: string, matchCount: number }>, ready: boolean, indexed: number, total: number, pending: number }>}
  */
-export async function searchSessionsContent(ctx, query, limit = MAX_SEARCH_RESULTS) {
+export async function searchSessionsContent(ctx, query, limit = MAX_SEARCH_RESULTS, options = {}) {
   const needle = foldForSearch(query.trim())
-  if (needle === '') return { query: '', matches: [] }
+  if (needle === '') return { query: '', matches: [], ready: true, indexed: 0, total: 0, pending: 0 }
   const cap = Math.max(1, Math.min(MAX_SEARCH_RESULTS, Number.isFinite(limit) ? Math.floor(limit) : MAX_SEARCH_RESULTS))
+  const budgetMs = typeof options?.budgetMs === 'number' && Number.isFinite(options.budgetMs) && options.budgetMs > 0
+    ? options.budgetMs
+    : Number.POSITIVE_INFINITY
   const persistence = service(ctx, 'sessionPersistence')
+  const root = sessionsRoot(persistence)
+  const index = await openSearchIndex(root)
+
   let listed = []
   if (typeof persistence?.list === 'function') {
     try {
@@ -2113,40 +2363,115 @@ export async function searchSessionsContent(ctx, query, limit = MAX_SEARCH_RESUL
 
   /** @type {Array<{ id: string, header: Record<string, any>, sortAt: number }>} */
   const candidates = []
+  const liveIdSet = new Set()
   if (Array.isArray(listed)) {
     for (const item of listed) {
       const header = item?.header ?? item
-      if (header === null || typeof header !== 'object' || typeof header.id !== 'string' || header.id === '') continue
+      if (header === null || typeof header !== 'object' || !isValidSessionId(header.id)) continue
       // Exclude subagents & side conversations (real DSH uses `origin` and `parentSession`).
       if (typeof header.origin === 'string' && header.origin !== '') continue
       if (typeof header.parentSession === 'string' && header.parentSession !== '') continue
       if (typeof header.parentId === 'string' && header.parentId !== '') continue
       const sortAt = Number(item?.updatedAt ?? item?.mtimeMs ?? header.updatedAt ?? header.createdAt ?? 0) || 0
       candidates.push({ id: header.id, header, sortAt })
+      liveIdSet.add(header.id)
     }
   }
   candidates.sort((a, b) => b.sortAt - a.sortAt || a.id.localeCompare(b.id))
 
-  /** @type {Array<{ sessionId: string, snippet: string, matchCount: number }>} */
-  const matches = []
-  let scanned = 0
-  for (const row of candidates) {
-    if (matches.length >= cap) break
-    let text
-    try {
-      text = await searchableTextOfSession(ctx, row.id, row.header)
-    } catch {
-      continue
+  // Forget entries whose session no longer exists.
+  for (const id of [...index.entries.keys()]) {
+    if (!liveIdSet.has(id)) {
+      index.entries.delete(id)
+      index.dirty = true
     }
-    scanned += 1
-    if (scanned % 8 === 0) await new Promise((resolveImmediate) => setImmediate(resolveImmediate))
-    if (text === null || text === '') continue
+  }
+
+  /** Live in-memory text overrides (never stale while a session is open). */
+  /** @type {Map<string, string>} */
+  const liveTexts = new Map()
+  /** Sessions whose disk log is unindexed or changed since last index pass. */
+  /** @type {Array<{ id: string, header: Record<string, any>, filePath: string | null, sig: string | null }>} */
+  const queue = []
+
+  const sessionsSvc = service(ctx, 'sessions')
+  for (const row of candidates) {
+    const live = sessionsSvc?.get?.(row.id)
+    if (live !== undefined && typeof live.snapshotEvents === 'function') {
+      try {
+        const events = live.snapshotEvents()
+        if (Array.isArray(events) && events.length > 0) {
+          liveTexts.set(row.id, buildSearchableText(parseSessionEvents(events, live.header ?? row.header)))
+          continue
+        }
+      } catch {
+        // Fall through to disk index.
+      }
+    }
+    const filePath = await resolveLogFile(ctx, row.id, row.header)
+    if (filePath !== null) {
+      let info
+      try {
+        info = await stat(filePath)
+      } catch {
+        continue
+      }
+      const sig = `${filePath}\u0000${info.size}\u0000${info.mtimeMs}`
+      const cached = index.entries.get(row.id)
+      if (cached !== undefined && cached.sig === sig) continue
+      queue.push({ id: row.id, header: row.header, filePath, sig })
+    } else if (typeof persistence?.open === 'function') {
+      const sig = `open:${row.id}:${row.sortAt}`
+      const cached = index.entries.get(row.id)
+      if (cached !== undefined && cached.sig === sig) continue
+      queue.push({ id: row.id, header: row.header, filePath: null, sig })
+    }
+  }
+
+  // Drain pending logs within the time budget (always index at least one per pass).
+  const startedAt = Date.now()
+  let builtThisPass = 0
+  while (queue.length > 0) {
+    const job = queue.shift()
+    let text = ''
+    try {
+      if (job.filePath !== null) {
+        text = buildSearchableText(await parseLogFile(job.filePath, job.header))
+      } else {
+        const parsed = await readParsedSession(ctx, job.id, job.header)
+        text = parsed === null ? '' : buildSearchableText(parsed)
+      }
+    } catch {
+      text = ''
+    }
+    if (job.sig !== null) {
+      index.entries.set(job.id, { sig: job.sig, text })
+      index.dirty = true
+    }
+    builtThisPass += 1
+    if (Date.now() - startedAt >= budgetMs) break
+    if (builtThisPass % 4 === 0) await new Promise((resolveImmediate) => setImmediate(resolveImmediate))
+  }
+
+  const pending = queue.length
+  const total = candidates.length
+  const indexed = Math.max(0, total - pending)
+
+  if (index.dirty && (pending === 0 || Date.now() - index.lastFlushAt >= SEARCH_FLUSH_AFTER_MS)) {
+    await flushSearchIndex(root, index)
+  }
+
+  /** @type {Array<{ sessionId: string, snippet: string, matchCount: number, sortAt: number }>} */
+  const rawMatches = []
+  for (const row of candidates) {
+    const text = liveTexts.has(row.id) ? liveTexts.get(row.id) : index.entries.get(row.id)?.text
+    if (!text) continue
     const folded = foldForSearch(text)
     const firstIndex = folded.indexOf(needle)
     if (firstIndex === -1) continue
     let count = 1
     let pos = firstIndex + needle.length
-    while (count < 99) {
+    while (count < 999) {
       const next = folded.indexOf(needle, pos)
       if (next === -1) break
       count += 1
@@ -2156,20 +2481,42 @@ export async function searchSessionsContent(ctx, query, limit = MAX_SEARCH_RESUL
     const end = Math.min(text.length, firstIndex + needle.length + 78)
     const rawSnippet = text.slice(start, end).replace(/\s+/g, ' ').trim()
     const snippet = `${start > 0 ? '…' : ''}${rawSnippet}${end < text.length ? '…' : ''}`
-    matches.push({ sessionId: row.id, snippet, matchCount: count })
+    rawMatches.push({ sessionId: row.id, snippet, matchCount: count, sortAt: row.sortAt })
   }
-  return { query: query.trim(), matches }
+
+  rawMatches.sort((a, b) => b.matchCount - a.matchCount || b.sortAt - a.sortAt || a.sessionId.localeCompare(b.sessionId))
+  const matches = rawMatches.slice(0, cap).map(({ sessionId, snippet, matchCount }) => ({ sessionId, snippet, matchCount }))
+
+  return {
+    query: query.trim(),
+    matches,
+    ready: pending === 0,
+    indexed,
+    total,
+    pending,
+  }
 }
 
 /**
- * Export one session's conversation turns as clean Markdown.
+ * Format an epoch-ms timestamp cleanly as `YYYY-MM-DD HH:MM UTC`.
+ * @param {number | undefined} value
+ * @returns {string}
+ */
+function formatExportStamp(value) {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return ''
+  return new Date(value).toISOString().replace('T', ' ').slice(0, 16) + ' UTC'
+}
+
+/**
+ * Export one session's conversation turns as rich, readable Markdown (with
+ * summary counters, per-turn timestamps, and collapsible `<details>` tool blocks).
  * @param {object} ctx
  * @param {string} sessionId
  * @param {string} [displayTitle]
  * @returns {Promise<{ sessionId: string, filename: string, markdown: string, turnCount: number }>}
  */
 export async function exportSessionMarkdown(ctx, sessionId, displayTitle) {
-  if (typeof sessionId !== 'string' || !SESSION_ID.test(sessionId)) {
+  if (!isValidSessionId(sessionId)) {
     throw new SessionPurgeError('INVALID_SESSION_ID', 'Invalid sessionId.', 400)
   }
   let header
@@ -2182,7 +2529,7 @@ export async function exportSessionMarkdown(ctx, sessionId, displayTitle) {
       header = undefined
     }
   }
-  const parsed = await readParsedSession(ctx, sessionId, header)
+  const parsed = await readParsedSession(ctx, sessionId, header, { includeTools: true })
   if (parsed === null) {
     throw new SessionPurgeError('SESSION_NOT_FOUND', `No log file found for "${sessionId}".`, 404)
   }
@@ -2190,32 +2537,59 @@ export async function exportSessionMarkdown(ctx, sessionId, displayTitle) {
     ? displayTitle.trim()
     : ''
   const title = preferredTitle || parsed.title || await readProjCacheTitle(sessionId) || sessionId
-  const dateIso = parsed.updatedAt
-    ? new Date(parsed.updatedAt).toISOString().replace('T', ' ').slice(0, 16) + ' UTC'
-    : parsed.createdAt
-      ? new Date(parsed.createdAt).toISOString().replace('T', ' ').slice(0, 16) + ' UTC'
-      : ''
-  const lines = [`# ${title}`, '', `- **Session:** \`${sessionId}\``]
+  const dateIso = formatExportStamp(parsed.updatedAt ?? parsed.createdAt)
+
+  const userCount = parsed.turns.filter((turn) => turn.role === 'user').length
+  const assistantCount = parsed.turns.filter((turn) => turn.role === 'assistant').length
+  const toolCount = parsed.turns.reduce((sum, turn) => sum + turn.toolDetails.length, 0)
+
+  const lines = [`# ${title.replace(/\r?\n/g, ' ')}`, '', `- **Session:** \`${sessionId}\``]
   if (dateIso !== '') lines.push(`- **Date:** ${dateIso}`)
   if (parsed.cwd !== '') lines.push(`- **Workspace:** \`${parsed.cwd}\``)
+  lines.push(`- **Summary:** ${userCount} user · ${assistantCount} assistant · ${toolCount} tool calls`)
   lines.push('', '---', '')
+
   for (const turn of parsed.turns) {
-    lines.push(turn.role === 'user' ? '## User' : '## Assistant', '')
+    const label = turn.role === 'user' ? 'User' : turn.role === 'checkpoint' ? 'Context summary' : 'Assistant'
+    const when = formatExportStamp(turn.time)
+    lines.push(`## ${label}${when ? ` · ${when}` : ''}`, '')
+    if (turn.role === 'checkpoint') {
+      lines.push('_(Generated automatically by DSH context compaction)_', '')
+    }
     if (turn.text !== '') lines.push(turn.text, '')
-    if (turn.tools.length > 0) {
-      lines.push(`> Tools: ${turn.tools.map((name) => `\`${name}\``).join(', ')}`, '')
+    for (const tool of turn.toolDetails) {
+      const hint = toolCallHint(tool.args)
+      lines.push(`<details><summary>Tool · <code>${tool.name}</code>${hint ? ` — ${hint}` : ''}</summary>`, '')
+      const shownArgs = tool.args !== null && tool.args !== undefined ? tool.args : tool.rawArgs
+      if (shownArgs !== null && shownArgs !== undefined && shownArgs !== '') {
+        lines.push('~~~json')
+        lines.push(typeof shownArgs === 'string' ? shownArgs : (JSON.stringify(shownArgs, null, 2) ?? 'null'))
+        lines.push('~~~', '')
+      }
+      if (typeof tool.result === 'string' && tool.result !== '') {
+        const cps = Array.from(tool.result)
+        const cut = cps.length > MD_RESULT_LIMIT
+        lines.push(tool.isError ? '**Output (error)**' : '**Output**', '')
+        lines.push('~~~')
+        lines.push(cut ? cps.slice(0, MD_RESULT_LIMIT).join('') : tool.result)
+        lines.push('~~~')
+        if (cut) lines.push(`_(Truncated: ${cps.length} chars total)_`)
+        lines.push('')
+      }
+      lines.push('</details>', '')
     }
   }
-  const slug = title
+
+  const rawSlug = title
     .toLowerCase()
     .replace(/\u0307/g, '')
     .replace(/[^a-z0-9\u00c0-\u024f]+/gi, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, 48) || sessionId
+  const slug = Array.from(rawSlug).slice(0, 56).join('').replace(/-+$/, '') || sessionId
   return {
     sessionId,
     filename: `${slug}.md`,
-    markdown: lines.join('\n').trimEnd() + '\n',
+    markdown: lines.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd() + '\n',
     turnCount: parsed.turns.length,
   }
 }
@@ -2256,7 +2630,7 @@ function readEnvelope(body) {
   if (action === 'get-meta') return { action }
   if (action === 'set-meta') {
     const sessionId = value.sessionId
-    if (typeof sessionId !== 'string' || !SESSION_ID.test(sessionId)) {
+    if (!isValidSessionId(sessionId)) {
       throw new SessionPurgeError(
         'INVALID_SESSION_ID',
         'sessionId must be 1-200 characters of letters, digits, dot, underscore or hyphen, and start with a letter or digit.',
@@ -2274,11 +2648,14 @@ function readEnvelope(body) {
   if (action === 'search') {
     const query = typeof value.query === 'string' ? value.query.slice(0, MAX_SEARCH_QUERY_LENGTH) : ''
     const limit = typeof value.limit === 'number' ? value.limit : MAX_SEARCH_RESULTS
-    return { action, query, limit }
+    const budgetMs = typeof value.budgetMs === 'number' && Number.isFinite(value.budgetMs) && value.budgetMs > 0
+      ? Math.min(5000, Math.max(20, value.budgetMs))
+      : DEFAULT_SEARCH_BUDGET_MS
+    return { action, query, limit, budgetMs }
   }
   if (action === 'export') {
     const sessionId = value.sessionId
-    if (typeof sessionId !== 'string' || !SESSION_ID.test(sessionId)) {
+    if (!isValidSessionId(sessionId)) {
       throw new SessionPurgeError(
         'INVALID_SESSION_ID',
         'sessionId must be 1-200 characters of letters, digits, dot, underscore or hyphen, and start with a letter or digit.',
@@ -2292,7 +2669,7 @@ function readEnvelope(body) {
     throw new SessionPurgeError('INVALID_ACTION', 'action must be "preview", "delete", "get-settings", "set-settings", "get-meta", "set-meta", "search" or "export".', 400)
   }
   const sessionId = value.sessionId
-  if (typeof sessionId !== 'string' || !SESSION_ID.test(sessionId)) {
+  if (!isValidSessionId(sessionId)) {
     throw new SessionPurgeError(
       'INVALID_SESSION_ID',
       'sessionId must be 1-200 characters of letters, digits, dot, underscore or hyphen, and start with a letter or digit.',
@@ -2362,7 +2739,10 @@ async function handleRequest(ctx, request) {
       return json(200, { ok: true, data: await writeSessionMeta(ctx, envelope.sessionId, envelope) })
     }
     if (envelope.action === 'search') {
-      return json(200, { ok: true, data: await searchSessionsContent(ctx, envelope.query, envelope.limit) })
+      return json(200, {
+        ok: true,
+        data: await searchSessionsContent(ctx, envelope.query, envelope.limit, { budgetMs: envelope.budgetMs }),
+      })
     }
     if (envelope.action === 'export') {
       return json(200, { ok: true, data: await exportSessionMarkdown(ctx, envelope.sessionId, envelope.title) })
