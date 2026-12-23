@@ -39,7 +39,7 @@ import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { lstat, mkdir, readdir, readFile, realpath, rename, rm, stat, unlink, writeFile } from 'node:fs/promises'
 import { promisify } from 'node:util'
-import { zstdDecompress } from 'node:zlib'
+import { zstdDecompress, zstdDecompressSync } from 'node:zlib'
 
 const decompressZstd = promisify(zstdDecompress)
 
@@ -1276,8 +1276,15 @@ const MAX_TAG_LENGTH = 24
 const MAX_NOTE_LENGTH = 200
 const MAX_SEARCH_QUERY_LENGTH = 200
 const MAX_SEARCH_RESULTS = 60
-const MAX_LOG_DECOMPRESSED_BYTES = 16 * 1024 * 1024
-const LOG_TEXT_CACHE_MAX = 160
+const MAX_COMPRESSED_LOG_BYTES = 64 * 1024 * 1024
+const MAX_SINGLE_FRAME_BYTES = 16 * 1024 * 1024
+const MAX_PLAIN_LOG_BYTES = 32 * 1024 * 1024
+const MAX_SEARCHABLE_TEXT_CHARS = 120_000
+const SEARCHABLE_HEAD_CHARS = 72_000
+const LOG_TEXT_CACHE_MAX = 1000
+const ZSTD_MAGIC = 0xfd2fb528
+const ZSTD_SKIPPABLE_MIN = 0x184d2a50
+const ZSTD_SKIPPABLE_MAX = 0x184d2a5f
 
 /** @type {Map<string, { mtimeMs: number, size: number, text: string }>} */
 const logTextCache = new Map()
@@ -1309,7 +1316,7 @@ function normalizeMetaEntry(raw) {
       if (typeof item !== 'string') continue
       const cleaned = item.trim().slice(0, MAX_TAG_LENGTH)
       if (cleaned === '') continue
-      const key = cleaned.toLowerCase()
+      const key = foldForSearch(cleaned)
       if (seen.has(key)) continue
       seen.add(key)
       tags.push(cleaned)
@@ -1422,27 +1429,155 @@ async function pruneSessionMeta(ctx, ids) {
 /* ------------------------------------------------------------------ */
 
 /**
- * Locate the log file (`.jsonl.zstd` or `.jsonl`) for one session id.
- * @param {object} ctx
- * @param {string} sessionId
+ * Case-fold text for search while preserving 1-to-1 UTF-16 length for Turkish
+ * dotted capital `İ` (`'İ'.toLowerCase()` otherwise expands to `'i\u0307'`).
+ * @param {string} text
+ * @returns {string}
+ */
+export function foldForSearch(text) {
+  return String(text ?? '').toLowerCase().replace(/\u0307/g, '')
+}
+
+/**
+ * Scan RFC 8878 zstd frame boundaries in a concatenated multi-frame buffer.
+ * DSH appends each batch as an independent zstd frame, and Node's
+ * `zlib.zstdDecompress` stops after the first frame (leaving only the session
+ * header). A half-written trailing frame is reported as `tornStart` so callers
+ * can still decode all complete preceding frames on live sessions.
+ * @param {Buffer} buf
+ * @returns {{ frames: Array<{ start: number, end: number }>, tornStart: number | null, tornReason: string | null }}
+ */
+export function scanZstdFrames(buf) {
+  /** @type {Array<{ start: number, end: number }>} */
+  const frames = []
+  let offset = 0
+  while (offset < buf.length) {
+    if (buf.length - offset < 4) return { frames, tornStart: offset, tornReason: 'magic' }
+    const magic = buf.readUInt32LE(offset)
+    if (magic >= ZSTD_SKIPPABLE_MIN && magic <= ZSTD_SKIPPABLE_MAX) {
+      if (buf.length - offset < 8) return { frames, tornStart: offset, tornReason: 'skippable-header' }
+      const skipSize = buf.readUInt32LE(offset + 4)
+      const next = offset + 8 + skipSize
+      if (next > buf.length) return { frames, tornStart: offset, tornReason: 'skippable-payload' }
+      offset = next
+      continue
+    }
+    if (magic !== ZSTD_MAGIC) return { frames, tornStart: offset, tornReason: 'magic' }
+    const start = offset
+    offset += 4
+    if (offset >= buf.length) return { frames, tornStart: start, tornReason: 'descriptor' }
+
+    const descriptor = buf.readUInt8(offset++)
+    const fcsFlag = descriptor >>> 6
+    const singleSegment = (descriptor & 0x20) !== 0
+    const hasChecksum = (descriptor & 0x04) !== 0
+    const dictIdFlag = descriptor & 0x03
+
+    const dictIdBytes = dictIdFlag === 3 ? 4 : dictIdFlag
+    const fcsBytes = fcsFlag === 0 ? (singleSegment ? 1 : 0) : 1 << fcsFlag
+    const windowBytes = singleSegment ? 0 : 1
+
+    const headerRest = windowBytes + dictIdBytes + fcsBytes
+    if (buf.length - offset < headerRest) return { frames, tornStart: start, tornReason: 'header' }
+    offset += headerRest
+
+    let finished = false
+    while (!finished) {
+      if (buf.length - offset < 3) return { frames, tornStart: start, tornReason: 'block-header' }
+      const blockHeader = buf.readUIntLE(offset, 3)
+      offset += 3
+      const last = (blockHeader & 1) !== 0
+      const type = (blockHeader >>> 1) & 0x03
+      const size = blockHeader >>> 3
+      if (type === 3) return { frames, tornStart: start, tornReason: 'block-type-reserved' }
+      const payload = type === 1 ? 1 : size
+      if (buf.length - offset < payload) return { frames, tornStart: start, tornReason: 'block-payload' }
+      offset += payload
+      if (last) finished = true
+    }
+
+    if (hasChecksum) {
+      if (buf.length - offset < 4) return { frames, tornStart: start, tornReason: 'checksum' }
+      offset += 4
+    }
+    frames.push({ start, end: offset })
+  }
+  return { frames, tornStart: null, tornReason: null }
+}
+
+/**
+ * Pick the preferred log file inside one session directory (highest version
+ * compressed `.jsonl.zstd` first, then plain `.jsonl`).
+ * @param {string} dir
  * @returns {Promise<string | null>}
  */
-async function resolveLogFile(ctx, sessionId) {
+async function pickLogFileInDir(dir) {
+  let files
+  try {
+    files = await readdir(dir)
+  } catch {
+    return null
+  }
+  const scored = []
+  for (const name of files) {
+    const match = /^session(?:\.v(\d+))?\.jsonl(\.zstd|\.zst)?$/.exec(name)
+    if (match !== null) {
+      const version = match[1] ? Number(match[1]) : 0
+      const compressed = match[2] ? 1 : 0
+      scored.push({ name, score: version * 10 + compressed + 100 })
+    } else if (name.endsWith('.jsonl.zstd') || name.endsWith('.jsonl.zst')) {
+      scored.push({ name, score: 20 })
+    } else if (name.endsWith('.jsonl')) {
+      scored.push({ name, score: 10 })
+    }
+  }
+  if (scored.length === 0) return null
+  scored.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
+  return join(dir, scored[0].name)
+}
+
+/**
+ * Locate the log file (`.jsonl.zstd` or `.jsonl`) for one session id.
+ * Tries `persistence.locate(header)` (the real DSH signature), then
+ * `persistence.locate(sessionId)`, then `conventionalSessionDir`, then a
+ * two-level scan under `sessionsRoot`.
+ * @param {object} ctx
+ * @param {string} sessionId
+ * @param {object} [header]
+ * @returns {Promise<string | null>}
+ */
+async function resolveLogFile(ctx, sessionId, header) {
   const persistence = service(ctx, 'sessionPersistence')
   const root = sessionsRoot(persistence)
   if (typeof persistence?.locate === 'function') {
-    try {
-      const located = await persistence.locate(sessionId)
-      const candidate = typeof located === 'string' ? located : located?.path
-      if (typeof candidate === 'string' && isInside(root, candidate)) {
-        const info = await stat(candidate).catch(() => null)
-        if (info?.isFile()) return candidate
+    const locateArgs = header && typeof header === 'object' ? [header, sessionId] : [sessionId]
+    for (const arg of locateArgs) {
+      try {
+        const located = await persistence.locate(arg)
+        const candidate = typeof located === 'string' ? located : located?.path
+        if (typeof candidate === 'string' && isInside(root, candidate)) {
+          const info = await stat(candidate).catch(() => null)
+          if (info?.isFile()) return candidate
+          if (info?.isDirectory()) {
+            const picked = await pickLogFileInDir(candidate)
+            if (picked !== null) return picked
+          }
+        }
+      } catch {
+        // Try next candidate or fall through to layout lookup.
       }
-    } catch {
-      // Fall through to directory scan.
     }
   }
-  // Two-level scan under sessionsRoot: <bucket>/<sessionId>/*.jsonl(.zstd)
+
+  if (header && typeof header === 'object') {
+    const conventional = conventionalSessionDir(root, header, sessionId)
+    if (isInside(root, conventional)) {
+      const picked = await pickLogFileInDir(conventional)
+      if (picked !== null) return picked
+    }
+  }
+
+  // Two-level scan under sessionsRoot: <bucket>/<encodeSegment(sessionId)>/session*.jsonl(.zstd)
   let buckets
   try {
     buckets = await readdir(root, { withFileTypes: true })
@@ -1453,45 +1588,61 @@ async function resolveLogFile(ctx, sessionId) {
   for (const bucket of buckets) {
     if (!bucket.isDirectory() || bucket.name.startsWith('.')) continue
     const dir = join(root, bucket.name, encoded)
-    let files
-    try {
-      files = await readdir(dir)
-    } catch {
-      continue
-    }
-    const log = files.find((name) => /^session(?:\.v\d+)?\.jsonl(?:\.zstd)?$/.test(name))
-      ?? files.find((name) => name.endsWith('.jsonl.zstd') || name.endsWith('.jsonl'))
-    if (log !== undefined) return join(dir, log)
+    if (!isInside(root, dir)) continue
+    const picked = await pickLogFileInDir(dir)
+    if (picked !== null) return picked
   }
   return null
 }
 
 /**
- * Read and decode a session log file (`.jsonl.zstd` or plain `.jsonl`) as UTF-8 text.
+ * Read and decode a session log file (multi-frame `.jsonl.zstd` or plain
+ * `.jsonl`) as UTF-8 text, tolerating a truncated trailing zstd frame.
  * @param {string} filePath
  * @returns {Promise<string>}
  */
 async function readLogUtf8(filePath) {
   const raw = await readFile(filePath)
-  if (filePath.endsWith('.zstd') || filePath.endsWith('.zst')) {
-    const out = await decompressZstd(raw, { maxOutputLength: MAX_LOG_DECOMPRESSED_BYTES })
+  const isCompressed = filePath.endsWith('.zstd') || filePath.endsWith('.zst')
+    || (raw.length >= 4 && raw.readUInt32LE(0) === ZSTD_MAGIC)
+  if (!isCompressed) {
+    if (raw.byteLength > MAX_PLAIN_LOG_BYTES) {
+      return raw.subarray(0, MAX_PLAIN_LOG_BYTES).toString('utf8')
+    }
+    return raw.toString('utf8')
+  }
+  const scan = scanZstdFrames(raw)
+  if (scan.frames.length === 0) {
+    const out = await decompressZstd(raw, { maxOutputLength: MAX_SINGLE_FRAME_BYTES })
     return out.toString('utf8')
   }
-  if (raw.byteLength > MAX_LOG_DECOMPRESSED_BYTES) {
-    return raw.subarray(0, MAX_LOG_DECOMPRESSED_BYTES).toString('utf8')
+  const chunks = []
+  let totalBytes = 0
+  for (const frame of scan.frames) {
+    let decoded
+    try {
+      decoded = zstdDecompressSync(raw.subarray(frame.start, frame.end), { maxOutputLength: MAX_SINGLE_FRAME_BYTES })
+    } catch {
+      continue
+    }
+    totalBytes += decoded.byteLength
+    chunks.push(decoded)
+    if (totalBytes >= MAX_PLAIN_LOG_BYTES) break
   }
-  return raw.toString('utf8')
+  return Buffer.concat(chunks).toString('utf8')
 }
 
 /**
- * Extract plain readable text and tool names from a message content field.
+ * Extract plain readable text and tool call references from a message content field.
+ * Skips thinking/reasoning blocks so internal model thought never pollutes search or export.
  * @param {unknown} content
- * @returns {{ text: string, tools: string[] }}
+ * @returns {{ text: string, tools: Array<{ name: string, callId?: string }> }}
  */
 function extractContentParts(content) {
   if (typeof content === 'string') return { text: content.trim(), tools: [] }
   if (!Array.isArray(content)) return { text: '', tools: [] }
   const texts = []
+  /** @type {Array<{ name: string, callId?: string }>} */
   const tools = []
   for (const block of content) {
     if (typeof block === 'string') {
@@ -1504,95 +1655,439 @@ function extractContentParts(content) {
     if (type === 'text' || type === 'input_text' || type === 'output_text' || type === '') {
       const value = typeof block.text === 'string' ? block.text : typeof block.content === 'string' ? block.content : ''
       if (value.trim() !== '') texts.push(value.trim())
-    } else if (type === 'tool_use' || type === 'tool-call' || type === 'toolcall' || type === 'function_call') {
+    } else if (type === 'tool-call' || type === 'tool_use' || type === 'toolcall' || type === 'function_call') {
       const name = typeof block.name === 'string' ? block.name : typeof block.toolName === 'string' ? block.toolName : ''
-      if (name !== '') tools.push(name)
+      const callId = typeof block.callId === 'string' ? block.callId : typeof block.id === 'string' ? block.id : undefined
+      if (name !== '') tools.push(callId ? { name, callId } : { name })
     }
   }
   return { text: texts.join('\n\n'), tools }
 }
 
+/** Event types that are never user/assistant conversation turns. */
+const NON_CHAT_EVENT_PREFIXES = [
+  'tool/result',
+  'system/',
+  'developer/',
+  'compaction/',
+  'turn/',
+  'step/',
+  'usage/',
+  'agent/',
+  'deliverables/',
+  'subagent/',
+  'surface/',
+  'session',
+]
+
 /**
- * Parse a decoded JSONL log into header metadata and chronological user/assistant turns.
- * @param {string} utf8
- * @returns {{ title: string, cwd: string, createdAt?: number, updatedAt?: number, turns: Array<{ role: 'user' | 'assistant', text: string, tools: string[] }> }}
+ * Create a mutable accumulator for parsing a stream of session JSONL entries.
+ * @param {object} [headerOverride]
  */
-export function parseSessionJsonl(utf8) {
-  let title = ''
-  let cwd = ''
-  let createdAt
-  let updatedAt
-  /** @type {Array<{ role: 'user' | 'assistant', text: string, tools: string[] }>} */
-  const turns = []
-  for (const line of utf8.split(/\r?\n/)) {
+function createParseState(headerOverride) {
+  return {
+    title: typeof headerOverride?.title === 'string' ? headerOverride.title.trim() : '',
+    cwd: typeof headerOverride?.cwd === 'string' ? headerOverride.cwd.trim() : '',
+    createdAt: typeof headerOverride?.createdAt === 'number' && Number.isFinite(headerOverride.createdAt)
+      ? headerOverride.createdAt
+      : undefined,
+    updatedAt: typeof headerOverride?.updatedAt === 'number' && Number.isFinite(headerOverride.updatedAt)
+      ? headerOverride.updatedAt
+      : undefined,
+    /** @type {Array<{ role: 'user' | 'assistant', text: string, tools: string[], time?: number, _callIds?: Set<string> }>} */
+    turns: [],
+    /** @type {Set<string>} */
+    seenCallIds: new Set(),
+  }
+}
+
+/**
+ * Append an assistant text/tools chunk, merging consecutive assistant messages
+ * into a single chronological assistant turn (matching real DSH multi-step turns).
+ * @param {ReturnType<typeof createParseState>} state
+ * @param {string} text
+ * @param {Array<{ name: string, callId?: string }>} tools
+ * @param {number | undefined} time
+ */
+function pushAssistantChunk(state, text, tools, time) {
+  const newToolNames = []
+  for (const tool of tools) {
+    if (tool.callId) {
+      if (state.seenCallIds.has(tool.callId)) continue
+      state.seenCallIds.add(tool.callId)
+    }
+    newToolNames.push(tool.name)
+  }
+  if (text === '' && newToolNames.length === 0) return
+  const last = state.turns[state.turns.length - 1]
+  if (last !== undefined && last.role === 'assistant') {
+    if (text !== '') last.text = last.text !== '' ? `${last.text}\n\n${text}` : text
+    for (const name of newToolNames) last.tools.push(name)
+    return
+  }
+  state.turns.push({ role: 'assistant', text, tools: newToolNames, ...(time !== undefined ? { time } : {}) })
+}
+
+/**
+ * Consume one parsed JSONL object (real DSH v4 event or legacy flat message).
+ * @param {ReturnType<typeof createParseState>} state
+ * @param {any} entry
+ */
+function consumeSessionEntry(state, entry) {
+  if (entry === null || typeof entry !== 'object') return
+  const type = typeof entry.type === 'string' ? entry.type : ''
+  const data = entry.data && typeof entry.data === 'object' ? entry.data : null
+
+  // Timestamps: real DSH v4 events stamp `time` (epoch ms).
+  const eventTime = typeof entry.time === 'number' && Number.isFinite(entry.time)
+    ? entry.time
+    : typeof entry.timestamp === 'number' && Number.isFinite(entry.timestamp)
+      ? entry.timestamp
+      : undefined
+  if (eventTime !== undefined) {
+    if (state.createdAt === undefined) state.createdAt = eventTime
+    state.updatedAt = eventTime
+  }
+  if (typeof entry.createdAt === 'number' && Number.isFinite(entry.createdAt) && state.createdAt === undefined) {
+    state.createdAt = entry.createdAt
+  }
+  if (typeof entry.updatedAt === 'number' && Number.isFinite(entry.updatedAt)) {
+    state.updatedAt = entry.updatedAt
+  }
+
+  // Header & title metadata
+  if (typeof entry.title === 'string' && entry.title.trim() !== '') state.title = entry.title.trim()
+  if (typeof entry.displayTitle === 'string' && entry.displayTitle.trim() !== '') state.title = entry.displayTitle.trim()
+  if (typeof entry.cwd === 'string' && entry.cwd.trim() !== '' && state.cwd === '') state.cwd = entry.cwd.trim()
+  if (entry.header && typeof entry.header === 'object') {
+    if (typeof entry.header.title === 'string' && entry.header.title.trim() !== '') state.title = entry.header.title.trim()
+    if (typeof entry.header.cwd === 'string' && state.cwd === '') state.cwd = entry.header.cwd
+    if (typeof entry.header.createdAt === 'number' && state.createdAt === undefined) state.createdAt = entry.header.createdAt
+  }
+  if (data !== null && (type === 'session/title' || type === 'title/set' || type === 'title/updated' || type === 'session/renamed')) {
+    const nextTitle = typeof data.title === 'string' ? data.title.trim() : ''
+    if (nextTitle !== '') state.title = nextTitle
+    return
+  }
+
+  // Real DSH v4 `user/message`: content lives directly on `entry.data.content`.
+  // Only human messages (`source.kind === 'user'` or absent `source`) are kept;
+  // injected context, skill catalogs, and compaction checkpoints are skipped.
+  if (type === 'user/message') {
+    const sourceKind = typeof data?.source?.kind === 'string' ? data.source.kind : ''
+    if (sourceKind !== '' && sourceKind !== 'user') return
+    const rawContent = data?.content !== undefined
+      ? data.content
+      : data?.message?.content !== undefined
+        ? data.message.content
+        : entry.content
+    const { text } = extractContentParts(rawContent)
+    if (text !== '') {
+      state.turns.push({ role: 'user', text, tools: [], ...(eventTime !== undefined ? { time: eventTime } : {}) })
+    }
+    return
+  }
+
+  // Real DSH v4 `assistant/message`: content lives on `entry.data.message.content`.
+  if (type === 'assistant/message') {
+    const rawContent = data?.message?.content !== undefined
+      ? data.message.content
+      : data?.content !== undefined
+        ? data.content
+        : entry.message?.content !== undefined
+          ? entry.message.content
+          : entry.content
+    const { text, tools } = extractContentParts(rawContent)
+    pushAssistantChunk(state, text, tools, eventTime)
+    return
+  }
+
+  // Real DSH v4 `tool/call` event (deduped by `callId` against announced blocks).
+  if (type === 'tool/call') {
+    const name = typeof data?.name === 'string' ? data.name : ''
+    const callId = typeof data?.callId === 'string' ? data.callId : typeof data?.id === 'string' ? data.id : undefined
+    if (name !== '') pushAssistantChunk(state, '', [callId ? { name, callId } : { name }], eventTime)
+    return
+  }
+
+  // Explicitly skip all other namespaced DSH events (tool/result, system/message, etc.).
+  if (type !== '' && (type.includes('/') || NON_CHAT_EVENT_PREFIXES.some((prefix) => type === prefix || type.startsWith(prefix)))) {
+    return
+  }
+
+  // Legacy / generic flat message format (`{ type: 'message', role, content }` or `{ message: { role, content } }`).
+  const msg = entry.message && typeof entry.message === 'object' ? entry.message : entry
+  const rawRole = typeof msg.role === 'string' ? msg.role.toLowerCase() : ''
+  if (rawRole !== 'user' && rawRole !== 'assistant') return
+  const rawContent = msg.content !== undefined ? msg.content : msg.text
+  const { text, tools } = extractContentParts(rawContent)
+  if (rawRole === 'user') {
+    if (text !== '') state.turns.push({ role: 'user', text, tools: [], ...(eventTime !== undefined ? { time: eventTime } : {}) })
+  } else {
+    pushAssistantChunk(state, text, tools, eventTime)
+  }
+}
+
+/**
+ * Fast pre-filter for giant non-chat JSONL lines (e.g. multi-megabyte `tool/result`
+ * command output or base64 attachments) so we avoid `JSON.parse` overhead on them.
+ * @param {string} trimmed
+ * @returns {boolean} true if the line can be safely skipped without JSON.parse.
+ */
+function shouldSkipHugeLine(trimmed) {
+  if (trimmed.length < 4096) return false
+  const head = trimmed.slice(0, 160)
+  return /"type"\s*:\s*"(?:tool\/result|system\/message|developer\/message|agent\/inbox\/spliced|compaction\/)/.test(head)
+}
+
+/**
+ * Consume a batch of raw UTF-8 JSONL text into `state`, returning any incomplete
+ * trailing line fragment to prepend to the next frame.
+ * @param {ReturnType<typeof createParseState>} state
+ * @param {string} chunk
+ * @param {string} carry
+ * @returns {string}
+ */
+function consumeJsonlChunk(state, chunk, carry) {
+  const combined = carry !== '' ? carry + chunk : chunk
+  const lines = combined.split(/\r?\n/)
+  const nextCarry = lines.pop() ?? ''
+  for (const line of lines) {
     const trimmed = line.trim()
     if (trimmed === '' || trimmed[0] !== '{') continue
+    if (shouldSkipHugeLine(trimmed)) continue
     let entry
     try {
       entry = JSON.parse(trimmed)
     } catch {
       continue
     }
-    if (entry === null || typeof entry !== 'object') continue
-    const type = typeof entry.type === 'string' ? entry.type : ''
-    if (typeof entry.title === 'string' && entry.title.trim() !== '') title = entry.title.trim()
-    if (typeof entry.displayTitle === 'string' && entry.displayTitle.trim() !== '') title = entry.displayTitle.trim()
-    if (typeof entry.cwd === 'string' && entry.cwd.trim() !== '' && cwd === '') cwd = entry.cwd.trim()
-    if (typeof entry.createdAt === 'number' && createdAt === undefined) createdAt = entry.createdAt
-    if (typeof entry.updatedAt === 'number') updatedAt = entry.updatedAt
-    if (typeof entry.timestamp === 'number') {
-      if (createdAt === undefined) createdAt = entry.timestamp
-      updatedAt = entry.timestamp
-    }
-    if (entry.header && typeof entry.header === 'object') {
-      if (typeof entry.header.title === 'string' && entry.header.title.trim() !== '') title = entry.header.title.trim()
-      if (typeof entry.header.cwd === 'string' && cwd === '') cwd = entry.header.cwd
-      if (typeof entry.header.createdAt === 'number' && createdAt === undefined) createdAt = entry.header.createdAt
-    }
-
-    const msg = entry.message && typeof entry.message === 'object' ? entry.message : entry
-    const rawRole = typeof msg.role === 'string'
-      ? msg.role.toLowerCase()
-      : type.includes('user')
-        ? 'user'
-        : type.includes('assistant')
-          ? 'assistant'
-          : ''
-    if (rawRole !== 'user' && rawRole !== 'assistant') continue
-
-    const rawContent = msg.content !== undefined ? msg.content : msg.text
-    const { text, tools } = extractContentParts(rawContent)
-    if (text === '' && tools.length === 0) continue
-    turns.push({ role: rawRole, text, tools })
+    consumeSessionEntry(state, entry)
   }
-  return { title, cwd, createdAt, updatedAt, turns }
+  return nextCarry
 }
 
 /**
- * Read a session log's searchable plain text with an mtime-keyed bounded cache.
- * @param {string} filePath
- * @returns {Promise<string>}
+ * Finalize a parse state into the public parsed session shape.
+ * @param {ReturnType<typeof createParseState>} state
  */
-async function searchableTextOfLog(filePath) {
-  const info = await stat(filePath)
-  const cached = logTextCache.get(filePath)
-  if (cached !== undefined && cached.mtimeMs === info.mtimeMs && cached.size === info.size) {
-    return cached.text
+function finalizeParseState(state) {
+  return {
+    title: state.title,
+    cwd: state.cwd,
+    createdAt: state.createdAt,
+    updatedAt: state.updatedAt,
+    turns: state.turns.map(({ role, text, tools, time }) => ({
+      role,
+      text,
+      tools,
+      ...(time !== undefined ? { time } : {}),
+    })),
   }
-  const utf8 = await readLogUtf8(filePath)
-  const parsed = parseSessionJsonl(utf8)
+}
+
+/**
+ * Parse a decoded JSONL log into header metadata and chronological user/assistant turns.
+ * @param {string} utf8
+ * @returns {{ title: string, cwd: string, createdAt?: number, updatedAt?: number, turns: Array<{ role: 'user' | 'assistant', text: string, tools: string[], time?: number }> }}
+ */
+export function parseSessionJsonl(utf8) {
+  const state = createParseState()
+  const rest = consumeJsonlChunk(state, String(utf8 ?? ''), '')
+  const trimmed = rest.trim()
+  if (trimmed !== '' && trimmed[0] === '{' && !shouldSkipHugeLine(trimmed)) {
+    try {
+      consumeSessionEntry(state, JSON.parse(trimmed))
+    } catch {
+      // Tolerate truncated trailing line on live logs.
+    }
+  }
+  return finalizeParseState(state)
+}
+
+/**
+ * Parse an in-memory DSH event array (from `sessions.get(id).snapshotEvents()`
+ * or `sessionPersistence.open(id, 'read')`).
+ * @param {readonly any[]} events
+ * @param {object} [header]
+ */
+export function parseSessionEvents(events, header) {
+  const state = createParseState(header)
+  if (Array.isArray(events)) {
+    for (const event of events) consumeSessionEntry(state, event)
+  }
+  return finalizeParseState(state)
+}
+
+/**
+ * Parse a log file directly frame-by-frame so huge multi-frame `.jsonl.zstd`
+ * logs with multi-megabyte tool results never blow memory limits or drop frames.
+ * @param {string} filePath
+ * @param {object} [header]
+ */
+async function parseLogFile(filePath, header) {
+  const info = await stat(filePath)
+  if (info.size > MAX_COMPRESSED_LOG_BYTES) {
+    return finalizeParseState(createParseState(header))
+  }
+  const raw = await readFile(filePath)
+  const isCompressed = filePath.endsWith('.zstd') || filePath.endsWith('.zst')
+    || (raw.length >= 4 && raw.readUInt32LE(0) === ZSTD_MAGIC)
+  if (!isCompressed) {
+    const slice = raw.byteLength > MAX_PLAIN_LOG_BYTES ? raw.subarray(0, MAX_PLAIN_LOG_BYTES) : raw
+    const parsed = parseSessionJsonl(slice.toString('utf8'))
+    if (parsed.cwd === '' && typeof header?.cwd === 'string') parsed.cwd = header.cwd
+    if (parsed.createdAt === undefined && typeof header?.createdAt === 'number') parsed.createdAt = header.createdAt
+    return parsed
+  }
+
+  const scan = scanZstdFrames(raw)
+  if (scan.frames.length === 0) {
+    const utf8 = await readLogUtf8(filePath)
+    return parseSessionJsonl(utf8)
+  }
+
+  const state = createParseState(header)
+  let carry = ''
+  for (const frame of scan.frames) {
+    let decoded
+    try {
+      decoded = zstdDecompressSync(raw.subarray(frame.start, frame.end), { maxOutputLength: MAX_SINGLE_FRAME_BYTES })
+    } catch {
+      continue
+    }
+    carry = consumeJsonlChunk(state, decoded.toString('utf8'), carry)
+  }
+  const tail = carry.trim()
+  if (tail !== '' && tail[0] === '{' && !shouldSkipHugeLine(tail)) {
+    try {
+      consumeSessionEntry(state, JSON.parse(tail))
+    } catch {
+      // Ignore incomplete trailing line.
+    }
+  }
+  return finalizeParseState(state)
+}
+
+/**
+ * Build clamped searchable plain text from a parsed session.
+ * @param {{ title: string, turns: Array<{ text: string }> }} parsed
+ * @returns {string}
+ */
+function buildSearchableText(parsed) {
   const chunks = []
   if (parsed.title !== '') chunks.push(parsed.title)
   for (const turn of parsed.turns) {
     if (turn.text !== '') chunks.push(turn.text)
   }
-  const text = chunks.join('\n')
-  if (logTextCache.size >= LOG_TEXT_CACHE_MAX) {
-    const oldest = logTextCache.keys().next().value
-    if (oldest !== undefined) logTextCache.delete(oldest)
+  const joined = chunks.join('\n')
+  if (joined.length <= MAX_SEARCHABLE_TEXT_CHARS) return joined
+  const tailLen = MAX_SEARCHABLE_TEXT_CHARS - SEARCHABLE_HEAD_CHARS
+  return `${joined.slice(0, SEARCHABLE_HEAD_CHARS)}\n…\n${joined.slice(-tailLen)}`
+}
+
+/**
+ * Read a session's parsed conversation from (1) live memory if loaded,
+ * (2) on-disk multi-frame JSONL/zstd log, or (3) `sessionPersistence.open(id, 'read')`.
+ * @param {object} ctx
+ * @param {string} sessionId
+ * @param {object} [header]
+ * @returns {Promise<ReturnType<typeof finalizeParseState> | null>}
+ */
+async function readParsedSession(ctx, sessionId, header) {
+  const live = service(ctx, 'sessions')?.get?.(sessionId)
+  if (live !== undefined && typeof live.snapshotEvents === 'function') {
+    try {
+      const events = live.snapshotEvents()
+      if (Array.isArray(events) && events.length > 0) {
+        return parseSessionEvents(events, live.header ?? header)
+      }
+    } catch {
+      // Fall through to disk/persistence read.
+    }
   }
-  logTextCache.set(filePath, { mtimeMs: info.mtimeMs, size: info.size, text })
-  return text
+
+  const filePath = await resolveLogFile(ctx, sessionId, header)
+  if (filePath !== null) {
+    return parseLogFile(filePath, header)
+  }
+
+  const persistence = service(ctx, 'sessionPersistence')
+  if (typeof persistence?.open === 'function') {
+    let handle
+    try {
+      handle = await persistence.open(sessionId, 'read')
+      const result = await handle.read()
+      return parseSessionEvents(result?.events ?? [], handle.header ?? header)
+    } catch {
+      return null
+    } finally {
+      await handle?.close?.().catch?.(() => {})
+    }
+  }
+  return null
+}
+
+/**
+ * Read a session's searchable plain text with an mtime+size LRU cache on disk logs.
+ * @param {object} ctx
+ * @param {string} sessionId
+ * @param {object} [header]
+ * @returns {Promise<string | null>}
+ */
+async function searchableTextOfSession(ctx, sessionId, header) {
+  const live = service(ctx, 'sessions')?.get?.(sessionId)
+  if (live !== undefined && typeof live.snapshotEvents === 'function') {
+    try {
+      const events = live.snapshotEvents()
+      if (Array.isArray(events) && events.length > 0) {
+        return buildSearchableText(parseSessionEvents(events, live.header ?? header))
+      }
+    } catch {
+      // Fall through to disk log.
+    }
+  }
+
+  const filePath = await resolveLogFile(ctx, sessionId, header)
+  if (filePath !== null) {
+    const info = await stat(filePath)
+    const cached = logTextCache.get(filePath)
+    if (cached !== undefined && cached.mtimeMs === info.mtimeMs && cached.size === info.size) {
+      // LRU refresh
+      logTextCache.delete(filePath)
+      logTextCache.set(filePath, cached)
+      return cached.text
+    }
+    const parsed = await parseLogFile(filePath, header)
+    const text = buildSearchableText(parsed)
+    if (logTextCache.size >= LOG_TEXT_CACHE_MAX) {
+      const oldest = logTextCache.keys().next().value
+      if (oldest !== undefined) logTextCache.delete(oldest)
+    }
+    logTextCache.set(filePath, { mtimeMs: info.mtimeMs, size: info.size, text })
+    return text
+  }
+
+  const parsed = await readParsedSession(ctx, sessionId, header)
+  return parsed === null ? null : buildSearchableText(parsed)
+}
+
+/**
+ * Best-effort read of the cached display title from DSH's projection cache
+ * (`<DSH_HOME>/storages/session_projcache/sessions/<id>.json`).
+ * @param {string} sessionId
+ * @returns {Promise<string>}
+ */
+async function readProjCacheTitle(sessionId) {
+  try {
+    const raw = await readFile(join(dshHome(), ...PROJ_CACHE_DIR, `${sessionId}.json`), 'utf8')
+    const parsed = JSON.parse(raw)
+    const titleRow = parsed?.rows?.title
+    const value = titleRow && typeof titleRow === 'object' && 'val' in titleRow ? titleRow.val : titleRow
+    return typeof value === 'string' ? value.trim() : ''
+  } catch {
+    return ''
+  }
 }
 
 /**
@@ -1603,7 +2098,7 @@ async function searchableTextOfLog(filePath) {
  * @returns {Promise<{ query: string, matches: Array<{ sessionId: string, snippet: string, matchCount: number }> }>}
  */
 export async function searchSessionsContent(ctx, query, limit = MAX_SEARCH_RESULTS) {
-  const needle = query.trim().toLowerCase()
+  const needle = foldForSearch(query.trim())
   if (needle === '') return { query: '', matches: [] }
   const cap = Math.max(1, Math.min(MAX_SEARCH_RESULTS, Number.isFinite(limit) ? Math.floor(limit) : MAX_SEARCH_RESULTS))
   const persistence = service(ctx, 'sessionPersistence')
@@ -1615,32 +2110,44 @@ export async function searchSessionsContent(ctx, query, limit = MAX_SEARCH_RESUL
       listed = []
     }
   }
-  const candidates = Array.isArray(listed)
-    ? listed
-      .filter((row) => row?.header?.id && !row.header.parentId && !row.header.origin)
-      .sort((a, b) => (b.header?.updatedAt ?? 0) - (a.header?.updatedAt ?? 0))
-    : []
+
+  /** @type {Array<{ id: string, header: Record<string, any>, sortAt: number }>} */
+  const candidates = []
+  if (Array.isArray(listed)) {
+    for (const item of listed) {
+      const header = item?.header ?? item
+      if (header === null || typeof header !== 'object' || typeof header.id !== 'string' || header.id === '') continue
+      // Exclude subagents & side conversations (real DSH uses `origin` and `parentSession`).
+      if (typeof header.origin === 'string' && header.origin !== '') continue
+      if (typeof header.parentSession === 'string' && header.parentSession !== '') continue
+      if (typeof header.parentId === 'string' && header.parentId !== '') continue
+      const sortAt = Number(item?.updatedAt ?? item?.mtimeMs ?? header.updatedAt ?? header.createdAt ?? 0) || 0
+      candidates.push({ id: header.id, header, sortAt })
+    }
+  }
+  candidates.sort((a, b) => b.sortAt - a.sortAt || a.id.localeCompare(b.id))
 
   /** @type {Array<{ sessionId: string, snippet: string, matchCount: number }>} */
   const matches = []
+  let scanned = 0
   for (const row of candidates) {
     if (matches.length >= cap) break
-    const id = row.header.id
-    const filePath = await resolveLogFile(ctx, id)
-    if (filePath === null) continue
     let text
     try {
-      text = await searchableTextOfLog(filePath)
+      text = await searchableTextOfSession(ctx, row.id, row.header)
     } catch {
       continue
     }
-    const lower = text.toLowerCase()
-    const firstIndex = lower.indexOf(needle)
+    scanned += 1
+    if (scanned % 8 === 0) await new Promise((resolveImmediate) => setImmediate(resolveImmediate))
+    if (text === null || text === '') continue
+    const folded = foldForSearch(text)
+    const firstIndex = folded.indexOf(needle)
     if (firstIndex === -1) continue
     let count = 1
     let pos = firstIndex + needle.length
     while (count < 99) {
-      const next = lower.indexOf(needle, pos)
+      const next = folded.indexOf(needle, pos)
       if (next === -1) break
       count += 1
       pos = next + needle.length
@@ -1649,7 +2156,7 @@ export async function searchSessionsContent(ctx, query, limit = MAX_SEARCH_RESUL
     const end = Math.min(text.length, firstIndex + needle.length + 78)
     const rawSnippet = text.slice(start, end).replace(/\s+/g, ' ').trim()
     const snippet = `${start > 0 ? '…' : ''}${rawSnippet}${end < text.length ? '…' : ''}`
-    matches.push({ sessionId: id, snippet, matchCount: count })
+    matches.push({ sessionId: row.id, snippet, matchCount: count })
   }
   return { query: query.trim(), matches }
 }
@@ -1658,19 +2165,31 @@ export async function searchSessionsContent(ctx, query, limit = MAX_SEARCH_RESUL
  * Export one session's conversation turns as clean Markdown.
  * @param {object} ctx
  * @param {string} sessionId
+ * @param {string} [displayTitle]
  * @returns {Promise<{ sessionId: string, filename: string, markdown: string, turnCount: number }>}
  */
-export async function exportSessionMarkdown(ctx, sessionId) {
+export async function exportSessionMarkdown(ctx, sessionId, displayTitle) {
   if (typeof sessionId !== 'string' || !SESSION_ID.test(sessionId)) {
     throw new SessionPurgeError('INVALID_SESSION_ID', 'Invalid sessionId.', 400)
   }
-  const filePath = await resolveLogFile(ctx, sessionId)
-  if (filePath === null) {
+  let header
+  const persistence = service(ctx, 'sessionPersistence')
+  if (typeof persistence?.stat === 'function') {
+    try {
+      const observed = await persistence.stat(sessionId)
+      header = observed?.header ?? observed
+    } catch {
+      header = undefined
+    }
+  }
+  const parsed = await readParsedSession(ctx, sessionId, header)
+  if (parsed === null) {
     throw new SessionPurgeError('SESSION_NOT_FOUND', `No log file found for "${sessionId}".`, 404)
   }
-  const utf8 = await readLogUtf8(filePath)
-  const parsed = parseSessionJsonl(utf8)
-  const title = parsed.title || sessionId
+  const preferredTitle = typeof displayTitle === 'string' && displayTitle.trim() !== ''
+    ? displayTitle.trim()
+    : ''
+  const title = preferredTitle || parsed.title || await readProjCacheTitle(sessionId) || sessionId
   const dateIso = parsed.updatedAt
     ? new Date(parsed.updatedAt).toISOString().replace('T', ' ').slice(0, 16) + ' UTC'
     : parsed.createdAt
@@ -1689,6 +2208,7 @@ export async function exportSessionMarkdown(ctx, sessionId) {
   }
   const slug = title
     .toLowerCase()
+    .replace(/\u0307/g, '')
     .replace(/[^a-z0-9\u00c0-\u024f]+/gi, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 48) || sessionId
@@ -1765,7 +2285,8 @@ function readEnvelope(body) {
         400,
       )
     }
-    return { action, sessionId }
+    const title = typeof value.title === 'string' ? value.title.slice(0, 200) : undefined
+    return { action, sessionId, title }
   }
   if (action !== 'preview' && action !== 'delete') {
     throw new SessionPurgeError('INVALID_ACTION', 'action must be "preview", "delete", "get-settings", "set-settings", "get-meta", "set-meta", "search" or "export".', 400)
@@ -1844,7 +2365,7 @@ async function handleRequest(ctx, request) {
       return json(200, { ok: true, data: await searchSessionsContent(ctx, envelope.query, envelope.limit) })
     }
     if (envelope.action === 'export') {
-      return json(200, { ok: true, data: await exportSessionMarkdown(ctx, envelope.sessionId) })
+      return json(200, { ok: true, data: await exportSessionMarkdown(ctx, envelope.sessionId, envelope.title) })
     }
     if (envelope.action === 'preview') {
       const plan = await buildPlan(ctx, envelope.sessionId)

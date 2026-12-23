@@ -84,11 +84,13 @@ window.__ModuleLoader__.load({
         'batch.toastDeleted': '{count} sessions permanently deleted',
         'batch.toastPartial': 'Deleted {done} / {total} sessions ({failed} failed)',
         'daily.nav': 'Daily',
+        'daily.desc': 'Browse sessions by day, search inside conversations, pin, tag, and export Markdown.',
         'daily.title': 'Daily sessions',
         'daily.search': 'Search sessions…',
         'daily.searchContent': 'Content',
         'daily.searchContentTitle': 'Search inside conversation messages',
         'daily.searching': 'Searching content…',
+        'daily.searchFailed': 'Content search failed: {message}',
         'daily.all': 'All',
         'daily.pinned': 'Pinned',
         'daily.today': 'Today',
@@ -171,11 +173,13 @@ window.__ModuleLoader__.load({
         'batch.toastDeleted': '已彻底删除 {count} 个会话',
         'batch.toastPartial': '已删除 {done} / {total} 个会话（{failed} 个失败）',
         'daily.nav': '按日',
+        'daily.desc': '按日期浏览会话、搜索对话正文、固定、打标签与导出 Markdown。',
         'daily.title': '按日会话',
         'daily.search': '搜索会话…',
         'daily.searchContent': '正文',
         'daily.searchContentTitle': '在对话正文中搜索',
         'daily.searching': '正在搜索正文…',
+        'daily.searchFailed': '正文搜索失败：{message}',
         'daily.all': '全部',
         'daily.pinned': '已固定',
         'daily.today': '今天',
@@ -258,11 +262,13 @@ window.__ModuleLoader__.load({
         'batch.toastDeleted': '{count} oturum kalıcı olarak silindi',
         'batch.toastPartial': '{done} / {total} oturum silindi ({failed} başarısız)',
         'daily.nav': 'Günlük',
+        'daily.desc': 'Oturumları güne göre gör, mesaj içinde ara, sabitle, etiketle ve .md indir.',
         'daily.title': 'Günlük oturumlar',
         'daily.search': 'Oturumlarda ara…',
         'daily.searchContent': 'İçerik',
         'daily.searchContentTitle': 'Konuşma mesajlarının içinde ara',
         'daily.searching': 'İçerik aranıyor…',
+        'daily.searchFailed': 'İçerik araması başarısız: {message}',
         'daily.all': 'Tümü',
         'daily.pinned': 'Sabitlenenler',
         'daily.today': 'Bugün',
@@ -449,13 +455,15 @@ window.__ModuleLoader__.load({
 .${PREFIX}-daily-row-active{background:var(--dsw-alias-interactive-bg-selected,rgba(36,123,191,.16))}
 .${PREFIX}-daily-row-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
 .${PREFIX}-daily-row-top{display:flex;align-items:center;gap:6px;min-width:0}
-.${PREFIX}-daily-dot{flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:var(--dsw-alias-status-success-fg,#16a34a)}
+.${PREFIX}-daily-dot{flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:var(--dsw-alias-status-success-fg,#4ade80)}
 .${PREFIX}-daily-title{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;line-height:18px}
 .${PREFIX}-daily-time{flex:0 0 auto;font-size:11px;color:var(--dsw-alias-label-tertiary,#8e8e93);font-variant-numeric:tabular-nums}
 .${PREFIX}-daily-sub{display:flex;align-items:center;gap:4px;min-width:0;flex-wrap:nowrap;overflow:hidden}
 .${PREFIX}-daily-tag{flex:0 0 auto;padding:0 6px;border-radius:999px;background:var(--dsw-alias-bg-tertiary,rgba(128,128,128,.16));color:var(--dsw-alias-label-secondary,#6b6b70);font-size:10.5px;line-height:16px;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .${PREFIX}-daily-note{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary,#6b6b70)}
-.${PREFIX}-daily-snip{font-size:11px;line-height:15px;color:var(--dsw-alias-label-secondary,#6b6b70);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.${PREFIX}-daily-snip{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:11px;line-height:15px;color:var(--dsw-alias-label-secondary,#6b6b70);word-break:break-word}
+.${PREFIX}-daily-match-cnt{margin-right:5px;font-weight:600;color:var(--dsw-alias-interactive-bg-primary,#247bbf)}
+.${PREFIX}-daily-chk{flex:0 0 auto;width:15px;height:15px;margin:0 2px 0 4px;cursor:pointer}
 .${PREFIX}-daily-icon-btn{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border:0;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:var(--dsw-alias-label-secondary,#6b6b70);cursor:pointer;font-size:15px;line-height:1}
 .${PREFIX}-daily-icon-btn:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.14));color:var(--dsw-alias-label-primary,inherit)}
 .${PREFIX}-daily-icon-danger:hover{color:var(--dsw-alias-status-danger-fg,#d92d20)}
@@ -473,6 +481,29 @@ window.__ModuleLoader__.load({
     /** One pending purge request: `{sessionId, displayTitle, seq}` or null. */
     let requestStore = createStore(null)
     let batchRequestStore = createStore(null)
+    /** Shared session metadata store (`{ [sessionId]: { pinned, tags, note } }`). */
+    let metaStore = createStore({})
+    let metaLoaded = false
+
+    /** Drop deleted session ids from the client metadata store. */
+    function pruneLocalMeta(removedIds) {
+      if (!removedIds || removedIds.size === 0) return
+      const current = metaStore.getSnapshot()
+      let changed = false
+      const next = { ...current }
+      for (const id of removedIds) {
+        if (Object.hasOwn(next, id)) {
+          delete next[id]
+          changed = true
+        }
+      }
+      if (changed) metaStore.set(next)
+    }
+
+    /** Case-fold for search so Turkish dotted capital `İ` matches plain `i`. */
+    function foldForSearch(text) {
+      return String(text ?? '').toLowerCase().replace(/\u0307/g, '')
+    }
 
     /**
      * Live notices and their dismissal timers, so unloading the plugin cannot
@@ -644,6 +675,7 @@ window.__ModuleLoader__.load({
               ...(Array.isArray(report?.cleaned) ? report.cleaned : []),
             ])
             props.clearIfOpen?.(removedIds)
+            pruneLocalMeta(removedIds)
             // The Host already emits `api-session/removed` for every id it
             // touched, and the session controller forwards that into
             // `sessions.handleSessionRemoved`; replaying it here would apply the
@@ -846,6 +878,7 @@ window.__ModuleLoader__.load({
         }
         if (removedIds.size > 0) {
           props.clearIfOpen?.(removedIds)
+          pruneLocalMeta(removedIds)
           try {
             props.sessions?.refresh?.()
           } catch {
@@ -980,6 +1013,8 @@ window.__ModuleLoader__.load({
       requestStore = createStore(null)
       batchRequestStore = createStore(null)
       languageStore = createStore('auto')
+      metaStore = createStore({})
+      metaLoaded = false
 
       // Load the persisted display language once on startup.
       call({ action: 'get-settings' })
@@ -1148,6 +1183,7 @@ window.__ModuleLoader__.load({
         inner.effect(() => inner.betterSidebar.registerTab({
           id: 'daily-sessions',
           title: () => translate(inner.get?.('locale')?.bind?.(NS), 'daily.nav'),
+          description: () => translate(inner.get?.('locale')?.bind?.(NS), 'daily.desc'),
           icon: (size) => h(CalendarIcon, { size: size ?? 14 }),
           order: 25,
           single: true,
@@ -1202,6 +1238,10 @@ window.__ModuleLoader__.load({
     }
 
     function SessionRowDate({ sessionId, sessions, locale }) {
+      const langOverride = React.useSyncExternalStore(
+        (notify) => languageStore.subscribe(notify),
+        () => languageStore.getSnapshot(),
+      )
       const subscribeList = React.useCallback((listener) => sessions.list.subscribe(listener), [sessions])
       const getUpdatedAt = React.useCallback(() => sessions.list.getSnapshot()?.byId?.[sessionId]?.updatedAt, [sessions, sessionId])
       const updatedAt = React.useSyncExternalStore(subscribeList, getUpdatedAt, getUpdatedAt)
@@ -1211,14 +1251,11 @@ window.__ModuleLoader__.load({
         () => '',
       )
       if (updatedAt === undefined) return null
-      const label = formatSessionRowDate(updatedAt, Date.now(), activeLocale)
+      const effectiveLocale = langOverride === 'tr' ? 'tr' : activeLocale
+      const label = formatSessionRowDate(updatedAt, Date.now(), effectiveLocale)
       if (label === '') return null
       return h('span', { className: `${PREFIX}-row-date`, 'data-session-row-date': '' }, label)
     }
-
-    /** Shared metadata store (`{ [sessionId]: { pinned, tags, note } }`). */
-    const metaStore = createStore({})
-    let metaLoaded = false
 
     function localDayKey(date) {
       return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
@@ -1282,7 +1319,7 @@ window.__ModuleLoader__.load({
 
     /** Mobile-first Daily Sessions panel with pins, tags/notes, full-text search, .md export, and multi-select delete. */
     function DailySessionsPanel({ ctx, sessions, activeSessionId, clearIfOpen }) {
-      React.useSyncExternalStore(
+      const langOverride = React.useSyncExternalStore(
         (notify) => languageStore.subscribe(notify),
         () => languageStore.getSnapshot(),
       )
@@ -1301,14 +1338,15 @@ window.__ModuleLoader__.load({
         () => localeSvc?.getSnapshot?.()?.active ?? '',
         () => '',
       )
+      const effectiveLocale = langOverride === 'tr' ? 'tr' : activeLocale
       const t = (key, params) => translate(localeSeat, key, params)
 
       const [query, setQuery] = React.useState('')
       const [contentMode, setContentMode] = React.useState(false)
-      const [contentMatches, setContentMatches] = React.useState(null)
+      const [contentSearch, setContentSearch] = React.useState({ query: '', matches: null, error: null })
       const [searchingContent, setSearchingContent] = React.useState(false)
       const [filterMode, setFilterMode] = React.useState('all') // 'all' | 'pinned' | 'tag:<name>'
-      const [expandedDays, setExpandedDays] = React.useState(() => new Set())
+      const [toggledDays, setToggledDays] = React.useState({})
       const [pinnedOpen, setPinnedOpen] = React.useState(true)
       const [selectMode, setSelectMode] = React.useState(false)
       const [selectedIds, setSelectedIds] = React.useState(() => new Set())
@@ -1341,7 +1379,7 @@ window.__ModuleLoader__.load({
       React.useEffect(() => {
         const trimmed = query.trim()
         if (!contentMode || trimmed === '') {
-          setContentMatches(null)
+          setContentSearch({ query: '', matches: null, error: null })
           setSearchingContent(false)
           return
         }
@@ -1353,20 +1391,32 @@ window.__ModuleLoader__.load({
               if (cancelled) return
               const map = new Map()
               for (const m of data?.matches ?? []) map.set(m.sessionId, m)
-              setContentMatches(map)
+              setContentSearch({ query: trimmed, matches: map, error: null })
               setSearchingContent(false)
             })
-            .catch(() => {
+            .catch((err) => {
               if (cancelled) return
-              setContentMatches(new Map())
+              setContentSearch({
+                query: trimmed,
+                matches: new Map(),
+                error: err?.message ?? String(err),
+              })
               setSearchingContent(false)
             })
-        }, 280)
+        }, 240)
         return () => {
           cancelled = true
           clearTimeout(timer)
         }
       }, [contentMode, query])
+
+      const trimmedQuery = query.trim()
+      const activeContentMatches = contentMode && contentSearch.query === trimmedQuery
+        ? contentSearch.matches
+        : null
+      const activeSearchError = contentMode && contentSearch.query === trimmedQuery && contentSearch.error !== null
+        ? t('daily.searchFailed', { message: contentSearch.error })
+        : null
 
       // Eligible top-level sessions sorted newest-first.
       const allItems = React.useMemo(() => {
@@ -1398,7 +1448,7 @@ window.__ModuleLoader__.load({
               note: typeof meta?.note === 'string' ? meta.note : '',
             }
           })
-      }, [listSnap, metaMap, activeLocale])
+      }, [listSnap, metaMap, effectiveLocale, langOverride])
 
       // Collect all unique tags for horizontal filter chips.
       const allTags = React.useMemo(() => {
@@ -1417,29 +1467,26 @@ window.__ModuleLoader__.load({
 
       // Apply search + chip filters.
       const filteredItems = React.useMemo(() => {
-        const needle = query.trim().toLowerCase()
+        const needle = foldForSearch(trimmedQuery)
         return allItems.filter((item) => {
           if (filterMode === 'pinned' && !item.pinned) return false
           if (filterMode.startsWith('tag:')) {
-            const wantTag = filterMode.slice(4).toLowerCase()
-            if (!item.tags.some((tg) => tg.toLowerCase() === wantTag)) return false
+            const wantTag = foldForSearch(filterMode.slice(4))
+            if (!item.tags.some((tg) => foldForSearch(tg) === wantTag)) return false
           }
           if (needle === '') return true
-          if (contentMode && contentMatches !== null) {
-            return contentMatches.has(item.id)
-              || item.title.toLowerCase().includes(needle)
-              || item.note.toLowerCase().includes(needle)
-              || item.tags.some((tg) => tg.toLowerCase().includes(needle))
+          if (activeContentMatches !== null && activeContentMatches.has(item.id)) {
+            return true
           }
-          return item.title.toLowerCase().includes(needle)
-            || item.note.toLowerCase().includes(needle)
-            || item.tags.some((tg) => tg.toLowerCase().includes(needle))
+          return foldForSearch(item.title).includes(needle)
+            || foldForSearch(item.note).includes(needle)
+            || item.tags.some((tg) => foldForSearch(tg).includes(needle))
         })
-      }, [allItems, filterMode, query, contentMode, contentMatches])
+      }, [allItems, filterMode, trimmedQuery, activeContentMatches])
 
       const pinnedItems = React.useMemo(
-        () => (filterMode === 'all' && query.trim() === '' ? filteredItems.filter((i) => i.pinned) : []),
-        [filteredItems, filterMode, query],
+        () => (filterMode === 'all' && trimmedQuery === '' ? filteredItems.filter((i) => i.pinned) : []),
+        [filteredItems, filterMode, trimmedQuery],
       )
 
       const dayGroups = React.useMemo(() => {
@@ -1448,8 +1495,8 @@ window.__ModuleLoader__.load({
           yesterday: t('daily.yesterday'),
           untitled: t('daily.untitled'),
         }
-        return groupSessionsByDay(filteredItems, Date.now(), activeLocale, labels)
-      }, [filteredItems, activeLocale])
+        return groupSessionsByDay(filteredItems, Date.now(), effectiveLocale, labels)
+      }, [filteredItems, effectiveLocale, langOverride])
 
       const openSession = (sessionId) => {
         const uiWorkspace = ctx.get?.('uiWorkspace')
@@ -1467,6 +1514,18 @@ window.__ModuleLoader__.load({
           const next = new Set(prev)
           if (next.has(id)) next.delete(id)
           else next.add(id)
+          return next
+        })
+      }
+
+      const toggleDaySelect = (groupIds) => {
+        setSelectedIds((prev) => {
+          const next = new Set(prev)
+          const allIn = groupIds.every((id) => next.has(id))
+          for (const id of groupIds) {
+            if (allIn) next.delete(id)
+            else next.add(id)
+          }
           return next
         })
       }
@@ -1513,7 +1572,7 @@ window.__ModuleLoader__.load({
         setMenuRowId(null)
         setExportingId(item.id)
         try {
-          const res = await call({ action: 'export', sessionId: item.id })
+          const res = await call({ action: 'export', sessionId: item.id, title: item.title })
           triggerMarkdownDownload(res.filename, res.markdown)
           showToast(t('daily.exportDone'))
         } catch (err) {
@@ -1541,9 +1600,7 @@ window.__ModuleLoader__.load({
         }
         if (removed.size > 0) {
           clearIfOpen(removed)
-          const nextMeta = { ...metaStore.getSnapshot() }
-          for (const id of removed) delete nextMeta[id]
-          metaStore.set(nextMeta)
+          pruneLocalMeta(removed)
           try { await sessions.refresh?.() } catch { /* ignore */ }
         }
         setDeleting(false)
@@ -1562,7 +1619,8 @@ window.__ModuleLoader__.load({
         const isSelected = selectedIds.has(item.id)
         const isMenuOpen = menuRowId === item.id
         const isEditing = editingId === item.id
-        const snippet = contentMode && contentMatches !== null ? contentMatches.get(item.id)?.snippet : null
+        const match = activeContentMatches !== null ? activeContentMatches.get(item.id) : null
+        const snippet = match?.snippet ?? null
         const hasSub = item.tags.length > 0 || item.note !== ''
 
         return h('div', { key: `${keyPrefix}:${item.id}`, className: `${PREFIX}-daily-row-wrap` },
@@ -1584,6 +1642,7 @@ window.__ModuleLoader__.load({
           },
             selectMode && h('input', {
               type: 'checkbox',
+              className: `${PREFIX}-daily-chk`,
               checked: isSelected,
               onChange: () => toggleSelect(item.id),
               onClick: (e) => e.stopPropagation(),
@@ -1598,7 +1657,9 @@ window.__ModuleLoader__.load({
               hasSub && h('div', { className: `${PREFIX}-daily-sub` },
                 ...item.tags.slice(0, 3).map((tag) => h('span', { key: tag, className: `${PREFIX}-daily-tag` }, tag)),
                 item.note !== '' && h('span', { className: `${PREFIX}-daily-note`, title: item.note }, item.note)),
-              snippet && h('div', { className: `${PREFIX}-daily-snip`, title: snippet }, snippet)),
+              snippet && h('div', { className: `${PREFIX}-daily-snip`, title: snippet },
+                match && match.matchCount > 1 && h('span', { className: `${PREFIX}-daily-match-cnt` }, `${match.matchCount}×`),
+                snippet)),
             !selectMode && h('button', {
               type: 'button',
               className: `${PREFIX}-daily-icon-btn`,
@@ -1730,8 +1791,9 @@ window.__ModuleLoader__.load({
 
         // Scrollable single-column body
         h('div', { className: `${PREFIX}-daily-body` },
-          errorMsg && h('div', { className: `${PREFIX}-daily-err` }, errorMsg),
-          searchingContent && h('div', { className: `${PREFIX}-daily-status` }, t('daily.searching')),
+          errorMsg && h('div', { className: `${PREFIX}-daily-err`, role: 'alert' }, errorMsg),
+          activeSearchError && h('div', { className: `${PREFIX}-daily-err`, role: 'alert' }, activeSearchError),
+          searchingContent && h('div', { className: `${PREFIX}-daily-status`, role: 'status' }, t('daily.searching')),
 
           // Pinned group at top (only in default unfiltered view when pins exist)
           pinnedItems.length > 0 && h('div', { className: `${PREFIX}-daily-sec` },
@@ -1751,23 +1813,26 @@ window.__ModuleLoader__.load({
           dayGroups.length === 0 && !searchingContent
             ? h('div', { className: `${PREFIX}-daily-empty` }, t('daily.empty'))
             : dayGroups.map((group) => {
-              const forceOpen = query.trim() !== '' || filterMode !== 'all'
-              const isOpen = forceOpen || group.isToday || expandedDays.has(group.dayKey)
+              const forceOpen = trimmedQuery !== '' || filterMode !== 'all'
+              const isOpen = forceOpen ? true : (toggledDays[group.dayKey] ?? group.isToday)
               const groupIds = group.items.map((i) => i.id)
+              const allGroupSelected = groupIds.length > 0 && groupIds.every((id) => selectedIds.has(id))
               return h('div', { key: group.dayKey, className: `${PREFIX}-daily-sec` },
                 h('div', { className: `${PREFIX}-daily-sec-hdr` },
+                  selectMode && h('input', {
+                    type: 'checkbox',
+                    className: `${PREFIX}-daily-chk`,
+                    checked: allGroupSelected,
+                    'aria-label': group.label,
+                    onChange: () => toggleDaySelect(groupIds),
+                  }),
                   h('button', {
                     type: 'button',
                     className: `${PREFIX}-daily-sec-btn`,
                     'aria-expanded': isOpen ? 'true' : 'false',
                     onClick: () => {
-                      if (group.isToday || forceOpen) return
-                      setExpandedDays((prev) => {
-                        const next = new Set(prev)
-                        if (next.has(group.dayKey)) next.delete(group.dayKey)
-                        else next.add(group.dayKey)
-                        return next
-                      })
+                      if (forceOpen) return
+                      setToggledDays((prev) => ({ ...prev, [group.dayKey]: !isOpen }))
                     },
                   },
                     h('span', null, isOpen ? '▾' : '▸'),
