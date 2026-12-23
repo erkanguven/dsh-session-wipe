@@ -38,6 +38,10 @@ import { createHash, randomUUID } from 'node:crypto'
 import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { lstat, mkdir, readdir, readFile, realpath, rename, rm, stat, unlink, writeFile } from 'node:fs/promises'
+import { promisify } from 'node:util'
+import { zstdDecompress } from 'node:zlib'
+
+const decompressZstd = promisify(zstdDecompress)
 
 /** The exact route this bundle owns, on the shared owner-only `/api` channel. */
 export const ROUTE_PATH = '/api/session-wipe'
@@ -1196,6 +1200,7 @@ async function runPurge(ctx, id, options) {
   }
 
   await reconcileSearchIndex(ctx)
+  await pruneSessionMeta(ctx, [...report.deleted, ...report.cleaned])
 
   // Tell every connected surface to drop the row. `api-session/removed` is a
   // declared host event the remote layer forwards to clients. The Set keeps one
@@ -1262,6 +1267,440 @@ export async function writeSettings(patch) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Session metadata (pins, tags, notes) — stored in sessions root      */
+/* ------------------------------------------------------------------ */
+
+const META_FILE_NAME = '.dsh-session-meta.json'
+const MAX_META_TAGS = 10
+const MAX_TAG_LENGTH = 24
+const MAX_NOTE_LENGTH = 200
+const MAX_SEARCH_QUERY_LENGTH = 200
+const MAX_SEARCH_RESULTS = 60
+const MAX_LOG_DECOMPRESSED_BYTES = 16 * 1024 * 1024
+const LOG_TEXT_CACHE_MAX = 160
+
+/** @type {Map<string, { mtimeMs: number, size: number, text: string }>} */
+const logTextCache = new Map()
+
+/**
+ * Absolute path of the persistent session metadata JSON file.
+ * Lives directly under the sessions root (e.g. `~/.dsh/sessions/.dsh-session-meta.json`)
+ * so it survives `DSH_HOME` resets when `sessions/` is mounted on its own volume.
+ * @param {object} [ctx]
+ * @returns {string}
+ */
+export function sessionMetaPath(ctx) {
+  return join(sessionsRoot(service(ctx, 'sessionPersistence')), META_FILE_NAME)
+}
+
+/**
+ * Normalize one session's metadata entry.
+ * @param {unknown} raw
+ * @returns {{ pinned: boolean, tags: string[], note: string, updatedAt?: string } | null}
+ */
+function normalizeMetaEntry(raw) {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const obj = /** @type {Record<string, unknown>} */ (raw)
+  const pinned = obj.pinned === true
+  const tags = []
+  const seen = new Set()
+  if (Array.isArray(obj.tags)) {
+    for (const item of obj.tags) {
+      if (typeof item !== 'string') continue
+      const cleaned = item.trim().slice(0, MAX_TAG_LENGTH)
+      if (cleaned === '') continue
+      const key = cleaned.toLowerCase()
+      if (seen.has(key)) continue
+      seen.add(key)
+      tags.push(cleaned)
+      if (tags.length >= MAX_META_TAGS) break
+    }
+  }
+  const note = typeof obj.note === 'string' ? obj.note.trim().slice(0, MAX_NOTE_LENGTH) : ''
+  if (!pinned && tags.length === 0 && note === '') return null
+  const updatedAt = typeof obj.updatedAt === 'string' ? obj.updatedAt : undefined
+  return updatedAt ? { pinned, tags, note, updatedAt } : { pinned, tags, note }
+}
+
+/**
+ * Read all session metadata entries (`{ sessions: Record<string, SessionMeta> }`).
+ * @param {object} [ctx]
+ * @returns {Promise<{ sessions: Record<string, { pinned: boolean, tags: string[], note: string, updatedAt?: string }> }>}
+ */
+export async function readSessionMeta(ctx) {
+  try {
+    const raw = await readFile(sessionMetaPath(ctx), 'utf8')
+    const parsed = JSON.parse(raw)
+    const source = parsed?.sessions
+    /** @type {Record<string, { pinned: boolean, tags: string[], note: string, updatedAt?: string }>} */
+    const sessions = {}
+    if (source !== null && typeof source === 'object' && !Array.isArray(source)) {
+      for (const [id, value] of Object.entries(source)) {
+        if (!SESSION_ID.test(id)) continue
+        const normalized = normalizeMetaEntry(value)
+        if (normalized !== null) sessions[id] = normalized
+      }
+    }
+    return { sessions }
+  } catch {
+    return { sessions: {} }
+  }
+}
+
+/**
+ * Persist the metadata document atomically (temp file + rename).
+ * @param {object} ctx
+ * @param {Record<string, { pinned: boolean, tags: string[], note: string, updatedAt?: string }>} sessions
+ */
+async function saveSessionMetaMap(ctx, sessions) {
+  const target = sessionMetaPath(ctx)
+  await mkdir(dirname(target), { recursive: true })
+  const tmp = `${target}.${randomUUID()}.tmp`
+  const payload = JSON.stringify({ version: 1, sessions }, null, 2)
+  await writeFile(tmp, payload, 'utf8')
+  try {
+    await rename(tmp, target)
+  } catch (error) {
+    await unlink(tmp).catch(() => {})
+    throw error
+  }
+}
+
+/**
+ * Update pin, tags, or note for one session.
+ * @param {object} ctx
+ * @param {string} sessionId
+ * @param {{ pinned?: unknown, tags?: unknown, note?: unknown }} patch
+ * @returns {Promise<{ sessionId: string, meta: { pinned: boolean, tags: string[], note: string, updatedAt?: string } | null }>}
+ */
+export async function writeSessionMeta(ctx, sessionId, patch) {
+  if (typeof sessionId !== 'string' || !SESSION_ID.test(sessionId)) {
+    throw new SessionPurgeError('INVALID_SESSION_ID', 'Invalid sessionId.', 400)
+  }
+  const current = await readSessionMeta(ctx)
+  const prev = current.sessions[sessionId] ?? { pinned: false, tags: [], note: '' }
+  const merged = {
+    pinned: patch?.pinned !== undefined ? patch.pinned === true : prev.pinned,
+    tags: patch?.tags !== undefined ? patch.tags : prev.tags,
+    note: patch?.note !== undefined ? patch.note : prev.note,
+    updatedAt: new Date().toISOString(),
+  }
+  const normalized = normalizeMetaEntry(merged)
+  if (normalized === null) {
+    delete current.sessions[sessionId]
+  } else {
+    current.sessions[sessionId] = normalized
+  }
+  await saveSessionMetaMap(ctx, current.sessions)
+  return { sessionId, meta: normalized }
+}
+
+/**
+ * Best-effort cleanup of metadata entries for deleted sessions.
+ * @param {object} ctx
+ * @param {string[]} ids
+ */
+async function pruneSessionMeta(ctx, ids) {
+  if (!Array.isArray(ids) || ids.length === 0) return
+  try {
+    const current = await readSessionMeta(ctx)
+    let changed = false
+    for (const id of ids) {
+      if (Object.hasOwn(current.sessions, id)) {
+        delete current.sessions[id]
+        changed = true
+      }
+    }
+    if (changed) await saveSessionMetaMap(ctx, current.sessions)
+  } catch {
+    // Metadata pruning must never fail a completed purge.
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Session log reading, full-text search, and Markdown export          */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Locate the log file (`.jsonl.zstd` or `.jsonl`) for one session id.
+ * @param {object} ctx
+ * @param {string} sessionId
+ * @returns {Promise<string | null>}
+ */
+async function resolveLogFile(ctx, sessionId) {
+  const persistence = service(ctx, 'sessionPersistence')
+  const root = sessionsRoot(persistence)
+  if (typeof persistence?.locate === 'function') {
+    try {
+      const located = await persistence.locate(sessionId)
+      const candidate = typeof located === 'string' ? located : located?.path
+      if (typeof candidate === 'string' && isInside(root, candidate)) {
+        const info = await stat(candidate).catch(() => null)
+        if (info?.isFile()) return candidate
+      }
+    } catch {
+      // Fall through to directory scan.
+    }
+  }
+  // Two-level scan under sessionsRoot: <bucket>/<sessionId>/*.jsonl(.zstd)
+  let buckets
+  try {
+    buckets = await readdir(root, { withFileTypes: true })
+  } catch {
+    return null
+  }
+  const encoded = encodeSegment(sessionId)
+  for (const bucket of buckets) {
+    if (!bucket.isDirectory() || bucket.name.startsWith('.')) continue
+    const dir = join(root, bucket.name, encoded)
+    let files
+    try {
+      files = await readdir(dir)
+    } catch {
+      continue
+    }
+    const log = files.find((name) => /^session(?:\.v\d+)?\.jsonl(?:\.zstd)?$/.test(name))
+      ?? files.find((name) => name.endsWith('.jsonl.zstd') || name.endsWith('.jsonl'))
+    if (log !== undefined) return join(dir, log)
+  }
+  return null
+}
+
+/**
+ * Read and decode a session log file (`.jsonl.zstd` or plain `.jsonl`) as UTF-8 text.
+ * @param {string} filePath
+ * @returns {Promise<string>}
+ */
+async function readLogUtf8(filePath) {
+  const raw = await readFile(filePath)
+  if (filePath.endsWith('.zstd') || filePath.endsWith('.zst')) {
+    const out = await decompressZstd(raw, { maxOutputLength: MAX_LOG_DECOMPRESSED_BYTES })
+    return out.toString('utf8')
+  }
+  if (raw.byteLength > MAX_LOG_DECOMPRESSED_BYTES) {
+    return raw.subarray(0, MAX_LOG_DECOMPRESSED_BYTES).toString('utf8')
+  }
+  return raw.toString('utf8')
+}
+
+/**
+ * Extract plain readable text and tool names from a message content field.
+ * @param {unknown} content
+ * @returns {{ text: string, tools: string[] }}
+ */
+function extractContentParts(content) {
+  if (typeof content === 'string') return { text: content.trim(), tools: [] }
+  if (!Array.isArray(content)) return { text: '', tools: [] }
+  const texts = []
+  const tools = []
+  for (const block of content) {
+    if (typeof block === 'string') {
+      if (block.trim() !== '') texts.push(block.trim())
+      continue
+    }
+    if (block === null || typeof block !== 'object') continue
+    const type = typeof block.type === 'string' ? block.type.toLowerCase() : ''
+    if (type === 'thinking' || type === 'reasoning' || type === 'redacted_thinking') continue
+    if (type === 'text' || type === 'input_text' || type === 'output_text' || type === '') {
+      const value = typeof block.text === 'string' ? block.text : typeof block.content === 'string' ? block.content : ''
+      if (value.trim() !== '') texts.push(value.trim())
+    } else if (type === 'tool_use' || type === 'tool-call' || type === 'toolcall' || type === 'function_call') {
+      const name = typeof block.name === 'string' ? block.name : typeof block.toolName === 'string' ? block.toolName : ''
+      if (name !== '') tools.push(name)
+    }
+  }
+  return { text: texts.join('\n\n'), tools }
+}
+
+/**
+ * Parse a decoded JSONL log into header metadata and chronological user/assistant turns.
+ * @param {string} utf8
+ * @returns {{ title: string, cwd: string, createdAt?: number, updatedAt?: number, turns: Array<{ role: 'user' | 'assistant', text: string, tools: string[] }> }}
+ */
+export function parseSessionJsonl(utf8) {
+  let title = ''
+  let cwd = ''
+  let createdAt
+  let updatedAt
+  /** @type {Array<{ role: 'user' | 'assistant', text: string, tools: string[] }>} */
+  const turns = []
+  for (const line of utf8.split(/\r?\n/)) {
+    const trimmed = line.trim()
+    if (trimmed === '' || trimmed[0] !== '{') continue
+    let entry
+    try {
+      entry = JSON.parse(trimmed)
+    } catch {
+      continue
+    }
+    if (entry === null || typeof entry !== 'object') continue
+    const type = typeof entry.type === 'string' ? entry.type : ''
+    if (typeof entry.title === 'string' && entry.title.trim() !== '') title = entry.title.trim()
+    if (typeof entry.displayTitle === 'string' && entry.displayTitle.trim() !== '') title = entry.displayTitle.trim()
+    if (typeof entry.cwd === 'string' && entry.cwd.trim() !== '' && cwd === '') cwd = entry.cwd.trim()
+    if (typeof entry.createdAt === 'number' && createdAt === undefined) createdAt = entry.createdAt
+    if (typeof entry.updatedAt === 'number') updatedAt = entry.updatedAt
+    if (typeof entry.timestamp === 'number') {
+      if (createdAt === undefined) createdAt = entry.timestamp
+      updatedAt = entry.timestamp
+    }
+    if (entry.header && typeof entry.header === 'object') {
+      if (typeof entry.header.title === 'string' && entry.header.title.trim() !== '') title = entry.header.title.trim()
+      if (typeof entry.header.cwd === 'string' && cwd === '') cwd = entry.header.cwd
+      if (typeof entry.header.createdAt === 'number' && createdAt === undefined) createdAt = entry.header.createdAt
+    }
+
+    const msg = entry.message && typeof entry.message === 'object' ? entry.message : entry
+    const rawRole = typeof msg.role === 'string'
+      ? msg.role.toLowerCase()
+      : type.includes('user')
+        ? 'user'
+        : type.includes('assistant')
+          ? 'assistant'
+          : ''
+    if (rawRole !== 'user' && rawRole !== 'assistant') continue
+
+    const rawContent = msg.content !== undefined ? msg.content : msg.text
+    const { text, tools } = extractContentParts(rawContent)
+    if (text === '' && tools.length === 0) continue
+    turns.push({ role: rawRole, text, tools })
+  }
+  return { title, cwd, createdAt, updatedAt, turns }
+}
+
+/**
+ * Read a session log's searchable plain text with an mtime-keyed bounded cache.
+ * @param {string} filePath
+ * @returns {Promise<string>}
+ */
+async function searchableTextOfLog(filePath) {
+  const info = await stat(filePath)
+  const cached = logTextCache.get(filePath)
+  if (cached !== undefined && cached.mtimeMs === info.mtimeMs && cached.size === info.size) {
+    return cached.text
+  }
+  const utf8 = await readLogUtf8(filePath)
+  const parsed = parseSessionJsonl(utf8)
+  const chunks = []
+  if (parsed.title !== '') chunks.push(parsed.title)
+  for (const turn of parsed.turns) {
+    if (turn.text !== '') chunks.push(turn.text)
+  }
+  const text = chunks.join('\n')
+  if (logTextCache.size >= LOG_TEXT_CACHE_MAX) {
+    const oldest = logTextCache.keys().next().value
+    if (oldest !== undefined) logTextCache.delete(oldest)
+  }
+  logTextCache.set(filePath, { mtimeMs: info.mtimeMs, size: info.size, text })
+  return text
+}
+
+/**
+ * Full-text search across top-level session logs.
+ * @param {object} ctx
+ * @param {string} query
+ * @param {number} [limit]
+ * @returns {Promise<{ query: string, matches: Array<{ sessionId: string, snippet: string, matchCount: number }> }>}
+ */
+export async function searchSessionsContent(ctx, query, limit = MAX_SEARCH_RESULTS) {
+  const needle = query.trim().toLowerCase()
+  if (needle === '') return { query: '', matches: [] }
+  const cap = Math.max(1, Math.min(MAX_SEARCH_RESULTS, Number.isFinite(limit) ? Math.floor(limit) : MAX_SEARCH_RESULTS))
+  const persistence = service(ctx, 'sessionPersistence')
+  let listed = []
+  if (typeof persistence?.list === 'function') {
+    try {
+      listed = await persistence.list()
+    } catch {
+      listed = []
+    }
+  }
+  const candidates = Array.isArray(listed)
+    ? listed
+      .filter((row) => row?.header?.id && !row.header.parentId && !row.header.origin)
+      .sort((a, b) => (b.header?.updatedAt ?? 0) - (a.header?.updatedAt ?? 0))
+    : []
+
+  /** @type {Array<{ sessionId: string, snippet: string, matchCount: number }>} */
+  const matches = []
+  for (const row of candidates) {
+    if (matches.length >= cap) break
+    const id = row.header.id
+    const filePath = await resolveLogFile(ctx, id)
+    if (filePath === null) continue
+    let text
+    try {
+      text = await searchableTextOfLog(filePath)
+    } catch {
+      continue
+    }
+    const lower = text.toLowerCase()
+    const firstIndex = lower.indexOf(needle)
+    if (firstIndex === -1) continue
+    let count = 1
+    let pos = firstIndex + needle.length
+    while (count < 99) {
+      const next = lower.indexOf(needle, pos)
+      if (next === -1) break
+      count += 1
+      pos = next + needle.length
+    }
+    const start = Math.max(0, firstIndex - 42)
+    const end = Math.min(text.length, firstIndex + needle.length + 78)
+    const rawSnippet = text.slice(start, end).replace(/\s+/g, ' ').trim()
+    const snippet = `${start > 0 ? '…' : ''}${rawSnippet}${end < text.length ? '…' : ''}`
+    matches.push({ sessionId: id, snippet, matchCount: count })
+  }
+  return { query: query.trim(), matches }
+}
+
+/**
+ * Export one session's conversation turns as clean Markdown.
+ * @param {object} ctx
+ * @param {string} sessionId
+ * @returns {Promise<{ sessionId: string, filename: string, markdown: string, turnCount: number }>}
+ */
+export async function exportSessionMarkdown(ctx, sessionId) {
+  if (typeof sessionId !== 'string' || !SESSION_ID.test(sessionId)) {
+    throw new SessionPurgeError('INVALID_SESSION_ID', 'Invalid sessionId.', 400)
+  }
+  const filePath = await resolveLogFile(ctx, sessionId)
+  if (filePath === null) {
+    throw new SessionPurgeError('SESSION_NOT_FOUND', `No log file found for "${sessionId}".`, 404)
+  }
+  const utf8 = await readLogUtf8(filePath)
+  const parsed = parseSessionJsonl(utf8)
+  const title = parsed.title || sessionId
+  const dateIso = parsed.updatedAt
+    ? new Date(parsed.updatedAt).toISOString().replace('T', ' ').slice(0, 16) + ' UTC'
+    : parsed.createdAt
+      ? new Date(parsed.createdAt).toISOString().replace('T', ' ').slice(0, 16) + ' UTC'
+      : ''
+  const lines = [`# ${title}`, '', `- **Session:** \`${sessionId}\``]
+  if (dateIso !== '') lines.push(`- **Date:** ${dateIso}`)
+  if (parsed.cwd !== '') lines.push(`- **Workspace:** \`${parsed.cwd}\``)
+  lines.push('', '---', '')
+  for (const turn of parsed.turns) {
+    lines.push(turn.role === 'user' ? '## User' : '## Assistant', '')
+    if (turn.text !== '') lines.push(turn.text, '')
+    if (turn.tools.length > 0) {
+      lines.push(`> Tools: ${turn.tools.map((name) => `\`${name}\``).join(', ')}`, '')
+    }
+  }
+  const slug = title
+    .toLowerCase()
+    .replace(/[^a-z0-9\u00c0-\u024f]+/gi, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48) || sessionId
+  return {
+    sessionId,
+    filename: `${slug}.md`,
+    markdown: lines.join('\n').trimEnd() + '\n',
+    turnCount: parsed.turns.length,
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /* Route                                                               */
 /* ------------------------------------------------------------------ */
 
@@ -1279,7 +1718,6 @@ function json(status, payload) {
 /**
  * Validate the request envelope.
  * @param {unknown} body - parsed JSON body.
- * @returns {{action: 'get-settings'} | {action: 'set-settings', language: string} | {action: 'preview' | 'delete', sessionId: string, force: boolean, stopActivity: boolean, includeDescendants: boolean}}
  */
 function readEnvelope(body) {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) {
@@ -1295,8 +1733,42 @@ function readEnvelope(body) {
     }
     return { action, language }
   }
+  if (action === 'get-meta') return { action }
+  if (action === 'set-meta') {
+    const sessionId = value.sessionId
+    if (typeof sessionId !== 'string' || !SESSION_ID.test(sessionId)) {
+      throw new SessionPurgeError(
+        'INVALID_SESSION_ID',
+        'sessionId must be 1-200 characters of letters, digits, dot, underscore or hyphen, and start with a letter or digit.',
+        400,
+      )
+    }
+    return {
+      action,
+      sessionId,
+      pinned: value.pinned,
+      tags: value.tags,
+      note: value.note,
+    }
+  }
+  if (action === 'search') {
+    const query = typeof value.query === 'string' ? value.query.slice(0, MAX_SEARCH_QUERY_LENGTH) : ''
+    const limit = typeof value.limit === 'number' ? value.limit : MAX_SEARCH_RESULTS
+    return { action, query, limit }
+  }
+  if (action === 'export') {
+    const sessionId = value.sessionId
+    if (typeof sessionId !== 'string' || !SESSION_ID.test(sessionId)) {
+      throw new SessionPurgeError(
+        'INVALID_SESSION_ID',
+        'sessionId must be 1-200 characters of letters, digits, dot, underscore or hyphen, and start with a letter or digit.',
+        400,
+      )
+    }
+    return { action, sessionId }
+  }
   if (action !== 'preview' && action !== 'delete') {
-    throw new SessionPurgeError('INVALID_ACTION', 'action must be "preview", "delete", "get-settings" or "set-settings".', 400)
+    throw new SessionPurgeError('INVALID_ACTION', 'action must be "preview", "delete", "get-settings", "set-settings", "get-meta", "set-meta", "search" or "export".', 400)
   }
   const sessionId = value.sessionId
   if (typeof sessionId !== 'string' || !SESSION_ID.test(sessionId)) {
@@ -1361,6 +1833,18 @@ async function handleRequest(ctx, request) {
     }
     if (envelope.action === 'set-settings') {
       return json(200, { ok: true, data: await writeSettings({ language: envelope.language }) })
+    }
+    if (envelope.action === 'get-meta') {
+      return json(200, { ok: true, data: await readSessionMeta(ctx) })
+    }
+    if (envelope.action === 'set-meta') {
+      return json(200, { ok: true, data: await writeSessionMeta(ctx, envelope.sessionId, envelope) })
+    }
+    if (envelope.action === 'search') {
+      return json(200, { ok: true, data: await searchSessionsContent(ctx, envelope.query, envelope.limit) })
+    }
+    if (envelope.action === 'export') {
+      return json(200, { ok: true, data: await exportSessionMarkdown(ctx, envelope.sessionId) })
     }
     if (envelope.action === 'preview') {
       const plan = await buildPlan(ctx, envelope.sessionId)
