@@ -59,6 +59,7 @@ window.__ModuleLoader__.load({
         'error.ARTIFACT_SYMLINK': 'Refused because the session directory is a symbolic link.',
         'error.ARTIFACT_NOT_RESOLVED': 'The session is listed, but its log directory could not be found. Nothing was changed.',
         'error.HTTP_404': 'The Session wipe host service is not loaded yet. Restart DSH once to finish activating this plugin.',
+        'error.META_CONFLICT': 'Session metadata was updated on another device.',
         'toast.deleted': 'Session permanently deleted',
         'toast.cleaned': 'Leftover session records cleared',
         'toast.partial': 'Deleted, but some session data could not be removed. See the host log.',
@@ -67,6 +68,26 @@ window.__ModuleLoader__.load({
         'settings.auto': 'Auto (DSH)',
         'settings.saved': 'Language saved',
         'settings.saveFailed': 'Could not save language: {message}',
+        'settings.sidebarTitle': 'Left sidebar view',
+        'settings.sidebarDesc': 'Optionally replace the default left sidebar with the Daily view. You can switch back at any time.',
+        'settings.sidebarNative': 'Native (DSH default)',
+        'settings.sidebarDaily': 'Daily view',
+        'settings.sidebarSaved': 'Left sidebar updated',
+        'settings.sidebarSaveFailed': 'Could not update sidebar: {message}',
+        'settings.indexTitle': 'Search index',
+        'settings.indexDesc': 'Conversations are indexed on demand when searching message content. Rebuild or clear the cache here if needed.',
+        'settings.indexSessions': 'Indexed sessions',
+        'settings.indexSize': 'Cache size',
+        'settings.indexStatus': 'Status',
+        'settings.indexLoading': 'Checking index…',
+        'settings.indexReady': 'Up to date',
+        'settings.indexPending': '{count} not indexed yet',
+        'settings.indexRebuilding': 'Rebuilding {indexed}/{total}…',
+        'settings.indexRebuild': 'Rebuild',
+        'settings.indexClear': 'Clear cache',
+        'settings.indexRebuilt': 'Search index rebuilt',
+        'settings.indexCleared': 'Search index cleared',
+        'settings.indexFailed': 'Index action failed: {message}',
         'settings.aboutTitle': 'About this plugin',
         'settings.useLabel': 'How to use',
         'settings.use': 'Open any session’s “…” menu in the sidebar and choose “Delete permanently…”. Review the preview, confirm, and delete.',
@@ -87,8 +108,10 @@ window.__ModuleLoader__.load({
         'daily.desc': 'Browse sessions by day, search inside conversations, pin, tag, and export Markdown.',
         'daily.title': 'Daily sessions',
         'daily.search': 'Search sessions…',
-        'daily.searchContent': 'Content',
-        'daily.searchContentTitle': 'Search inside conversation messages',
+        'daily.scope.quick': 'Quick',
+        'daily.scope.all': 'All',
+        'daily.scope.messages': 'Messages',
+        'daily.scopeTitle': 'Switch search scope: Quick (titles, tags, notes) → All (+ messages) → Messages only',
         'daily.searching': 'Searching content…',
         'daily.indexing': 'Indexing conversations {indexed}/{total}…',
         'daily.searchFailed': 'Content search failed: {message}',
@@ -113,10 +136,22 @@ window.__ModuleLoader__.load({
         'daily.noteLabel': 'Short note',
         'daily.notePlaceholder': 'Optional 1-line note…',
         'daily.save': 'Save',
+        'daily.metaConflict': 'Updated on another device. Reload before saving.',
+        'daily.reloadLatest': 'Reload',
         'daily.exportMd': 'Export .md',
         'daily.exportDone': 'Markdown exported',
         'daily.exportFailed': 'Export failed: {message}',
         'daily.metaSaved': 'Saved',
+        'daily.status.approval': 'Approval',
+        'daily.status.question': 'Input',
+        'daily.status.planReview': 'Plan',
+        'daily.status.running': 'Running',
+        'daily.status.subagents': '+{count}',
+        'daily.status.completed': 'Done',
+        'daily.newSession': '+ New',
+        'daily.newSessionTitle': 'Start a new session',
+        'daily.switchNative': 'Native',
+        'daily.switchNativeTitle': 'Switch back to DSH native sidebar',
       },
       zh: {
         'menu.delete': '彻底删除…',
@@ -149,6 +184,7 @@ window.__ModuleLoader__.load({
         'error.ARTIFACT_SYMLINK': '会话目录是符号链接，已拒绝删除。',
         'error.ARTIFACT_NOT_RESOLVED': '已找到会话记录，但未能定位其日志目录。未做任何更改。',
         'error.HTTP_404': 'Session wipe 的宿主服务尚未加载。请重启一次 DSH 以完成启用。',
+        'error.META_CONFLICT': '该会话的元数据已在其他设备上更新。',
         'toast.deleted': '已彻底删除会话',
         'toast.cleaned': '已清理残留的会话记录',
         'toast.partial': '已删除，但部分会话数据未能移除，详情见宿主日志。',
@@ -157,6 +193,26 @@ window.__ModuleLoader__.load({
         'settings.auto': '自动（跟随 DSH）',
         'settings.saved': '语言已保存',
         'settings.saveFailed': '无法保存语言：{message}',
+        'settings.sidebarTitle': '左侧边栏视图',
+        'settings.sidebarDesc': '可选将默认左侧边栏替换为按日视图，随时可以切回原生视图。',
+        'settings.sidebarNative': '原生（DSH 默认）',
+        'settings.sidebarDaily': '按日视图',
+        'settings.sidebarSaved': '左侧边栏已更新',
+        'settings.sidebarSaveFailed': '无法更新侧边栏：{message}',
+        'settings.indexTitle': '搜索索引',
+        'settings.indexDesc': '搜索对话正文时按需建立缓存。如有需要，可在此重建或清空缓存。',
+        'settings.indexSessions': '已索引会话',
+        'settings.indexSize': '缓存大小',
+        'settings.indexStatus': '状态',
+        'settings.indexLoading': '正在检查索引…',
+        'settings.indexReady': '已是最新',
+        'settings.indexPending': '{count} 个尚未索引',
+        'settings.indexRebuilding': '正在重建 {indexed}/{total}…',
+        'settings.indexRebuild': '重建索引',
+        'settings.indexClear': '清空缓存',
+        'settings.indexRebuilt': '搜索索引已重建',
+        'settings.indexCleared': '搜索索引已清空',
+        'settings.indexFailed': '索引操作失败：{message}',
         'settings.aboutTitle': '插件说明',
         'settings.useLabel': '使用方法',
         'settings.use': '在侧边栏中打开任意会话的「…」菜单并选择「彻底删除…」，查看预览并确认后删除。',
@@ -177,8 +233,10 @@ window.__ModuleLoader__.load({
         'daily.desc': '按日期浏览会话、搜索对话正文、固定、打标签与导出 Markdown。',
         'daily.title': '按日会话',
         'daily.search': '搜索会话…',
-        'daily.searchContent': '正文',
-        'daily.searchContentTitle': '在对话正文中搜索',
+        'daily.scope.quick': '快速',
+        'daily.scope.all': '全部',
+        'daily.scope.messages': '正文',
+        'daily.scopeTitle': '切换搜索范围：快速（标题、标签、备注）→ 全部（含正文）→ 仅正文',
         'daily.searching': '正在搜索正文…',
         'daily.indexing': '正在建立正文索引 {indexed}/{total}…',
         'daily.searchFailed': '正文搜索失败：{message}',
@@ -203,10 +261,22 @@ window.__ModuleLoader__.load({
         'daily.noteLabel': '简短备注',
         'daily.notePlaceholder': '可选的一句话备注…',
         'daily.save': '保存',
+        'daily.metaConflict': '已在其他设备上更新，请先重新加载再保存。',
+        'daily.reloadLatest': '重新加载',
         'daily.exportMd': '导出 .md',
         'daily.exportDone': '已导出 Markdown',
         'daily.exportFailed': '导出失败：{message}',
         'daily.metaSaved': '已保存',
+        'daily.status.approval': '待审批',
+        'daily.status.question': '待回答',
+        'daily.status.planReview': '待审核',
+        'daily.status.running': '运行中',
+        'daily.status.subagents': '+{count}',
+        'daily.status.completed': '已完成',
+        'daily.newSession': '+ 新建',
+        'daily.newSessionTitle': '新建会话',
+        'daily.switchNative': '原生',
+        'daily.switchNativeTitle': '切换回 DSH 原生侧边栏',
       },
       tr: {
         'menu.delete': 'Kalıcı olarak sil…',
@@ -239,6 +309,7 @@ window.__ModuleLoader__.load({
         'error.ARTIFACT_SYMLINK': 'Oturum dizini sembolik bağlantı olduğu için silme reddedildi.',
         'error.ARTIFACT_NOT_RESOLVED': 'Oturum kayıtlı ama log dizini bulunamadı. Hiçbir şey değiştirilmedi.',
         'error.HTTP_404': 'Session wipe eklentisinin host tarafı henüz yüklenmedi. Kurulumu tamamlamak için DSH’yi bir kez yeniden başlat.',
+        'error.META_CONFLICT': 'Oturum bilgileri başka bir cihazda güncellendi.',
         'toast.deleted': 'Oturum kalıcı olarak silindi',
         'toast.cleaned': 'Kalan oturum kayıtları temizlendi',
         'toast.partial': 'Silindi, ancak bazı oturum verileri kaldırılamadı. Host log’una bak.',
@@ -247,6 +318,26 @@ window.__ModuleLoader__.load({
         'settings.auto': 'Otomatik (DSH)',
         'settings.saved': 'Dil kaydedildi',
         'settings.saveFailed': 'Dil kaydedilemedi: {message}',
+        'settings.sidebarTitle': 'Sol kenar çubuğu görünümü',
+        'settings.sidebarDesc': 'İsteğe bağlı olarak varsayılan sol kenar çubuğu yerine Günlük görünümü kullan. İstediğin zaman geri dönebilirsin.',
+        'settings.sidebarNative': 'Yerel (DSH varsayılanı)',
+        'settings.sidebarDaily': 'Günlük görünüm',
+        'settings.sidebarSaved': 'Sol kenar çubuğu güncellendi',
+        'settings.sidebarSaveFailed': 'Kenar çubuğu güncellenemedi: {message}',
+        'settings.indexTitle': 'Arama indeksi',
+        'settings.indexDesc': 'Mesaj içi arama yapılırken konuşmalar isteğe bağlı indekslenir. Gerekirse önbelleği buradan yeniden oluşturabilir veya temizleyebilirsin.',
+        'settings.indexSessions': 'İndekslenen oturum',
+        'settings.indexSize': 'Önbellek boyutu',
+        'settings.indexStatus': 'Durum',
+        'settings.indexLoading': 'İndeks kontrol ediliyor…',
+        'settings.indexReady': 'Güncel',
+        'settings.indexPending': '{count} oturum henüz indekslenmedi',
+        'settings.indexRebuilding': 'Yeniden oluşturuluyor {indexed}/{total}…',
+        'settings.indexRebuild': 'Yeniden oluştur',
+        'settings.indexClear': 'Önbelleği temizle',
+        'settings.indexRebuilt': 'Arama indeksi yeniden oluşturuldu',
+        'settings.indexCleared': 'Arama indeksi temizlendi',
+        'settings.indexFailed': 'İndeks işlemi başarısız: {message}',
         'settings.aboutTitle': 'Eklenti hakkında',
         'settings.useLabel': 'Nasıl kullanılır',
         'settings.use': 'Kenar çubuğunda herhangi bir oturumun “…” menüsünü açıp “Kalıcı olarak sil…” seçeneğini seç. Önizlemeyi kontrol edip onay kutusunu işaretleyerek sil.',
@@ -267,8 +358,10 @@ window.__ModuleLoader__.load({
         'daily.desc': 'Oturumları güne göre gör, mesaj içinde ara, sabitle, etiketle ve .md indir.',
         'daily.title': 'Günlük oturumlar',
         'daily.search': 'Oturumlarda ara…',
-        'daily.searchContent': 'İçerik',
-        'daily.searchContentTitle': 'Konuşma mesajlarının içinde ara',
+        'daily.scope.quick': 'Hızlı',
+        'daily.scope.all': 'Tümü',
+        'daily.scope.messages': 'Mesajlar',
+        'daily.scopeTitle': 'Arama kapsamını değiştir: Hızlı (başlık, etiket, not) → Tümü (+ mesajlar) → Yalnızca mesajlar',
         'daily.searching': 'İçerik aranıyor…',
         'daily.indexing': 'Konuşmalar indeksleniyor {indexed}/{total}…',
         'daily.searchFailed': 'İçerik araması başarısız: {message}',
@@ -293,10 +386,22 @@ window.__ModuleLoader__.load({
         'daily.noteLabel': 'Kısa not',
         'daily.notePlaceholder': 'İsteğe bağlı kısa not…',
         'daily.save': 'Kaydet',
+        'daily.metaConflict': 'Başka bir cihazda güncellendi. Kaydetmeden önce yeniden yükle.',
+        'daily.reloadLatest': 'Yeniden yükle',
         'daily.exportMd': '.md indir',
         'daily.exportDone': 'Markdown indirildi',
         'daily.exportFailed': 'Dışa aktarma başarısız: {message}',
         'daily.metaSaved': 'Kaydedildi',
+        'daily.status.approval': 'Onay',
+        'daily.status.question': 'Soru',
+        'daily.status.planReview': 'Plan',
+        'daily.status.running': 'Çalışıyor',
+        'daily.status.subagents': '+{count}',
+        'daily.status.completed': 'Bitti',
+        'daily.newSession': '+ Yeni',
+        'daily.newSessionTitle': 'Yeni oturum başlat',
+        'daily.switchNative': 'Yerel',
+        'daily.switchNativeTitle': 'DSH yerel kenar çubuğuna dön',
       },
     }
 
@@ -425,13 +530,17 @@ window.__ModuleLoader__.load({
 .${PREFIX}-lang-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.14))}
 .${PREFIX}-lang-btn[aria-pressed="true"]{border-color:transparent;background:var(--dsw-alias-interactive-bg-primary,#247bbf);color:var(--dsw-alias-label-on-primary,#fff)}
 .${PREFIX}-lang-btn:disabled{cursor:not-allowed;opacity:.5}
+.${PREFIX}-settings-sec{display:flex;flex-direction:column;gap:8px;margin-top:6px;padding-top:10px;border-top:.5px solid var(--dsw-alias-border-l3,rgba(128,128,128,.25))}
 .${PREFIX}-about{display:flex;flex-direction:column;gap:6px;margin-top:6px;padding-top:10px;border-top:.5px solid var(--dsw-alias-border-l3,rgba(128,128,128,.25))}
 .${PREFIX}-about-row{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary,#6b6b70)}
 .${PREFIX}-about-row b{font-weight:600;color:var(--dsw-alias-label-primary,inherit)}
 .${PREFIX}-row-date{display:none;flex:0 0 auto;font-size:11px;line-height:14px;color:var(--dsw-alias-label-tertiary,#8e8e93);font-variant-numeric:tabular-nums;white-space:nowrap;padding-left:4px;pointer-events:none}
 @media (hover: none), (pointer: coarse){.${PREFIX}-row-date{display:inline}}
 .${PREFIX}-daily{display:flex;flex-direction:column;height:100%;min-height:0;overflow:hidden;color:var(--dsw-alias-label-primary,inherit);background:var(--dsw-alias-bg-page,transparent)}
+.${PREFIX}-daily-left-bar{display:flex;align-items:center;gap:6px;padding:10px 10px 6px;flex:0 0 auto}
+.${PREFIX}-daily-left-title{margin:0;margin-right:auto;font-size:13px;line-height:20px;font-weight:600;color:var(--dsw-alias-label-primary,inherit);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .${PREFIX}-daily-hdr{display:flex;flex-direction:column;gap:6px;padding:10px 10px 8px;border-bottom:.5px solid var(--dsw-alias-border-l3,rgba(128,128,128,.22));flex:0 0 auto}
+.${PREFIX}-daily-hdr-compact{padding-top:4px}
 .${PREFIX}-daily-search-row{display:flex;align-items:center;gap:6px;min-width:0}
 .${PREFIX}-daily-input{flex:1 1 auto;min-width:0;height:32px;padding:0 10px;border:.5px solid var(--dsw-alias-border-l3,rgba(128,128,128,.3));border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-secondary,rgba(128,128,128,.08));color:inherit;font:inherit;font-size:13px;outline:none}
 .${PREFIX}-daily-input:focus{border-color:var(--dsw-alias-interactive-bg-primary,#247bbf)}
@@ -445,6 +554,8 @@ window.__ModuleLoader__.load({
 .${PREFIX}-daily-body{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:6px 8px calc(16px + env(safe-area-inset-bottom,0px))}
 .${PREFIX}-daily-status{padding:6px 8px;font-size:12px;color:var(--dsw-alias-label-secondary,#6b6b70)}
 .${PREFIX}-daily-err{margin:4px 0 8px;padding:7px 10px;border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-status-danger-bg,rgba(217,45,32,.12));color:var(--dsw-alias-status-danger-fg,#d92d20);font-size:12px;line-height:17px}
+.${PREFIX}-daily-conflict{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:var(--dsw-radius-sm,6px);background:rgba(245,165,36,.14);color:var(--dsw-alias-state-warn-primary,#d97706);font-size:11.5px;line-height:16px}
+.${PREFIX}-daily-conflict span{flex:1 1 auto;min-width:0}
 .${PREFIX}-daily-empty{padding:28px 12px;text-align:center;font-size:13px;color:var(--dsw-alias-label-secondary,#6b6b70)}
 .${PREFIX}-daily-sec{margin-bottom:6px}
 .${PREFIX}-daily-sec-hdr{display:flex;align-items:center;gap:4px;min-height:30px;padding:2px 4px}
@@ -458,7 +569,14 @@ window.__ModuleLoader__.load({
 .${PREFIX}-daily-row-active{background:var(--dsw-alias-interactive-bg-selected,rgba(36,123,191,.16))}
 .${PREFIX}-daily-row-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
 .${PREFIX}-daily-row-top{display:flex;align-items:center;gap:6px;min-width:0}
+@keyframes ${PREFIX}-pulse{0%,100%{opacity:1}50%{opacity:.4}}
 .${PREFIX}-daily-dot{flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:var(--dsw-alias-status-success-fg,#4ade80)}
+.${PREFIX}-daily-dot-pending{background:var(--dsw-alias-state-warn-primary,#f59e0b)}
+.${PREFIX}-daily-dot-running{background:var(--dsw-alias-interactive-bg-primary,#3b82f6);animation:${PREFIX}-pulse 1.5s ease-in-out infinite}
+.${PREFIX}-daily-dot-completed{background:var(--dsw-alias-status-success-fg,#22c55e)}
+.${PREFIX}-daily-badge{flex:0 0 auto;padding:0 5px;border-radius:999px;font-size:10px;line-height:15px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.${PREFIX}-daily-badge-pending{background:rgba(245,158,11,.16);color:var(--dsw-alias-state-warn-primary,#d97706)}
+.${PREFIX}-daily-badge-running{background:rgba(59,130,246,.16);color:var(--dsw-alias-interactive-bg-primary,#247bbf)}
 .${PREFIX}-daily-title{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;line-height:18px}
 .${PREFIX}-daily-time{flex:0 0 auto;font-size:11px;color:var(--dsw-alias-label-tertiary,#8e8e93);font-variant-numeric:tabular-nums}
 .${PREFIX}-daily-sub{display:flex;align-items:center;gap:4px;min-width:0;flex-wrap:nowrap;overflow:hidden}
@@ -487,9 +605,30 @@ window.__ModuleLoader__.load({
     /** One pending purge request: `{sessionId, displayTitle, seq}` or null. */
     let requestStore = createStore(null)
     let batchRequestStore = createStore(null)
-    /** Shared session metadata store (`{ [sessionId]: { pinned, tags, note } }`). */
+    /** Persisted left-sidebar view mode: `'native' | 'daily'`. */
+    let sidebarModeStore = createStore('native')
+    /** Live DSH session statuses (`Map<sessionId, SessionStatus>` or null when unavailable). */
+    let sessionStatusStore = createStore(null)
+    /** Shared session metadata store (`{ [sessionId]: { pinned, tags, note, updatedAt? } }`). */
     let metaStore = createStore({})
     let metaLoaded = false
+
+    /** Persist left-sidebar view mode optimistically with rollback on error. */
+    async function saveSidebarMode(next) {
+      if (next !== 'native' && next !== 'daily') return
+      const previous = sidebarModeStore.getSnapshot()
+      if (previous === next) return
+      sidebarModeStore.set(next)
+      try {
+        const data = await call({ action: 'set-settings', sidebarMode: next })
+        if (data?.sidebarMode === 'native' || data?.sidebarMode === 'daily') {
+          sidebarModeStore.set(data.sidebarMode)
+        }
+      } catch (err) {
+        sidebarModeStore.set(previous)
+        throw err
+      }
+    }
 
     /** Drop deleted session ids from the client metadata store. */
     function pruneLocalMeta(removedIds) {
@@ -559,6 +698,7 @@ window.__ModuleLoader__.load({
         const code = payload?.error?.code ?? `HTTP_${response.status}`
         const error = new Error(payload?.error?.message ?? `HTTP ${response.status}`)
         error.code = code
+        if (payload?.error?.details !== undefined) error.details = payload.error.details
         throw error
       }
       return payload.data
@@ -953,20 +1093,58 @@ window.__ModuleLoader__.load({
             }, translate(t, 'batch.confirm', { count: total })))))
     }
 
-    /** Language selector shown on this plugin's page under Plugins. */
+    /** Plugin settings shown on this plugin's page under Plugins. */
     function SettingsPanel(props) {
       const language = React.useSyncExternalStore(
         (notify) => languageStore.subscribe(notify),
         () => languageStore.getSnapshot(),
       )
+      const sidebarMode = React.useSyncExternalStore(
+        (notify) => sidebarModeStore.subscribe(notify),
+        () => sidebarModeStore.getSnapshot(),
+      )
       const [saving, setSaving] = React.useState(false)
       const [status, setStatus] = React.useState(null)
       const [error, setError] = React.useState(null)
+      const [savingSidebar, setSavingSidebar] = React.useState(false)
+      const [sidebarStatus, setSidebarStatus] = React.useState(null)
+      const [sidebarError, setSidebarError] = React.useState(null)
+      const [indexInfo, setIndexInfo] = React.useState(null)
+      const [indexLoading, setIndexLoading] = React.useState(true)
+      const [indexBusy, setIndexBusy] = React.useState(false)
+      const [indexRebuilding, setIndexRebuilding] = React.useState(false)
+      const [indexStatusMsg, setIndexStatusMsg] = React.useState(null)
+      const [indexError, setIndexError] = React.useState(null)
+      const mountedRef = React.useRef(true)
       const t = props.t
+
+      React.useEffect(() => {
+        mountedRef.current = true
+        setIndexLoading(true)
+        call({ action: 'index-status' })
+          .then((data) => {
+            if (!mountedRef.current) return
+            setIndexInfo(data)
+            setIndexError(null)
+          })
+          .catch((reason) => {
+            if (!mountedRef.current) return
+            setIndexError(translate(t, 'settings.indexFailed', { message: reason?.message ?? String(reason) }))
+          })
+          .finally(() => {
+            if (mountedRef.current) setIndexLoading(false)
+          })
+        return () => { mountedRef.current = false }
+      }, [])
 
       const options = [
         ['auto', translate(t, 'settings.auto')],
         ['tr', 'Türkçe'],
+      ]
+
+      const sidebarOptions = [
+        ['native', translate(t, 'settings.sidebarNative')],
+        ['daily', translate(t, 'settings.sidebarDaily')],
       ]
 
       const choose = (next) => {
@@ -990,6 +1168,83 @@ window.__ModuleLoader__.load({
           })
       }
 
+      const chooseSidebar = (next) => {
+        if (savingSidebar || next === sidebarMode) return
+        setSavingSidebar(true)
+        setSidebarStatus(null)
+        setSidebarError(null)
+        saveSidebarMode(next)
+          .then(() => {
+            if (!mountedRef.current) return
+            setSidebarStatus(translate(t, 'settings.sidebarSaved'))
+          })
+          .catch((reason) => {
+            if (!mountedRef.current) return
+            setSidebarError(translate(t, 'settings.sidebarSaveFailed', { message: reason?.message ?? String(reason) }))
+          })
+          .finally(() => {
+            if (mountedRef.current) setSavingSidebar(false)
+          })
+      }
+
+      const runIndexRebuild = async () => {
+        if (indexBusy) return
+        setIndexBusy(true)
+        setIndexRebuilding(true)
+        setIndexStatusMsg(null)
+        setIndexError(null)
+        try {
+          let first = true
+          for (let pass = 0; pass < 200; pass += 1) {
+            if (!mountedRef.current) return
+            const data = await call({ action: 'index-rebuild', reset: first, budgetMs: 400 })
+            first = false
+            if (!mountedRef.current) return
+            setIndexInfo(data)
+            if (data?.ready === true) break
+          }
+          if (mountedRef.current) {
+            setIndexStatusMsg(translate(t, 'settings.indexRebuilt'))
+          }
+        } catch (reason) {
+          if (mountedRef.current) {
+            setIndexError(translate(t, 'settings.indexFailed', { message: reason?.message ?? String(reason) }))
+          }
+        } finally {
+          if (mountedRef.current) {
+            setIndexRebuilding(false)
+            setIndexBusy(false)
+          }
+        }
+      }
+
+      const runIndexClear = async () => {
+        if (indexBusy) return
+        setIndexBusy(true)
+        setIndexStatusMsg(null)
+        setIndexError(null)
+        try {
+          const data = await call({ action: 'index-clear' })
+          if (!mountedRef.current) return
+          setIndexInfo(data)
+          setIndexStatusMsg(translate(t, 'settings.indexCleared'))
+        } catch (reason) {
+          if (mountedRef.current) {
+            setIndexError(translate(t, 'settings.indexFailed', { message: reason?.message ?? String(reason) }))
+          }
+        } finally {
+          if (mountedRef.current) setIndexBusy(false)
+        }
+      }
+
+      const indexStateLabel = indexRebuilding && indexInfo !== null
+        ? translate(t, 'settings.indexRebuilding', { indexed: indexInfo.indexed ?? 0, total: indexInfo.total ?? 0 })
+        : indexInfo === null
+          ? translate(t, 'settings.indexLoading')
+          : indexInfo.ready === true
+            ? translate(t, 'settings.indexReady')
+            : translate(t, 'settings.indexPending', { count: indexInfo.pending ?? 0 })
+
       return h('div', { className: `${PREFIX}-settings` },
         h('h4', { className: `${PREFIX}-settings-title` }, translate(t, 'settings.title')),
         h('p', { className: `${PREFIX}-settings-desc` }, translate(t, 'settings.desc')),
@@ -1004,6 +1259,55 @@ window.__ModuleLoader__.load({
           }, label))),
         status !== null ? h('p', { className: `${PREFIX}-status`, role: 'status' }, status) : null,
         error !== null ? h('p', { className: `${PREFIX}-error`, role: 'alert' }, error) : null,
+
+        h('div', { className: `${PREFIX}-settings-sec` },
+          h('h4', { className: `${PREFIX}-settings-title` }, translate(t, 'settings.sidebarTitle')),
+          h('p', { className: `${PREFIX}-settings-desc` }, translate(t, 'settings.sidebarDesc')),
+          h('div', { className: `${PREFIX}-lang-row`, role: 'group', 'aria-label': translate(t, 'settings.sidebarTitle') },
+            sidebarOptions.map(([value, label]) => h('button', {
+              key: value,
+              type: 'button',
+              className: `${PREFIX}-lang-btn`,
+              'aria-pressed': sidebarMode === value ? 'true' : 'false',
+              disabled: savingSidebar,
+              onClick: () => chooseSidebar(value),
+            }, label))),
+          sidebarStatus !== null ? h('p', { className: `${PREFIX}-status`, role: 'status' }, sidebarStatus) : null,
+          sidebarError !== null ? h('p', { className: `${PREFIX}-error`, role: 'alert' }, sidebarError) : null),
+
+        h('div', { className: `${PREFIX}-settings-sec` },
+          h('h4', { className: `${PREFIX}-settings-title` }, translate(t, 'settings.indexTitle')),
+          h('p', { className: `${PREFIX}-settings-desc` }, translate(t, 'settings.indexDesc')),
+          indexLoading && indexInfo === null
+            ? h('p', { className: `${PREFIX}-status`, role: 'status' }, translate(t, 'settings.indexLoading'))
+            : indexInfo !== null
+              ? h('div', { className: `${PREFIX}-facts` },
+                  h('div', { className: `${PREFIX}-fact` },
+                    h('b', null, `${translate(t, 'settings.indexSessions')}:`),
+                    h('span', null, `${indexInfo.indexed ?? 0} / ${indexInfo.total ?? 0}`)),
+                  h('div', { className: `${PREFIX}-fact` },
+                    h('b', null, `${translate(t, 'settings.indexSize')}:`),
+                    h('span', null, formatSize(indexInfo.sizeBytes ?? 0))),
+                  h('div', { className: `${PREFIX}-fact` },
+                    h('b', null, `${translate(t, 'settings.indexStatus')}:`),
+                    h('span', null, indexStateLabel)))
+              : null,
+          h('div', { className: `${PREFIX}-lang-row` },
+            h('button', {
+              type: 'button',
+              className: `${PREFIX}-lang-btn`,
+              disabled: indexBusy || indexLoading,
+              onClick: () => { void runIndexRebuild() },
+            }, translate(t, 'settings.indexRebuild')),
+            h('button', {
+              type: 'button',
+              className: `${PREFIX}-lang-btn`,
+              disabled: indexBusy || indexLoading || (indexInfo !== null && (indexInfo.indexed ?? 0) === 0 && (indexInfo.sizeBytes ?? 0) === 0),
+              onClick: () => { void runIndexClear() },
+            }, translate(t, 'settings.indexClear'))),
+          indexStatusMsg !== null ? h('p', { className: `${PREFIX}-status`, role: 'status' }, indexStatusMsg) : null,
+          indexError !== null ? h('p', { className: `${PREFIX}-error`, role: 'alert' }, indexError) : null),
+
         h('div', { className: `${PREFIX}-about` },
           h('h4', { className: `${PREFIX}-settings-title` }, translate(t, 'settings.aboutTitle')),
           h('p', { className: `${PREFIX}-about-row` }, h('b', null, `${translate(t, 'settings.useLabel')}: `), translate(t, 'settings.use')),
@@ -1019,16 +1323,23 @@ window.__ModuleLoader__.load({
       requestStore = createStore(null)
       batchRequestStore = createStore(null)
       languageStore = createStore('auto')
+      sidebarModeStore = createStore('native')
+      sessionStatusStore = createStore(null)
       metaStore = createStore({})
       metaLoaded = false
+      let active = true
 
-      // Load the persisted display language once on startup.
+      // Load persisted display settings once on startup.
       call({ action: 'get-settings' })
         .then((data) => {
+          if (!active) return
           if (typeof data?.language === 'string') languageStore.set(data.language)
+          if (data?.sidebarMode === 'daily' || data?.sidebarMode === 'native') {
+            sidebarModeStore.set(data.sidebarMode)
+          }
         })
         .catch(() => {
-          // Keep 'auto' if the host route is not reachable yet.
+          // Keep defaults if the host route is not reachable yet.
         })
 
       try {
@@ -1039,9 +1350,9 @@ window.__ModuleLoader__.load({
           // switch at runtime, and the built-in table must follow it. Reading it
           // once at activation would leave the dialog in the language that was
           // active when the page loaded.
-          const adopt = (active) => {
-            if (typeof active !== 'string') return
-            const tag = active.toLowerCase()
+          const adopt = (activeTag) => {
+            if (typeof activeTag !== 'string') return
+            const tag = activeTag.toLowerCase()
             if (tag.startsWith('tr')) fallbackLocale = 'tr'
             else if (tag.startsWith('zh')) fallbackLocale = 'zh'
             else fallbackLocale = 'en'
@@ -1098,6 +1409,87 @@ window.__ModuleLoader__.load({
           // The Host already committed; a failed view clear is not a failed delete.
         }
       }
+
+      // Optional live DSH session status subscription (pending approvals, running, unread completion).
+      ctx.inject?.(['uiSession', 'uiSession.sessionStatus'], (inner) => {
+        const svc = inner.get?.('uiSession.sessionStatus') ?? inner['uiSession.sessionStatus']
+        const obs = typeof svc?.getSnapshot === 'function'
+          ? svc
+          : typeof svc?.observable?.getSnapshot === 'function'
+            ? svc.observable
+            : typeof svc?.statuses?.getSnapshot === 'function'
+              ? svc.statuses
+              : null
+        if (obs === null) return
+        const syncStatus = () => {
+          try {
+            const snap = obs.getSnapshot()
+            if (snap instanceof Map) {
+              sessionStatusStore.set(snap)
+            } else if (snap !== null && typeof snap === 'object') {
+              sessionStatusStore.set(new Map(Object.entries(snap)))
+            } else {
+              sessionStatusStore.set(null)
+            }
+          } catch {
+            sessionStatusStore.set(null)
+          }
+        }
+        syncStatus()
+        if (typeof obs.subscribe === 'function') {
+          inner.effect(() => {
+            const unsub = obs.subscribe(syncStatus)
+            return () => {
+              try { unsub?.() } catch { /* ignore */ }
+              sessionStatusStore.set(null)
+            }
+          }, `${NS}: session-status`)
+        }
+      })
+
+      // Optional left-sidebar replacement: only registered while sidebarMode === 'daily'.
+      let disposeLeftSidebar = null
+      const mountLeftSidebar = () => {
+        if (!active || disposeLeftSidebar !== null) return
+        try {
+          disposeLeftSidebar = ctx.slots.inject('sidebar.workspaces', () => ctx.slots.register(
+            {
+              name: 'sidebar.workspaces',
+              id: 'session-wipe-daily-sidebar',
+              priority: -1,
+              locale: NS,
+            },
+            () => h(DailySessionsPanel, {
+              ctx,
+              sessions,
+              clearIfOpen,
+              inLeftSidebar: true,
+            }),
+          ))
+        } catch {
+          disposeLeftSidebar = null
+        }
+      }
+      const unmountLeftSidebar = () => {
+        const dispose = disposeLeftSidebar
+        disposeLeftSidebar = null
+        if (typeof dispose === 'function') {
+          try { dispose() } catch { /* ignore */ }
+        }
+      }
+      ctx.effect(() => {
+        const syncMode = () => {
+          if (sidebarModeStore.getSnapshot() === 'daily') mountLeftSidebar()
+          else unmountLeftSidebar()
+        }
+        syncMode()
+        const unsub = sidebarModeStore.subscribe(syncMode)
+        return () => {
+          active = false
+          unsub()
+          unmountLeftSidebar()
+        }
+      }, `${NS}: left-sidebar-mode`)
 
       ctx.slots.inject('sidebar.workspaces.session.menu.item', () => ctx.slots.register(
         {
@@ -1323,8 +1715,16 @@ window.__ModuleLoader__.load({
       setTimeout(() => URL.revokeObjectURL(url), 1000)
     }
 
-    /** Mobile-first Daily Sessions panel with pins, tags/notes, full-text search, .md export, and multi-select delete. */
-    function DailySessionsPanel({ ctx, sessions, activeSessionId, clearIfOpen }) {
+    /** Extract DSH pending interaction kind (`approval` | `question` | `plan-review`). */
+    function pendingInteractionKind(raw) {
+      if (!raw) return null
+      const kind = typeof raw === 'string' ? raw : raw?.kind
+      if (kind === 'approval' || kind === 'question' || kind === 'plan-review') return kind
+      return 'approval'
+    }
+
+    /** Mobile-first Daily Sessions panel with live statuses, 3-mode search, pins, tags/notes, .md export, and optional left-sidebar mode. */
+    function DailySessionsPanel({ ctx, sessions, activeSessionId, clearIfOpen, inLeftSidebar = false }) {
       const langOverride = React.useSyncExternalStore(
         (notify) => languageStore.subscribe(notify),
         () => languageStore.getSnapshot(),
@@ -1333,10 +1733,21 @@ window.__ModuleLoader__.load({
         (notify) => metaStore.subscribe(notify),
         () => metaStore.getSnapshot(),
       )
+      const statusMap = React.useSyncExternalStore(
+        (notify) => sessionStatusStore.subscribe(notify),
+        () => sessionStatusStore.getSnapshot(),
+      )
       const listSnap = React.useSyncExternalStore(
         (notify) => sessions.list.subscribe(notify),
         () => sessions.list.getSnapshot(),
       )
+      const uiWorkspace = ctx.get?.('uiWorkspace')
+      const workspaceActiveId = React.useSyncExternalStore(
+        (notify) => (typeof uiWorkspace?.selection?.subscribe === 'function' ? uiWorkspace.selection.subscribe(notify) : () => {}),
+        () => uiWorkspace?.selection?.getSnapshot?.()?.sessionId ?? uiWorkspace?.mainReference?.sessionId ?? null,
+        () => null,
+      )
+      const currentActiveId = activeSessionId ?? workspaceActiveId
       const localeSvc = ctx.get?.('locale')
       const localeSeat = localeSvc?.bind?.(NS)
       const activeLocale = React.useSyncExternalStore(
@@ -1348,7 +1759,7 @@ window.__ModuleLoader__.load({
       const t = (key, params) => translate(localeSeat, key, params)
 
       const [query, setQuery] = React.useState('')
-      const [contentMode, setContentMode] = React.useState(false)
+      const [searchScope, setSearchScope] = React.useState('quick') // 'quick' | 'all' | 'messages'
       const [contentSearch, setContentSearch] = React.useState({
         query: '',
         matches: null,
@@ -1370,8 +1781,11 @@ window.__ModuleLoader__.load({
       const [editingId, setEditingId] = React.useState(null)
       const [editTags, setEditTags] = React.useState('')
       const [editNote, setEditNote] = React.useState('')
+      const [editBaseUpdatedAt, setEditBaseUpdatedAt] = React.useState(null)
+      const [editConflict, setEditConflict] = React.useState(null)
       const [savingMeta, setSavingMeta] = React.useState(false)
       const [exportingId, setExportingId] = React.useState(null)
+      const [switchingSidebar, setSwitchingSidebar] = React.useState(false)
 
       // Refresh persistent metadata + DSH native pins on mount.
       React.useEffect(() => {
@@ -1390,10 +1804,12 @@ window.__ModuleLoader__.load({
         return () => { cancelled = true }
       }, [])
 
-      // Debounced full-text content search with budgeted incremental polling when Content toggle is active.
+      const contentEnabled = searchScope !== 'quick'
+
+      // Debounced full-text content search with budgeted incremental polling when scope includes messages.
       React.useEffect(() => {
         const trimmed = query.trim()
-        if (!contentMode || trimmed === '') {
+        if (!contentEnabled || trimmed === '') {
           setContentSearch({ query: '', matches: null, error: null, ready: true, indexed: 0, total: 0 })
           setSearchingContent(false)
           return undefined
@@ -1435,24 +1851,38 @@ window.__ModuleLoader__.load({
           cancelled = true
           clearTimeout(timer)
         }
-      }, [contentMode, query])
+      }, [contentEnabled, query])
 
       const trimmedQuery = query.trim()
-      const activeContentMatches = contentMode && contentSearch.query === trimmedQuery
+      const activeContentMatches = contentEnabled && contentSearch.query === trimmedQuery
         ? contentSearch.matches
         : null
-      const activeSearchError = contentMode && contentSearch.query === trimmedQuery && contentSearch.error !== null
+      const activeSearchError = contentEnabled && contentSearch.query === trimmedQuery && contentSearch.error !== null
         ? t('daily.searchFailed', { message: contentSearch.error })
         : null
-      const indexingProgress = contentMode && contentSearch.query === trimmedQuery && !contentSearch.ready && contentSearch.total > 0
+      const indexingProgress = contentEnabled && contentSearch.query === trimmedQuery && !contentSearch.ready && contentSearch.total > 0
         ? { indexed: contentSearch.indexed, total: contentSearch.total }
         : null
 
-      // Eligible top-level sessions sorted newest-first.
+      // Eligible top-level sessions sorted newest-first, enriched with live DSH status and subagent counts.
       const allItems = React.useMemo(() => {
         const raw = Array.isArray(listSnap?.items)
           ? listSnap.items
           : Object.values(listSnap?.byId ?? {})
+        const runningSubagents = new Map()
+        for (const entry of raw) {
+          if (!entry) continue
+          const parentId = typeof entry.parentSession === 'string' && entry.parentSession !== ''
+            ? entry.parentSession
+            : typeof entry.parentId === 'string' && entry.parentId !== ''
+              ? entry.parentId
+              : null
+          if (parentId === null) continue
+          const subStatus = statusMap instanceof Map ? statusMap.get(entry.id) : undefined
+          if (subStatus?.running === true || entry.running === true) {
+            runningSubagents.set(parentId, (runningSubagents.get(parentId) ?? 0) + 1)
+          }
+        }
         const untitled = t('daily.untitled')
         return raw
           .filter((s) =>
@@ -1467,18 +1897,30 @@ window.__ModuleLoader__.load({
           .map((s) => {
             const trimmed = typeof s.displayTitle === 'string' ? s.displayTitle.trim() : ''
             const meta = metaMap[s.id]
+            const st = statusMap instanceof Map ? statusMap.get(s.id) : undefined
+            const subagents = runningSubagents.get(s.id) ?? 0
+            const pendingKind = pendingInteractionKind(st?.pendingInteraction)
+            let liveStatus = null
+            if (pendingKind !== null) {
+              liveStatus = { state: 'pending', kind: pendingKind, subagents }
+            } else if (st?.running === true || s.running === true || subagents > 0) {
+              liveStatus = { state: 'running', kind: 'running', subagents }
+            } else if (st?.completionUnread === true) {
+              liveStatus = { state: 'completed', kind: 'completed', subagents: 0 }
+            }
             return {
               id: s.id,
               title: trimmed !== '' ? trimmed : untitled,
               updatedAt: s.updatedAt,
               timeLabel: formatClock(new Date(s.updatedAt)),
-              running: s.running === true,
+              running: liveStatus?.state === 'running',
+              liveStatus,
               pinned: meta?.pinned === true,
               tags: Array.isArray(meta?.tags) ? meta.tags : [],
               note: typeof meta?.note === 'string' ? meta.note : '',
             }
           })
-      }, [listSnap, metaMap, effectiveLocale, langOverride])
+      }, [listSnap, metaMap, statusMap, effectiveLocale, langOverride])
 
       // Collect all unique tags for horizontal filter chips.
       const allTags = React.useMemo(() => {
@@ -1505,14 +1947,18 @@ window.__ModuleLoader__.load({
             if (!item.tags.some((tg) => foldForSearch(tg) === wantTag)) return false
           }
           if (needle === '') return true
-          if (activeContentMatches !== null && activeContentMatches.has(item.id)) {
+          const matchedContent = activeContentMatches !== null && activeContentMatches.has(item.id)
+          if (searchScope === 'messages') {
+            return matchedContent
+          }
+          if (matchedContent) {
             return true
           }
           return foldForSearch(item.title).includes(needle)
             || foldForSearch(item.note).includes(needle)
             || item.tags.some((tg) => foldForSearch(tg).includes(needle))
         })
-      }, [allItems, filterMode, trimmedQuery, activeContentMatches])
+      }, [allItems, filterMode, trimmedQuery, searchScope, activeContentMatches])
 
       const pinnedItems = React.useMemo(
         () => (filterMode === 'all' && trimmedQuery === '' ? filteredItems.filter((i) => i.pinned) : []),
@@ -1529,14 +1975,46 @@ window.__ModuleLoader__.load({
       }, [filteredItems, effectiveLocale, langOverride])
 
       const openSession = (sessionId) => {
-        const uiWorkspace = ctx.get?.('uiWorkspace')
         if (typeof uiWorkspace?.openSession === 'function') {
           uiWorkspace.openSession(sessionId)
         } else {
           sessions.open?.(sessionId)
         }
-        const betterSidebar = ctx.get?.('betterSidebar')
-        betterSidebar?.openTab?.({ type: 'daily-sessions' }, { sessionId })
+        if (!inLeftSidebar) {
+          const betterSidebar = ctx.get?.('betterSidebar')
+          betterSidebar?.openTab?.({ type: 'daily-sessions' }, { sessionId })
+        }
+      }
+
+      const startNewSession = () => {
+        if (typeof uiWorkspace?.startNewSession === 'function') {
+          try { uiWorkspace.startNewSession(); return } catch { /* fall through */ }
+        }
+        if (typeof uiWorkspace?.clearMain === 'function') {
+          try { uiWorkspace.clearMain(); return } catch { /* fall through */ }
+        }
+        if (typeof uiWorkspace?.createSession === 'function') {
+          try { uiWorkspace.createSession(); return } catch { /* fall through */ }
+        }
+        if (typeof sessions.create === 'function') {
+          try { sessions.create() } catch { /* ignore */ }
+        }
+      }
+
+      const switchBackToNative = () => {
+        if (switchingSidebar) return
+        setSwitchingSidebar(true)
+        saveSidebarMode('native')
+          .catch((err) => {
+            showToast(t('settings.sidebarSaveFailed', { message: err?.message ?? String(err) }))
+          })
+          .finally(() => {
+            setSwitchingSidebar(false)
+          })
+      }
+
+      const cycleSearchScope = () => {
+        setSearchScope((prev) => (prev === 'quick' ? 'all' : prev === 'all' ? 'messages' : 'quick'))
       }
 
       const toggleSelect = (id) => {
@@ -1576,10 +2054,13 @@ window.__ModuleLoader__.load({
       }
 
       const startEditMeta = (item) => {
+        const currentMeta = metaStore.getSnapshot()[item.id]
         setMenuRowId(null)
         setEditingId(item.id)
         setEditTags(item.tags.join(', '))
         setEditNote(item.note)
+        setEditBaseUpdatedAt(typeof currentMeta?.updatedAt === 'string' ? currentMeta.updatedAt : null)
+        setEditConflict(null)
       }
 
       const toggleEditTag = (tag) => {
@@ -1592,19 +2073,57 @@ window.__ModuleLoader__.load({
         setEditTags(next.join(', '))
       }
 
+      const reloadEditMeta = async (sessionId) => {
+        try {
+          let latest = editConflict?.current
+          if (latest === undefined) {
+            const fresh = await call({ action: 'get-meta' })
+            if (fresh?.sessions && typeof fresh.sessions === 'object') {
+              metaStore.set(fresh.sessions)
+              latest = fresh.sessions[sessionId] ?? null
+            } else {
+              latest = null
+            }
+          } else {
+            const next = { ...metaStore.getSnapshot() }
+            if (latest === null) delete next[sessionId]
+            else next[sessionId] = latest
+            metaStore.set(next)
+          }
+          setEditTags(Array.isArray(latest?.tags) ? latest.tags.join(', ') : '')
+          setEditNote(typeof latest?.note === 'string' ? latest.note : '')
+          setEditBaseUpdatedAt(typeof latest?.updatedAt === 'string' ? latest.updatedAt : null)
+          setEditConflict(null)
+        } catch (err) {
+          setErrorMsg(err?.message ?? String(err))
+        }
+      }
+
       const saveEditMeta = async (sessionId) => {
         setSavingMeta(true)
+        setEditConflict(null)
         try {
           const tags = editTags.split(',').map((s) => s.trim()).filter(Boolean)
-          const res = await call({ action: 'set-meta', sessionId, tags, note: editNote })
+          const res = await call({
+            action: 'set-meta',
+            sessionId,
+            tags,
+            note: editNote,
+            expectedUpdatedAt: editBaseUpdatedAt,
+          })
           const next = { ...metaStore.getSnapshot() }
           if (res.meta === null) delete next[sessionId]
           else next[sessionId] = res.meta
           metaStore.set(next)
           setEditingId(null)
+          setEditConflict(null)
           showToast(t('daily.metaSaved'))
         } catch (err) {
-          setErrorMsg(err?.message ?? String(err))
+          if (err?.code === 'META_CONFLICT') {
+            setEditConflict({ current: err.details?.current ?? undefined })
+          } else {
+            setErrorMsg(err?.message ?? String(err))
+          }
         } finally {
           setSavingMeta(false)
         }
@@ -1656,8 +2175,43 @@ window.__ModuleLoader__.load({
         }
       }
 
+      const renderLiveIndicator = (liveStatus) => {
+        if (liveStatus === null) return null
+        if (liveStatus.state === 'pending') {
+          const labelKey = liveStatus.kind === 'question'
+            ? 'daily.status.question'
+            : liveStatus.kind === 'plan-review'
+              ? 'daily.status.planReview'
+              : 'daily.status.approval'
+          const label = t(labelKey)
+          return [
+            h('span', { key: 'dot', className: `${PREFIX}-daily-dot ${PREFIX}-daily-dot-pending`, title: label }),
+            h('span', { key: 'badge', className: `${PREFIX}-daily-badge ${PREFIX}-daily-badge-pending` }, label),
+          ]
+        }
+        if (liveStatus.state === 'running') {
+          const title = liveStatus.subagents > 0
+            ? `${t('daily.status.running')} (${t('daily.status.subagents', { count: liveStatus.subagents })})`
+            : t('daily.status.running')
+          return [
+            h('span', { key: 'dot', className: `${PREFIX}-daily-dot ${PREFIX}-daily-dot-running`, title }),
+            liveStatus.subagents > 0
+              ? h('span', { key: 'sub', className: `${PREFIX}-daily-badge ${PREFIX}-daily-badge-running`, title },
+                  t('daily.status.subagents', { count: liveStatus.subagents }))
+              : null,
+          ]
+        }
+        if (liveStatus.state === 'completed') {
+          return h('span', {
+            className: `${PREFIX}-daily-dot ${PREFIX}-daily-dot-completed`,
+            title: t('daily.status.completed'),
+          })
+        }
+        return null
+      }
+
       const renderRow = (item, keyPrefix) => {
-        const isActive = item.id === activeSessionId
+        const isActive = item.id === currentActiveId
         const isSelected = selectedIds.has(item.id)
         const isMenuOpen = menuRowId === item.id
         const isEditing = editingId === item.id
@@ -1692,7 +2246,7 @@ window.__ModuleLoader__.load({
             }),
             h('div', { className: `${PREFIX}-daily-row-main` },
               h('div', { className: `${PREFIX}-daily-row-top` },
-                item.running && h('span', { className: `${PREFIX}-daily-dot`, title: 'Running' }),
+                renderLiveIndicator(item.liveStatus),
                 item.pinned && h('span', { style: { fontSize: '11px', flex: '0 0 auto' }, 'aria-hidden': 'true' }, '★'),
                 h('span', { className: `${PREFIX}-daily-title`, title: item.title }, item.title),
                 h('span', { className: `${PREFIX}-daily-time` }, item.timeLabel)),
@@ -1710,6 +2264,7 @@ window.__ModuleLoader__.load({
               onClick: (e) => {
                 e.stopPropagation()
                 setEditingId(null)
+                setEditConflict(null)
                 setMenuRowId(isMenuOpen ? null : item.id)
               },
             }, '⋮')),
@@ -1741,6 +2296,14 @@ window.__ModuleLoader__.load({
             }, t('daily.delete'))),
 
           isEditing && !selectMode && h('div', { className: `${PREFIX}-daily-editor` },
+            editConflict !== null && h('div', { className: `${PREFIX}-daily-conflict`, role: 'alert' },
+              h('span', null, t('daily.metaConflict')),
+              h('button', {
+                type: 'button',
+                className: `${PREFIX}-daily-act-btn`,
+                disabled: savingMeta,
+                onClick: () => { void reloadEditMeta(item.id) },
+              }, t('daily.reloadLatest'))),
             h('label', { className: `${PREFIX}-daily-field` },
               h('span', null, t('daily.tagsLabel')),
               h('input', {
@@ -1788,7 +2351,10 @@ window.__ModuleLoader__.load({
                 type: 'button',
                 className: `${PREFIX}-daily-act-btn`,
                 disabled: savingMeta,
-                onClick: () => setEditingId(null),
+                onClick: () => {
+                  setEditingId(null)
+                  setEditConflict(null)
+                },
               }, t('daily.cancel')),
               h('button', {
                 type: 'button',
@@ -1801,10 +2367,32 @@ window.__ModuleLoader__.load({
 
       const allVisibleIds = filteredItems.map((i) => i.id)
       const allSelected = allVisibleIds.length > 0 && allVisibleIds.every((id) => selectedIds.has(id))
+      const scopeLabel = searchScope === 'all'
+        ? t('daily.scope.all')
+        : searchScope === 'messages'
+          ? t('daily.scope.messages')
+          : t('daily.scope.quick')
 
       return h('div', { className: `${PREFIX}-daily` },
-        // Top search + content toggle + select button
-        h('div', { className: `${PREFIX}-daily-hdr` },
+        // Compact header strip when mounted inside the left sidebar
+        inLeftSidebar && h('div', { className: `${PREFIX}-daily-left-bar` },
+          h('span', { className: `${PREFIX}-daily-left-title` }, t('daily.title')),
+          h('button', {
+            type: 'button',
+            className: `${PREFIX}-daily-pill`,
+            title: t('daily.newSessionTitle'),
+            onClick: startNewSession,
+          }, t('daily.newSession')),
+          h('button', {
+            type: 'button',
+            className: `${PREFIX}-daily-pill`,
+            title: t('daily.switchNativeTitle'),
+            disabled: switchingSidebar,
+            onClick: switchBackToNative,
+          }, t('daily.switchNative'))),
+
+        // Top search + 3-mode scope toggle + select button
+        h('div', { className: `${PREFIX}-daily-hdr${inLeftSidebar ? ` ${PREFIX}-daily-hdr-compact` : ''}` },
           h('div', { className: `${PREFIX}-daily-search-row` },
             h('input', {
               type: 'search',
@@ -1817,10 +2405,10 @@ window.__ModuleLoader__.load({
             h('button', {
               type: 'button',
               className: `${PREFIX}-daily-pill`,
-              'aria-pressed': contentMode ? 'true' : 'false',
-              title: t('daily.searchContentTitle'),
-              onClick: () => setContentMode((prev) => !prev),
-            }, t('daily.searchContent')),
+              'aria-pressed': contentEnabled ? 'true' : 'false',
+              title: t('daily.scopeTitle'),
+              onClick: cycleSearchScope,
+            }, scopeLabel),
             h('button', {
               type: 'button',
               className: `${PREFIX}-daily-pill`,
@@ -1831,6 +2419,7 @@ window.__ModuleLoader__.load({
                 setConfirmTarget(null)
                 setMenuRowId(null)
                 setEditingId(null)
+                setEditConflict(null)
               },
             }, selectMode ? t('daily.cancel') : t('daily.select'))),
           // Horizontal filter chips: All, Pinned, dynamic tags

@@ -16,6 +16,7 @@ for (const name of [
   'sessionsRoot', 'conventionalSessionDir', 'collectDescendants',
   'purgeSession', 'releaseResident', 'cleanWorkspaceForTest',
   'readSettings', 'writeSettings',
+  'getSearchIndexStatus', 'rebuildSearchIndex', 'clearSearchIndex',
 ]) is(`exports ${name}`, typeof mod[name] === 'function')
 
 is('SessionPurgeError carries a code', new mod.SessionPurgeError('X', 'm').code === 'X')

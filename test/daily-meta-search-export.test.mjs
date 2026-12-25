@@ -328,10 +328,19 @@ try {
   eq('export filename', exp.payload.data.filename, 'docker-volume-plan.md')
   // 1 checkpoint + 1 user + 1 merged assistant = 3 turns
   eq('export turnCount (checkpoint + user + assistant)', exp.payload.data.turnCount, 3)
+  eq('export stats counts', exp.payload.data.stats, {
+    userCount: 1,
+    assistantCount: 1,
+    toolCount: 1,
+    checkpointCount: 1,
+    truncatedToolOutputs: 0,
+    unmatchedToolResults: 0,
+    unreadableRecords: 1,
+  })
   const md = exp.payload.data.markdown
   is('export has client title heading', md.includes('# Docker Volume Plan'))
   is('export has date from event.time', md.includes('- **Date:** 2023-11-14'))
-  is('export has summary counters', md.includes('- **Summary:** 1 user · 1 assistant · 1 tool calls'))
+  is('export has summary counters', md.includes('- **Summary:** 1 user · 1 assistant · 1 tool calls · 1 context summaries · 1 unreadable records'))
   is('export includes compaction checkpoint labelled', md.includes('## Context summary') && md.includes('checkpoint_summary_only_export_xyz'))
   is('export has per-turn timestamp', md.includes('## User · 2023-11-14'))
   is('export has user text', md.includes('İSTANBUL'))
@@ -347,8 +356,98 @@ try {
   eq('export missing status', expMissing.status, 404)
   eq('export missing code', expMissing.payload.error.code, 'SESSION_NOT_FOUND')
 
+  // 4. Orphan tool/result recovery + truncated output stats + unreadable line counter
+  const orphanDir = join(bucket, 'session-orphan')
+  await mkdir(orphanDir, { recursive: true })
+  const hugeResult = 'A'.repeat(4500)
+  const orphanLog = [
+    JSON.stringify({ type: 'session', version: 4, id: 'session-orphan', cwd: '/workspace', createdAt: 1700000020000 }),
+    '{broken-jsonl-line',
+    JSON.stringify({ type: 'user/message', seq: 1, time: 1700000021000, data: { source: { kind: 'user' }, content: [{ type: 'text', text: 'Run diagnostics' }] } }),
+    JSON.stringify({ type: 'tool/result', seq: 2, time: 1700000022000, data: { message: { toolCallId: 'orphan_call_99', toolName: 'shell_exec', content: [{ type: 'text', text: hugeResult }] } } }),
+  ].join('\n') + '\n'
+  await writeFile(join(orphanDir, 'session.v4.jsonl'), orphanLog, 'utf8')
+  const prevLocate = persistence.locate
+  persistence.locate = (header) => {
+    if (header.id === 'session-orphan') return { path: join(orphanDir, 'session.v4.jsonl') }
+    return prevLocate(header)
+  }
+  const expOrphan = await exportSessionMarkdown(ctx, 'session-orphan', 'Orphan Tool Test')
+  eq('orphan stats unmatched', expOrphan.stats.unmatchedToolResults, 1)
+  eq('orphan stats truncated', expOrphan.stats.truncatedToolOutputs, 1)
+  eq('orphan stats unreadable', expOrphan.stats.unreadableRecords, 1)
+  is('orphan tool block preserved in markdown', expOrphan.markdown.includes('Tool output (unmatched call) · <code>shell_exec</code>'))
+  is('orphan summary mentions truncated and unmatched', expOrphan.markdown.includes('1 truncated outputs') && expOrphan.markdown.includes('1 unmatched tool outputs') && expOrphan.markdown.includes('1 unreadable records'))
+  persistence.locate = prevLocate
+
+  // 5. Two-way native pin sync (unpinning natively removes pinned in Daily while keeping tags/note)
+  await writeSessionMeta(ctx, 'session-plain', { pinned: true, tags: ['mobile'], note: 'keep me' })
+  nativePinned.delete('session-plain')
+  const afterNativeUnpin = await readSessionMeta(ctx)
+  eq('native unpin reflected in readSessionMeta', afterNativeUnpin.sessions['session-plain']?.pinned, false)
+  eq('tags preserved after native unpin', afterNativeUnpin.sessions['session-plain']?.tags, ['mobile'])
+
+  // 6. Serialized concurrent metadata writes + 409 META_CONFLICT optimistic lock
+  const [c1, c2] = await Promise.all([
+    writeSessionMeta(ctx, 'session-v4-real', { tags: ['alpha'], note: 'n1' }),
+    writeSessionMeta(ctx, 'session-live', { tags: ['beta'], note: 'n2' }),
+  ])
+  const afterConcurrent = await readSessionMeta(ctx)
+  eq('concurrent write 1 preserved', afterConcurrent.sessions['session-v4-real']?.tags, ['alpha'])
+  eq('concurrent write 2 preserved', afterConcurrent.sessions['session-live']?.tags, ['beta'])
+  const stamp = c1.meta.updatedAt
+  is('meta entry carries updatedAt', typeof stamp === 'string' && stamp.length > 0)
+
+  const okUpdate = await post({
+    action: 'set-meta',
+    sessionId: 'session-v4-real',
+    tags: ['alpha', 'gamma'],
+    note: 'updated',
+    expectedUpdatedAt: stamp,
+  })
+  eq('matching expectedUpdatedAt succeeds', okUpdate.status, 200)
+
+  const conflictUpdate = await post({
+    action: 'set-meta',
+    sessionId: 'session-v4-real',
+    tags: ['stale'],
+    note: 'stale write',
+    expectedUpdatedAt: stamp,
+  })
+  eq('stale expectedUpdatedAt returns 409', conflictUpdate.status, 409)
+  eq('stale expectedUpdatedAt code', conflictUpdate.payload.error.code, 'META_CONFLICT')
+  eq('conflict details carry current entry', conflictUpdate.payload.error.details?.current?.tags, ['alpha', 'gamma'])
+
+  // 7. Search index management routes (`index-status`, `index-clear`, `index-rebuild`) + concurrent search
+  const st1 = await post({ action: 'index-status' })
+  eq('index-status ok', st1.status, 200)
+  eq('index-status ready true', st1.payload.data.ready, true)
+  eq('index-status total', st1.payload.data.total, 4)
+  is('index-status sizeBytes > 0', st1.payload.data.sizeBytes > 0)
+
+  const cleared = await post({ action: 'index-clear' })
+  eq('index-clear ok', cleared.status, 200)
+  eq('index-clear resets indexed to 0', cleared.payload.data.indexed, 0)
+  eq('index-clear resets sizeBytes to 0', cleared.payload.data.sizeBytes, 0)
+  let indexFileGone = false
+  try { await access(searchIndexPath(ctx)) } catch { indexFileGone = true }
+  is('index-clear removes disk cache file', indexFileGone)
+
+  // Concurrent cold-start searches share one indexing pass cleanly
+  const [concA, concB] = await Promise.all([
+    post({ action: 'search', query: 'dsh_sessions' }),
+    post({ action: 'search', query: 'safe-area-inset-bottom' }),
+  ])
+  eq('concurrent search A matched', concA.payload.data.matches.map((m) => m.sessionId), ['session-v4-real'])
+  eq('concurrent search B matched', concB.payload.data.matches.map((m) => m.sessionId), ['session-plain'])
+
+  const rebuilt = await post({ action: 'index-rebuild', reset: true, budgetMs: 2000 })
+  eq('index-rebuild ok', rebuilt.status, 200)
+  eq('index-rebuild ready true', rebuilt.payload.data.ready, true)
+  eq('index-rebuild indexed equals total', rebuilt.payload.data.indexed, 4)
+  is('index-rebuild wrote cache file', rebuilt.payload.data.sizeBytes > 0)
+
   // Verify meta file exists on disk after write
-  await writeSessionMeta(ctx, 'session-plain', { pinned: true })
   await access(sessionMetaPath(ctx))
 } finally {
   await rm(base, { recursive: true, force: true })

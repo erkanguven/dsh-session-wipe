@@ -14,13 +14,18 @@ process.env.DSH_HOME = base
 
 try {
   // 1. Default when no file exists.
-  eq('default auto', await readSettings(), { language: 'auto' })
+  eq('default auto + native', await readSettings(), { language: 'auto', sidebarMode: 'native' })
 
   // 2. Persist Turkish and read it back.
-  eq('write tr', await writeSettings({ language: 'tr' }), { language: 'tr' })
-  eq('read tr', await readSettings(), { language: 'tr' })
+  eq('write tr', await writeSettings({ language: 'tr' }), { language: 'tr', sidebarMode: 'native' })
+  eq('read tr', await readSettings(), { language: 'tr', sidebarMode: 'native' })
 
-  // 3. Reject unsupported language codes (including en/zh, which follow 'auto').
+  // 2b. Partial update to sidebarMode preserves language and persists both.
+  eq('write daily sidebar', await writeSettings({ sidebarMode: 'daily' }), { language: 'tr', sidebarMode: 'daily' })
+  eq('read tr + daily', await readSettings(), { language: 'tr', sidebarMode: 'daily' })
+  eq('switch back to native', await writeSettings({ sidebarMode: 'native' }), { language: 'tr', sidebarMode: 'native' })
+
+  // 3. Reject unsupported language and sidebarMode values.
   for (const bad of ['de', 'en', 'zh']) {
     let code
     try {
@@ -30,13 +35,22 @@ try {
     }
     eq(`reject invalid language (${bad})`, code, 'INVALID_LANGUAGE')
   }
-  eq('previous value preserved', await readSettings(), { language: 'tr' })
+  {
+    let code
+    try {
+      await writeSettings({ sidebarMode: 'floating' })
+    } catch (error) {
+      code = error.code
+    }
+    eq('reject invalid sidebarMode', code, 'INVALID_SIDEBAR_MODE')
+  }
+  eq('previous value preserved', await readSettings(), { language: 'tr', sidebarMode: 'native' })
 
-  // 4. Corrupt JSON falls back to auto without throwing.
+  // 4. Corrupt JSON falls back to defaults without throwing.
   const dir = join(base, 'storages', 'session_wipe')
   await mkdir(dir, { recursive: true })
   await writeFile(join(dir, 'settings.json'), '{not-json', 'utf8')
-  eq('corrupt fallback', await readSettings(), { language: 'auto' })
+  eq('corrupt fallback', await readSettings(), { language: 'auto', sidebarMode: 'native' })
 } finally {
   if (prevHome === undefined) delete process.env.DSH_HOME
   else process.env.DSH_HOME = prevHome
