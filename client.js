@@ -1412,7 +1412,12 @@ window.__ModuleLoader__.load({
 
       // Optional live DSH session status subscription (pending approvals, running, unread completion).
       ctx.inject?.(['uiSession', 'uiSession.sessionStatus'], (inner) => {
-        const svc = inner.get?.('uiSession.sessionStatus') ?? inner['uiSession.sessionStatus']
+        let svc = null
+        try {
+          svc = inner.uiSession?.sessionStatus ?? inner.get?.('uiSession')?.sessionStatus ?? inner.get?.('uiSession.sessionStatus') ?? inner['uiSession.sessionStatus'] ?? null
+        } catch {
+          svc = null
+        }
         const obs = typeof svc?.getSnapshot === 'function'
           ? svc
           : typeof svc?.observable?.getSnapshot === 'function'
