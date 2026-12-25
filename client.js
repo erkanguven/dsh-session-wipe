@@ -106,26 +106,35 @@ window.__ModuleLoader__.load({
         'batch.toastPartial': 'Deleted {done} / {total} sessions ({failed} failed)',
         'daily.nav': 'Daily',
         'daily.desc': 'Browse sessions by day, search inside conversations, pin, tag, and export Markdown.',
-        'daily.title': 'Daily sessions',
-        'daily.search': 'Search sessions…',
-        'daily.scope.quick': 'Quick',
-        'daily.scope.all': 'All',
-        'daily.scope.messages': 'Messages',
-        'daily.scopeTitle': 'Switch search scope: Quick (titles, tags, notes) → All (+ messages) → Messages only',
+        'daily.title': 'Sessions',
+        'daily.selectedCount': '{count} selected',
+        'daily.search': 'Search sessions',
+        'daily.filtersTitle': 'Search & filters',
+        'daily.scopeHeading': 'Search scope',
+        'daily.scope.quick': 'Titles, tags & notes',
+        'daily.scope.all': 'Everywhere incl. messages',
+        'daily.scope.messages': 'Messages only',
+        'daily.filterHeading': 'Filters',
+        'daily.filterAll': 'All sessions',
+        'daily.clearFilters': 'Clear search & filters',
         'daily.searching': 'Searching content…',
         'daily.indexing': 'Indexing conversations {indexed}/{total}…',
         'daily.searchFailed': 'Content search failed: {message}',
-        'daily.all': 'All',
         'daily.pinned': 'Pinned',
+        'daily.pinnedBadge': 'Pinned',
         'daily.today': 'Today',
         'daily.yesterday': 'Yesterday',
         'daily.empty': 'No sessions found',
         'daily.untitled': 'Untitled',
         'daily.select': 'Select',
-        'daily.selectAll': 'All',
+        'daily.selectAllCount': 'Select all ({count})',
+        'daily.deselectAll': 'Clear selection',
         'daily.cancel': 'Cancel',
+        'daily.close': 'Close',
         'daily.delete': 'Delete',
-        'daily.confirmDelete': 'Delete permanently?',
+        'daily.confirmDeleteTitle': 'Delete {count} sessions permanently?',
+        'daily.confirmDeleteNote': 'This permanently removes the selected sessions from disk and cannot be undone.',
+        'daily.confirmDeleteAction': 'Delete permanently ({count})',
         'daily.deleting': 'Deleting…',
         'daily.more': 'Actions',
         'daily.pin': 'Pin',
@@ -134,11 +143,11 @@ window.__ModuleLoader__.load({
         'daily.tagsLabel': 'Tags (comma-separated)',
         'daily.tagsPlaceholder': 'docker, bug, idea',
         'daily.noteLabel': 'Short note',
-        'daily.notePlaceholder': 'Optional 1-line note…',
+        'daily.notePlaceholder': 'Optional short note…',
         'daily.save': 'Save',
         'daily.metaConflict': 'Updated on another device. Reload before saving.',
         'daily.reloadLatest': 'Reload',
-        'daily.exportMd': 'Export .md',
+        'daily.exportMd': 'Export Markdown',
         'daily.exportDone': 'Markdown exported',
         'daily.exportFailed': 'Export failed: {message}',
         'daily.metaSaved': 'Saved',
@@ -148,10 +157,6 @@ window.__ModuleLoader__.load({
         'daily.status.running': 'Running',
         'daily.status.subagents': '+{count}',
         'daily.status.completed': 'Done',
-        'daily.newSession': '+ New',
-        'daily.newSessionTitle': 'Start a new session',
-        'daily.switchNative': 'Native',
-        'daily.switchNativeTitle': 'Switch back to DSH native sidebar',
       },
       zh: {
         'menu.delete': '彻底删除…',
@@ -231,26 +236,35 @@ window.__ModuleLoader__.load({
         'batch.toastPartial': '已删除 {done} / {total} 个会话（{failed} 个失败）',
         'daily.nav': '按日',
         'daily.desc': '按日期浏览会话、搜索对话正文、固定、打标签与导出 Markdown。',
-        'daily.title': '按日会话',
-        'daily.search': '搜索会话…',
-        'daily.scope.quick': '快速',
-        'daily.scope.all': '全部',
-        'daily.scope.messages': '正文',
-        'daily.scopeTitle': '切换搜索范围：快速（标题、标签、备注）→ 全部（含正文）→ 仅正文',
+        'daily.title': '会话',
+        'daily.selectedCount': '已选 {count} 项',
+        'daily.search': '搜索会话',
+        'daily.filtersTitle': '搜索与筛选',
+        'daily.scopeHeading': '搜索范围',
+        'daily.scope.quick': '标题、标签和备注',
+        'daily.scope.all': '全部（含对话正文）',
+        'daily.scope.messages': '仅对话正文',
+        'daily.filterHeading': '筛选',
+        'daily.filterAll': '全部会话',
+        'daily.clearFilters': '清除搜索和筛选',
         'daily.searching': '正在搜索正文…',
         'daily.indexing': '正在建立正文索引 {indexed}/{total}…',
         'daily.searchFailed': '正文搜索失败：{message}',
-        'daily.all': '全部',
         'daily.pinned': '已固定',
+        'daily.pinnedBadge': '已固定',
         'daily.today': '今天',
         'daily.yesterday': '昨天',
         'daily.empty': '未找到会话',
         'daily.untitled': '未命名',
         'daily.select': '选择',
-        'daily.selectAll': '全选',
+        'daily.selectAllCount': '全选 ({count})',
+        'daily.deselectAll': '取消全选',
         'daily.cancel': '取消',
+        'daily.close': '关闭',
         'daily.delete': '删除',
-        'daily.confirmDelete': '永久删除？',
+        'daily.confirmDeleteTitle': '彻底删除 {count} 个会话？',
+        'daily.confirmDeleteNote': '将从磁盘永久删除所选会话，此操作不可撤销。',
+        'daily.confirmDeleteAction': '彻底删除 ({count})',
         'daily.deleting': '正在删除…',
         'daily.more': '操作',
         'daily.pin': '固定',
@@ -259,11 +273,11 @@ window.__ModuleLoader__.load({
         'daily.tagsLabel': '标签（逗号分隔）',
         'daily.tagsPlaceholder': 'docker, bug, 想法',
         'daily.noteLabel': '简短备注',
-        'daily.notePlaceholder': '可选的一句话备注…',
+        'daily.notePlaceholder': '可选的简短备注…',
         'daily.save': '保存',
         'daily.metaConflict': '已在其他设备上更新，请先重新加载再保存。',
         'daily.reloadLatest': '重新加载',
-        'daily.exportMd': '导出 .md',
+        'daily.exportMd': '导出 Markdown',
         'daily.exportDone': '已导出 Markdown',
         'daily.exportFailed': '导出失败：{message}',
         'daily.metaSaved': '已保存',
@@ -273,10 +287,6 @@ window.__ModuleLoader__.load({
         'daily.status.running': '运行中',
         'daily.status.subagents': '+{count}',
         'daily.status.completed': '已完成',
-        'daily.newSession': '+ 新建',
-        'daily.newSessionTitle': '新建会话',
-        'daily.switchNative': '原生',
-        'daily.switchNativeTitle': '切换回 DSH 原生侧边栏',
       },
       tr: {
         'menu.delete': 'Kalıcı olarak sil…',
@@ -356,26 +366,35 @@ window.__ModuleLoader__.load({
         'batch.toastPartial': '{done} / {total} oturum silindi ({failed} başarısız)',
         'daily.nav': 'Günlük',
         'daily.desc': 'Oturumları güne göre gör, mesaj içinde ara, sabitle, etiketle ve .md indir.',
-        'daily.title': 'Günlük oturumlar',
-        'daily.search': 'Oturumlarda ara…',
-        'daily.scope.quick': 'Hızlı',
-        'daily.scope.all': 'Tümü',
-        'daily.scope.messages': 'Mesajlar',
-        'daily.scopeTitle': 'Arama kapsamını değiştir: Hızlı (başlık, etiket, not) → Tümü (+ mesajlar) → Yalnızca mesajlar',
+        'daily.title': 'Oturumlar',
+        'daily.selectedCount': '{count} seçili',
+        'daily.search': 'Oturum ara',
+        'daily.filtersTitle': 'Arama ve filtreler',
+        'daily.scopeHeading': 'Arama kapsamı',
+        'daily.scope.quick': 'Başlık, etiket ve not',
+        'daily.scope.all': 'Mesajlar dahil her yerde',
+        'daily.scope.messages': 'Yalnızca mesajlar',
+        'daily.filterHeading': 'Filtreler',
+        'daily.filterAll': 'Tüm oturumlar',
+        'daily.clearFilters': 'Aramayı ve filtreleri temizle',
         'daily.searching': 'İçerik aranıyor…',
         'daily.indexing': 'Konuşmalar indeksleniyor {indexed}/{total}…',
         'daily.searchFailed': 'İçerik araması başarısız: {message}',
-        'daily.all': 'Tümü',
         'daily.pinned': 'Sabitlenenler',
+        'daily.pinnedBadge': 'Sabitlenmiş',
         'daily.today': 'Bugün',
         'daily.yesterday': 'Dün',
-        'daily.empty': 'Oturum bulunamadı',
+        'daily.empty': 'Eşleşen oturum yok',
         'daily.untitled': 'Başlıksız',
         'daily.select': 'Seç',
-        'daily.selectAll': 'Tümü',
-        'daily.cancel': 'İptal',
+        'daily.selectAllCount': 'Tümünü seç ({count})',
+        'daily.deselectAll': 'Seçimi kaldır',
+        'daily.cancel': 'Vazgeç',
+        'daily.close': 'Kapat',
         'daily.delete': 'Sil',
-        'daily.confirmDelete': 'Kalıcı olarak silinsin mi?',
+        'daily.confirmDeleteTitle': '{count} oturum kalıcı olarak silinsin mi?',
+        'daily.confirmDeleteNote': 'Seçilen oturumlar diskten kalıcı olarak silinir ve geri alınamaz.',
+        'daily.confirmDeleteAction': 'Kalıcı olarak sil ({count})',
         'daily.deleting': 'Siliniyor…',
         'daily.more': 'İşlemler',
         'daily.pin': 'Sabitle',
@@ -388,7 +407,7 @@ window.__ModuleLoader__.load({
         'daily.save': 'Kaydet',
         'daily.metaConflict': 'Başka bir cihazda güncellendi. Kaydetmeden önce yeniden yükle.',
         'daily.reloadLatest': 'Yeniden yükle',
-        'daily.exportMd': '.md indir',
+        'daily.exportMd': 'Markdown indir',
         'daily.exportDone': 'Markdown indirildi',
         'daily.exportFailed': 'Dışa aktarma başarısız: {message}',
         'daily.metaSaved': 'Kaydedildi',
@@ -398,10 +417,6 @@ window.__ModuleLoader__.load({
         'daily.status.running': 'Çalışıyor',
         'daily.status.subagents': '+{count}',
         'daily.status.completed': 'Bitti',
-        'daily.newSession': '+ Yeni',
-        'daily.newSessionTitle': 'Yeni oturum başlat',
-        'daily.switchNative': 'Yerel',
-        'daily.switchNativeTitle': 'DSH yerel kenar çubuğuna dön',
       },
     }
 
@@ -537,69 +552,111 @@ window.__ModuleLoader__.load({
 .${PREFIX}-row-date{display:none;flex:0 0 auto;font-size:11px;line-height:14px;color:var(--dsw-alias-label-tertiary,#8e8e93);font-variant-numeric:tabular-nums;white-space:nowrap;padding-left:4px;pointer-events:none}
 @media (hover: none), (pointer: coarse){.${PREFIX}-row-date{display:inline}}
 .${PREFIX}-daily{display:flex;flex-direction:column;height:100%;min-height:0;overflow:hidden;color:var(--dsw-alias-label-primary,inherit);background:var(--dsw-alias-bg-page,transparent)}
-.${PREFIX}-daily-left-bar{display:flex;align-items:center;gap:6px;padding:10px 10px 6px;flex:0 0 auto}
-.${PREFIX}-daily-left-title{margin:0;margin-right:auto;font-size:13px;line-height:20px;font-weight:600;color:var(--dsw-alias-label-primary,inherit);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.${PREFIX}-daily-hdr{display:flex;flex-direction:column;gap:6px;padding:10px 10px 8px;border-bottom:.5px solid var(--dsw-alias-border-l3,rgba(128,128,128,.22));flex:0 0 auto}
-.${PREFIX}-daily-hdr-compact{padding-top:4px}
-.${PREFIX}-daily-search-row{display:flex;align-items:center;gap:6px;min-width:0}
-.${PREFIX}-daily-input{flex:1 1 auto;min-width:0;height:32px;padding:0 10px;border:.5px solid var(--dsw-alias-border-l3,rgba(128,128,128,.3));border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-secondary,rgba(128,128,128,.08));color:inherit;font:inherit;font-size:13px;outline:none}
-.${PREFIX}-daily-input:focus{border-color:var(--dsw-alias-interactive-bg-primary,#247bbf)}
-.${PREFIX}-daily-pill{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 9px;border:.5px solid var(--dsw-alias-border-l3,rgba(128,128,128,.3));border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary,#6b6b70);font:inherit;font-size:12px;white-space:nowrap;cursor:pointer}
-.${PREFIX}-daily-pill:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.12));color:var(--dsw-alias-label-primary,inherit)}
-.${PREFIX}-daily-pill[aria-pressed="true"]{border-color:transparent;background:var(--dsw-alias-interactive-bg-primary,#247bbf);color:var(--dsw-alias-label-on-primary,#fff)}
-.${PREFIX}-daily-chips{display:flex;align-items:center;gap:6px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:1px}
-.${PREFIX}-daily-chips::-webkit-scrollbar{display:none}
-.${PREFIX}-daily-chip{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 10px;border:.5px solid var(--dsw-alias-border-l3,rgba(128,128,128,.28));border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary,#6b6b70);font:inherit;font-size:11.5px;white-space:nowrap;cursor:pointer}
-.${PREFIX}-daily-chip[aria-pressed="true"]{border-color:transparent;background:var(--dsw-alias-interactive-bg-primary,#247bbf);color:var(--dsw-alias-label-on-primary,#fff)}
-.${PREFIX}-daily-body{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:6px 8px calc(16px + env(safe-area-inset-bottom,0px))}
-.${PREFIX}-daily-status{padding:6px 8px;font-size:12px;color:var(--dsw-alias-label-secondary,#6b6b70)}
-.${PREFIX}-daily-err{margin:4px 0 8px;padding:7px 10px;border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-status-danger-bg,rgba(217,45,32,.12));color:var(--dsw-alias-status-danger-fg,#d92d20);font-size:12px;line-height:17px}
-.${PREFIX}-daily-conflict{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:var(--dsw-radius-sm,6px);background:rgba(245,165,36,.14);color:var(--dsw-alias-state-warn-primary,#d97706);font-size:11.5px;line-height:16px}
+.${PREFIX}-daily svg{flex:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.${PREFIX}-daily-top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px 2px 14px;flex:0 0 auto}
+.${PREFIX}-daily-heading{margin:0;font-size:15px;line-height:22px;font-weight:650;letter-spacing:-.25px;color:var(--dsw-alias-label-primary,inherit);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.${PREFIX}-daily-text-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 10px;border:0;border-radius:9px;background:transparent;color:var(--dsw-alias-interactive-bg-primary,#1266ab);font:inherit;font-size:13px;font-weight:550;white-space:nowrap;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.${PREFIX}-daily-text-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.12))}
+.${PREFIX}-daily-text-btn:disabled{opacity:.4;cursor:default}
+.${PREFIX}-daily-text-danger{color:var(--dsw-alias-state-error-primary,var(--dsw-alias-status-danger-fg,#d92d20))}
+.${PREFIX}-daily-search{display:flex;align-items:center;margin:2px 10px 6px;padding-left:11px;border-radius:11px;background:var(--dsw-alias-bg-layer-1,rgba(128,128,128,.1));color:var(--dsw-alias-label-secondary,#6b6b70);flex:0 0 auto;transition:box-shadow .12s ease}
+.${PREFIX}-daily-search:focus-within{box-shadow:0 0 0 1.5px var(--dsw-alias-interactive-bg-primary,#1266ab)}
+.${PREFIX}-daily-search-icon{display:inline-flex;align-items:center;justify-content:center;flex:none;color:var(--dsw-alias-label-secondary,#6b6b70)}
+.${PREFIX}-daily-search-input{flex:1 1 auto;min-width:0;width:100%;height:40px;padding:0 8px;border:0;background:transparent;color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:13.5px;outline:none}
+.${PREFIX}-daily-search-input::placeholder{color:var(--dsw-alias-label-secondary,#6b6b70)}
+.${PREFIX}-daily-icon-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;border:0;border-radius:9px;background:transparent;color:var(--dsw-alias-label-secondary,#6b6b70);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.${PREFIX}-daily-icon-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.12));color:var(--dsw-alias-label-primary,inherit)}
+.${PREFIX}-daily-icon-btn:disabled{opacity:.4;cursor:default}
+.${PREFIX}-daily-icon-active{color:var(--dsw-alias-interactive-bg-primary,#1266ab)}
+.${PREFIX}-daily-mode{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:0 10px 6px;flex:0 0 auto}
+.${PREFIX}-daily-mode-chip{display:inline-flex;align-items:center;gap:5px;min-height:30px;padding:0 9px;border:0;border-radius:8px;background:var(--dsw-alias-interactive-bg-selected,rgba(18,102,171,.13));color:var(--dsw-alias-interactive-bg-primary,#1266ab);font:inherit;font-size:12px;font-weight:500;cursor:pointer;touch-action:manipulation}
+.${PREFIX}-daily-mode-chip:hover{opacity:.88}
+.${PREFIX}-daily-body{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin;padding:0 6px calc(14px + env(safe-area-inset-bottom,0px))}
+.${PREFIX}-daily-status{padding:6px 10px;font-size:12px;color:var(--dsw-alias-label-secondary,#6b6b70)}
+.${PREFIX}-daily-err{margin:4px 4px 8px;padding:8px 10px;border-radius:9px;background:var(--dsw-alias-status-danger-bg,rgba(217,45,32,.12));color:var(--dsw-alias-state-error-primary,var(--dsw-alias-status-danger-fg,#d92d20));font-size:12px;line-height:17px}
+.${PREFIX}-daily-conflict{display:flex;align-items:center;gap:8px;margin-bottom:10px;padding:8px 10px;border-radius:9px;background:rgba(245,165,36,.14);color:var(--dsw-alias-state-warn-primary,#d97706);font-size:12px;line-height:16px}
 .${PREFIX}-daily-conflict span{flex:1 1 auto;min-width:0}
-.${PREFIX}-daily-empty{padding:28px 12px;text-align:center;font-size:13px;color:var(--dsw-alias-label-secondary,#6b6b70)}
-.${PREFIX}-daily-sec{margin-bottom:6px}
-.${PREFIX}-daily-sec-hdr{display:flex;align-items:center;gap:4px;min-height:30px;padding:2px 4px}
-.${PREFIX}-daily-sec-btn{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:6px;padding:4px 6px;border:0;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:var(--dsw-alias-label-secondary,#6b6b70);font:inherit;font-size:11.5px;font-weight:600;text-align:left;cursor:pointer}
-.${PREFIX}-daily-sec-btn:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.1));color:var(--dsw-alias-label-primary,inherit)}
-.${PREFIX}-daily-cnt{margin-left:auto;font-size:11px;font-weight:500;opacity:.75;font-variant-numeric:tabular-nums}
-.${PREFIX}-daily-list{display:flex;flex-direction:column;gap:2px}
-.${PREFIX}-daily-row-wrap{display:flex;flex-direction:column;border-radius:var(--dsw-radius-md,8px)}
-.${PREFIX}-daily-row{display:flex;align-items:center;gap:8px;min-height:40px;padding:6px 8px;border:0;border-radius:var(--dsw-radius-md,8px);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;width:100%;box-sizing:border-box}
-.${PREFIX}-daily-row:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.11))}
-.${PREFIX}-daily-row-active{background:var(--dsw-alias-interactive-bg-selected,rgba(36,123,191,.16))}
+.${PREFIX}-daily-empty{padding:36px 12px;text-align:center;font-size:13px;color:var(--dsw-alias-label-secondary,#6b6b70);display:flex;flex-direction:column;align-items:center;gap:6px}
+.${PREFIX}-daily-sec{padding-top:2px}
+.${PREFIX}-daily-sec + .${PREFIX}-daily-sec{margin-top:6px;padding-top:4px;border-top:.5px solid var(--dsw-alias-border-l3,rgba(128,128,128,.22))}
+.${PREFIX}-daily-sec-btn{display:flex;align-items:center;justify-content:flex-start;gap:7px;width:100%;min-height:36px;padding:0 9px;border:0;border-radius:9px;background:transparent;color:var(--dsw-alias-label-secondary,#6b6b70);font:inherit;font-size:12px;font-weight:600;text-align:left;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.${PREFIX}-daily-sec-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.1));color:var(--dsw-alias-label-primary,inherit)}
+.${PREFIX}-daily-sec-btn:disabled{opacity:1;cursor:default}
+.${PREFIX}-daily-sec-num{font-weight:450;flex:1 1 auto;color:var(--dsw-alias-label-tertiary,#8e8e93);font-variant-numeric:tabular-nums}
+.${PREFIX}-daily-star{color:var(--dsw-alias-state-warn-primary,#d97706);fill:currentColor !important}
+.${PREFIX}-daily-arrow{transition:transform .14s ease}
+.${PREFIX}-daily-sec-btn[aria-expanded="false"] .${PREFIX}-daily-arrow{transform:rotate(-90deg)}
+.${PREFIX}-daily-list{display:flex;flex-direction:column;gap:1px}
+.${PREFIX}-daily-row{display:flex;align-items:center;position:relative;border-radius:10px}
+.${PREFIX}-daily-row:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.09))}
+.${PREFIX}-daily-row-active{background:var(--dsw-alias-interactive-bg-selected,rgba(18,102,171,.13))}
+.${PREFIX}-daily-row-active:hover{background:var(--dsw-alias-interactive-bg-selected,rgba(18,102,171,.17))}
+.${PREFIX}-daily-row-active::before{content:"";width:3px;height:20px;position:absolute;left:0;top:50%;transform:translateY(-50%);background:var(--dsw-alias-interactive-bg-primary,#1266ab);border-radius:3px;pointer-events:none}
+.${PREFIX}-daily-open{display:flex;align-items:center;justify-content:flex-start;gap:8px;flex:1 1 auto;min-width:0;min-height:44px;padding:8px 6px 8px 11px;border:0;border-radius:10px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .${PREFIX}-daily-row-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
 .${PREFIX}-daily-row-top{display:flex;align-items:center;gap:6px;min-width:0}
+.${PREFIX}-daily-title{flex:1 1 auto;min-width:0;font-size:13.5px;font-weight:450;line-height:19px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-primary,inherit)}
+.${PREFIX}-daily-row-active .${PREFIX}-daily-title{font-weight:550;color:var(--dsw-alias-interactive-bg-primary,#1266ab);white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.${PREFIX}-daily-row-result .${PREFIX}-daily-title{font-weight:550;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.${PREFIX}-daily-time{flex:none;font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary,#8e8e93);font-variant-numeric:tabular-nums}
+.${PREFIX}-daily-more-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:38px;height:44px;padding:0;border:0;border-radius:9px;background:transparent;color:var(--dsw-alias-label-secondary,#6b6b70);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.${PREFIX}-daily-more-btn:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.14));color:var(--dsw-alias-label-primary,inherit)}
+.${PREFIX}-daily-tick{flex:none;width:18px;height:18px;border:1.5px solid var(--dsw-alias-label-tertiary,#8e8e93);border-radius:5px;display:inline-grid;place-items:center;box-sizing:border-box;transition:background .1s ease,border-color .1s ease}
+.${PREFIX}-daily-tick-on{background:var(--dsw-alias-interactive-bg-primary,#1266ab);border-color:var(--dsw-alias-interactive-bg-primary,#1266ab);color:var(--dsw-alias-label-on-primary,#fff)}
+.${PREFIX}-daily-tick svg{stroke-width:2.4}
 @keyframes ${PREFIX}-pulse{0%,100%{opacity:1}50%{opacity:.4}}
-.${PREFIX}-daily-dot{flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:var(--dsw-alias-status-success-fg,#4ade80)}
+.${PREFIX}-daily-dot{flex:none;width:7px;height:7px;border-radius:50%;background:var(--dsw-alias-status-success-fg,#4ade80)}
 .${PREFIX}-daily-dot-pending{background:var(--dsw-alias-state-warn-primary,#f59e0b)}
 .${PREFIX}-daily-dot-running{background:var(--dsw-alias-interactive-bg-primary,#3b82f6);animation:${PREFIX}-pulse 1.5s ease-in-out infinite}
 .${PREFIX}-daily-dot-completed{background:var(--dsw-alias-status-success-fg,#22c55e)}
-.${PREFIX}-daily-badge{flex:0 0 auto;padding:0 5px;border-radius:999px;font-size:10px;line-height:15px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.${PREFIX}-daily-badge{flex:none;padding:0 5px;border-radius:999px;font-size:10px;line-height:15px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
 .${PREFIX}-daily-badge-pending{background:rgba(245,158,11,.16);color:var(--dsw-alias-state-warn-primary,#d97706)}
 .${PREFIX}-daily-badge-running{background:rgba(59,130,246,.16);color:var(--dsw-alias-interactive-bg-primary,#247bbf)}
-.${PREFIX}-daily-title{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;line-height:18px}
-.${PREFIX}-daily-time{flex:0 0 auto;font-size:11px;color:var(--dsw-alias-label-tertiary,#8e8e93);font-variant-numeric:tabular-nums}
-.${PREFIX}-daily-sub{display:flex;align-items:center;gap:4px;min-width:0;flex-wrap:nowrap;overflow:hidden}
-.${PREFIX}-daily-tag{flex:0 0 auto;padding:0 6px;border-radius:999px;background:var(--dsw-alias-bg-tertiary,rgba(128,128,128,.16));color:var(--dsw-alias-label-secondary,#6b6b70);font-size:10.5px;line-height:16px;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.${PREFIX}-daily-note{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary,#6b6b70)}
-.${PREFIX}-daily-snip{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:11px;line-height:15px;color:var(--dsw-alias-label-secondary,#6b6b70);word-break:break-word}
-.${PREFIX}-daily-match-cnt{margin-right:5px;font-weight:600;color:var(--dsw-alias-interactive-bg-primary,#247bbf)}
-.${PREFIX}-daily-chk{flex:0 0 auto;width:15px;height:15px;margin:0 2px 0 4px;cursor:pointer}
-.${PREFIX}-daily-icon-btn{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border:0;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:var(--dsw-alias-label-secondary,#6b6b70);cursor:pointer;font-size:15px;line-height:1}
-.${PREFIX}-daily-icon-btn:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.14));color:var(--dsw-alias-label-primary,inherit)}
-.${PREFIX}-daily-icon-danger:hover{color:var(--dsw-alias-status-danger-fg,#d92d20)}
-.${PREFIX}-daily-actions{display:flex;flex-wrap:wrap;gap:6px;padding:4px 8px 8px 16px}
-.${PREFIX}-daily-act-btn{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 10px;border:.5px solid var(--dsw-alias-border-l3,rgba(128,128,128,.3));border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-secondary,rgba(128,128,128,.08));color:inherit;font:inherit;font-size:12px;cursor:pointer}
-.${PREFIX}-daily-act-btn:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.16))}
-.${PREFIX}-daily-act-danger{color:var(--dsw-alias-status-danger-fg,#d92d20);border-color:var(--dsw-alias-status-danger-fg,rgba(217,45,32,.4))}
-.${PREFIX}-daily-editor{display:flex;flex-direction:column;gap:6px;margin:2px 8px 8px 14px;padding:8px 10px;border:.5px solid var(--dsw-alias-border-l3,rgba(128,128,128,.3));border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-secondary,rgba(128,128,128,.07))}
-.${PREFIX}-daily-field{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--dsw-alias-label-secondary,#6b6b70)}
-.${PREFIX}-daily-textarea{width:100%;box-sizing:border-box;min-height:54px;max-height:140px;padding:6px 10px;border:.5px solid var(--dsw-alias-border-l3,rgba(128,128,128,.3));border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-secondary,rgba(128,128,128,.08));color:inherit;font:inherit;font-size:13px;line-height:18px;resize:vertical;outline:none}
-.${PREFIX}-daily-textarea:focus{border-color:var(--dsw-alias-interactive-bg-primary,#247bbf)}
-.${PREFIX}-daily-tag-picker{display:flex;flex-wrap:wrap;gap:4px;padding-top:2px}
-.${PREFIX}-daily-ed-btns{display:flex;justify-content:flex-end;gap:6px;padding-top:2px}
-.${PREFIX}-daily-bar{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));border-top:.5px solid var(--dsw-alias-border-l3,rgba(128,128,128,.22));background:var(--dsw-alias-bg-elevated,var(--dsw-alias-bg-page,inherit))}
-.${PREFIX}-daily-bar-cnt{font-size:12px;font-weight:600;margin-right:auto}
+.${PREFIX}-daily-sub{display:flex;align-items:center;gap:5px;min-width:0;overflow:hidden;font-size:11.5px;line-height:16px;color:var(--dsw-alias-label-secondary,#6b6b70)}
+.${PREFIX}-daily-tag{flex:none;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-secondary,#6b6b70);font-weight:500}
+.${PREFIX}-daily-note{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-tertiary,#8e8e93)}
+.${PREFIX}-daily-snip{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:11.5px;line-height:16px;color:var(--dsw-alias-label-secondary,#6b6b70);word-break:break-word}
+.${PREFIX}-daily-match-cnt{margin-right:5px;font-weight:600;color:var(--dsw-alias-interactive-bg-primary,#1266ab)}
+.${PREFIX}-daily-bar{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 8px max(5px,env(safe-area-inset-bottom,0px));border-top:.5px solid var(--dsw-alias-border-l3,rgba(128,128,128,.22));background:var(--dsw-alias-bg-elevated,var(--dsw-alias-bg-page,inherit))}
+.${PREFIX}-sheet{padding:0;margin:auto;border:.5px solid var(--dsw-alias-border-l3,rgba(128,128,128,.28));border-radius:16px;background:var(--dsw-alias-bg-layer-2,#fff);color:var(--dsw-alias-label-primary,inherit);box-shadow:var(--dsw-elevation-prominent,0 18px 48px rgba(0,0,0,.28));width:min(350px,calc(100vw - 24px));max-height:88dvh;overflow:hidden}
+.${PREFIX}-sheet::backdrop{background:var(--dsw-alias-bg-mask-1,rgba(11,29,53,.38));backdrop-filter:var(--dsw-mask-blur,blur(2px))}
+.${PREFIX}-sheet svg{flex:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.${PREFIX}-sheet-inner{display:flex;flex-direction:column;max-height:88dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px}
+.${PREFIX}-sheet-hdr{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.${PREFIX}-sheet-title{margin:0 0 0 6px;font-size:15px;line-height:21px;font-weight:650;flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.${PREFIX}-sheet-sec{margin:10px 6px 4px;font-size:11.5px;line-height:16px;font-weight:600;color:var(--dsw-alias-label-secondary,#6b6b70)}
+.${PREFIX}-sheet-p{margin:6px 6px 10px;font-size:12.5px;line-height:18px;color:var(--dsw-alias-label-secondary,#6b6b70);overflow-wrap:anywhere}
+.${PREFIX}-sheet-choice{display:flex;align-items:center;justify-content:flex-start;gap:10px;width:100%;min-height:44px;padding:0 10px;border:0;border-radius:10px;background:transparent;color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:13.5px;text-align:left;cursor:pointer;touch-action:manipulation}
+.${PREFIX}-sheet-choice:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.12))}
+.${PREFIX}-sheet-choice:disabled{opacity:.45;cursor:default}
+.${PREFIX}-sheet-choice-active{color:var(--dsw-alias-interactive-bg-primary,#1266ab);font-weight:550}
+.${PREFIX}-sheet-choice-danger{color:var(--dsw-alias-state-error-primary,var(--dsw-alias-status-danger-fg,#d92d20))}
+.${PREFIX}-sheet-check{margin-left:auto;color:var(--dsw-alias-interactive-bg-primary,#1266ab)}
+.${PREFIX}-sheet-field{display:flex;flex-direction:column;gap:4px;margin:8px 6px;font-size:12px;color:var(--dsw-alias-label-secondary,#6b6b70)}
+.${PREFIX}-sheet-input{box-sizing:border-box;width:100%;height:40px;padding:0 10px;border:.5px solid var(--dsw-alias-border-l3,rgba(128,128,128,.35));border-radius:9px;background:var(--dsw-alias-bg-layer-1,rgba(128,128,128,.08));color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:14px;outline:none}
+.${PREFIX}-sheet-input:focus{border-color:var(--dsw-alias-interactive-bg-primary,#1266ab)}
+.${PREFIX}-sheet-textarea{box-sizing:border-box;width:100%;min-height:66px;max-height:150px;padding:8px 10px;border:.5px solid var(--dsw-alias-border-l3,rgba(128,128,128,.35));border-radius:9px;background:var(--dsw-alias-bg-layer-1,rgba(128,128,128,.08));color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:14px;line-height:20px;resize:vertical;outline:none}
+.${PREFIX}-sheet-textarea:focus{border-color:var(--dsw-alias-interactive-bg-primary,#1266ab)}
+.${PREFIX}-sheet-tags{display:flex;flex-wrap:wrap;gap:6px;margin:2px 6px 6px}
+.${PREFIX}-sheet-tag-btn{display:inline-flex;align-items:center;min-height:30px;padding:0 10px;border:.5px solid var(--dsw-alias-border-l3,rgba(128,128,128,.3));border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary,#6b6b70);font:inherit;font-size:12px;cursor:pointer}
+.${PREFIX}-sheet-tag-btn[aria-pressed="true"]{border-color:transparent;background:var(--dsw-alias-interactive-bg-primary,#1266ab);color:var(--dsw-alias-label-on-primary,#fff)}
+.${PREFIX}-sheet-list{margin:4px 0 10px;padding-left:22px;max-height:34dvh;overflow-y:auto;font-size:13px;line-height:19px}
+.${PREFIX}-sheet-list li{margin-block:6px;overflow-wrap:anywhere}
+.${PREFIX}-sheet-pin-badge{color:var(--dsw-alias-label-secondary,#6b6b70);font-size:12px}
+.${PREFIX}-sheet-commit{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;margin-top:10px;padding:0 14px;border:0;border-radius:10px;background:var(--dsw-alias-interactive-bg-primary,#1266ab);color:var(--dsw-alias-label-on-primary,#fff);font:inherit;font-size:13.5px;font-weight:550;cursor:pointer}
+.${PREFIX}-sheet-commit:hover:not(:disabled){opacity:.9}
+.${PREFIX}-sheet-commit:disabled{opacity:.45;cursor:default}
+.${PREFIX}-sheet-commit-danger{background:var(--dsw-alias-state-error-primary,var(--dsw-alias-status-danger-fg,#d92d20))}
+@media (pointer: coarse){
+.${PREFIX}-daily-text-btn{min-height:44px}
+.${PREFIX}-daily-search-input{height:44px;font-size:16px}
+.${PREFIX}-daily-icon-btn{width:44px;height:44px}
+.${PREFIX}-daily-mode-chip{min-height:36px}
+.${PREFIX}-daily-sec-btn{min-height:44px}
+.${PREFIX}-daily-open{min-height:48px}
+.${PREFIX}-daily-more-btn{width:44px;height:44px}
+.${PREFIX}-sheet-input,.${PREFIX}-sheet-textarea{font-size:16px}
+}
 `
 
     /** One pending purge request: `{sessionId, displayTitle, seq}` or null. */
@@ -1728,7 +1785,92 @@ window.__ModuleLoader__.load({
       return 'approval'
     }
 
-    /** Mobile-first Daily Sessions panel with live statuses, 3-mode search, pins, tags/notes, .md export, and optional left-sidebar mode. */
+    /** Minimal 1.75px stroke SVG icon set for DailySessionsPanel (zero external icon deps). */
+    function DailyIcon({ name, size = 18, className }) {
+      const props = { viewBox: '0 0 24 24', width: size, height: size, className, 'aria-hidden': true }
+      switch (name) {
+        case 'search':
+          return h('svg', props,
+            h('circle', { cx: '10.7', cy: '10.7', r: '7' }),
+            h('path', { d: 'm16 16 5 5' }))
+        case 'sliders':
+          return h('svg', props,
+            h('path', { d: 'M3 7h4m4 0h10M3 17h10m4 0h4' }),
+            h('circle', { cx: '9', cy: '7', r: '2' }),
+            h('circle', { cx: '15', cy: '17', r: '2' }))
+        case 'check':
+          return h('svg', props, h('path', { d: 'm5 12 4 4L19 6' }))
+        case 'select':
+          return h('svg', props,
+            h('rect', { x: '3', y: '3', width: '18', height: '18', rx: '5' }),
+            h('path', { d: 'm7 12 3 3 7-7' }))
+        case 'star':
+          return h('svg', props, h('path', { d: 'm12 2 3.1 6.4 7 1-5.1 5 1.2 7-6.2-3.3-6.2 3.3 1.2-7-5.1-5 7-1Z' }))
+        case 'down':
+          return h('svg', props, h('path', { d: 'm6 9 6 6 6-6' }))
+        case 'x':
+          return h('svg', props, h('path', { d: 'm6 6 12 12M18 6 6 18' }))
+        case 'dots':
+          return h('svg', props, h('path', { d: 'M5 12h.1M12 12h.1M19 12h.1', strokeWidth: '3.3' }))
+        case 'trash':
+          return h('svg', props, h('path', { d: 'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7' }))
+        case 'edit':
+          return h('svg', props, h('path', { d: 'M3 21l5-1L21 7l-4-4L4 16zM14 6l4 4' }))
+        case 'save':
+          return h('svg', props, h('path', { d: 'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5' }))
+        case 'list':
+          return h('svg', props, h('path', { d: 'M8 6h13M8 12h13M8 18h13M3 6h.2M3 12h.2M3 18h.2' }))
+        default:
+          return null
+      }
+    }
+
+    /** Native top-layer modal sheet so narrow/transformed sidebars never clip menus or dialogs. */
+    function DailySheet({ title, closeLabel, disabled = false, onClose, children }) {
+      const ref = React.useRef(null)
+      React.useEffect(() => {
+        const el = ref.current
+        if (!el) return undefined
+        if (!el.open && typeof el.showModal === 'function') {
+          try { el.showModal() } catch { /* ignore if already open or unsupported */ }
+        }
+        return () => {
+          if (el.open && typeof el.close === 'function') {
+            try { el.close() } catch { /* ignore */ }
+          }
+        }
+      }, [])
+
+      const requestClose = () => {
+        if (!disabled) onClose()
+      }
+
+      return h('dialog', {
+        ref,
+        className: `${PREFIX}-sheet`,
+        onCancel: (e) => {
+          e.preventDefault()
+          requestClose()
+        },
+        onClick: (e) => {
+          if (e.target === e.currentTarget) requestClose()
+        },
+      },
+        h('div', { className: `${PREFIX}-sheet-inner` },
+          h('div', { className: `${PREFIX}-sheet-hdr` },
+            h('h2', { className: `${PREFIX}-sheet-title` }, title),
+            h('button', {
+              type: 'button',
+              className: `${PREFIX}-daily-icon-btn`,
+              'aria-label': closeLabel,
+              title: closeLabel,
+              disabled,
+              onClick: requestClose,
+            }, h(DailyIcon, { name: 'x', size: 18 }))),
+          children))
+    }
+
+    /** Clean mobile-first Sessions panel with live statuses, search & filter sheet, deduplicated pins, and multi-select delete preview. */
     function DailySessionsPanel({ ctx, sessions, activeSessionId, clearIfOpen, inLeftSidebar = false }) {
       const langOverride = React.useSyncExternalStore(
         (notify) => languageStore.subscribe(notify),
@@ -1779,18 +1921,16 @@ window.__ModuleLoader__.load({
       const [pinnedOpen, setPinnedOpen] = React.useState(true)
       const [selectMode, setSelectMode] = React.useState(false)
       const [selectedIds, setSelectedIds] = React.useState(() => new Set())
-      const [confirmTarget, setConfirmTarget] = React.useState(null) // null | { ids: string[], label: string }
+      // Active modal sheet: null | { type: 'filters' } | { type: 'more', sessionId } | { type: 'edit', sessionId } | { type: 'confirm-delete', ids }
+      const [sheet, setSheet] = React.useState(null)
       const [deleting, setDeleting] = React.useState(false)
       const [errorMsg, setErrorMsg] = React.useState(null)
-      const [menuRowId, setMenuRowId] = React.useState(null)
-      const [editingId, setEditingId] = React.useState(null)
       const [editTags, setEditTags] = React.useState('')
       const [editNote, setEditNote] = React.useState('')
       const [editBaseUpdatedAt, setEditBaseUpdatedAt] = React.useState(null)
       const [editConflict, setEditConflict] = React.useState(null)
       const [savingMeta, setSavingMeta] = React.useState(false)
       const [exportingId, setExportingId] = React.useState(null)
-      const [switchingSidebar, setSwitchingSidebar] = React.useState(false)
 
       // Refresh persistent metadata + DSH native pins on mount.
       React.useEffect(() => {
@@ -1927,7 +2067,7 @@ window.__ModuleLoader__.load({
           })
       }, [listSnap, metaMap, statusMap, effectiveLocale, langOverride])
 
-      // Collect all unique tags for horizontal filter chips.
+      // Collect all unique tags for the filter sheet and quick tag picker.
       const allTags = React.useMemo(() => {
         const counts = new Map()
         for (const item of allItems) {
@@ -1940,9 +2080,7 @@ window.__ModuleLoader__.load({
           .map(([tag]) => tag)
       }, [allItems])
 
-      const pinnedCount = React.useMemo(() => allItems.filter((i) => i.pinned).length, [allItems])
-
-      // Apply search + chip filters.
+      // Apply search + active filter.
       const filteredItems = React.useMemo(() => {
         const needle = foldForSearch(trimmedQuery)
         return allItems.filter((item) => {
@@ -1965,19 +2103,50 @@ window.__ModuleLoader__.load({
         })
       }, [allItems, filterMode, trimmedQuery, searchScope, activeContentMatches])
 
+      // Deduplicate pinned items: show them ONLY in the top Pinned section, never again in date groups.
       const pinnedItems = React.useMemo(
-        () => (filterMode === 'all' && trimmedQuery === '' ? filteredItems.filter((i) => i.pinned) : []),
-        [filteredItems, filterMode, trimmedQuery],
+        () => filteredItems.filter((i) => i.pinned),
+        [filteredItems],
       )
 
+      const dayLabels = React.useMemo(() => ({
+        today: t('daily.today'),
+        yesterday: t('daily.yesterday'),
+        untitled: t('daily.untitled'),
+      }), [effectiveLocale, langOverride])
+
       const dayGroups = React.useMemo(() => {
-        const labels = {
-          today: t('daily.today'),
-          yesterday: t('daily.yesterday'),
-          untitled: t('daily.untitled'),
-        }
-        return groupSessionsByDay(filteredItems, Date.now(), effectiveLocale, labels)
-      }, [filteredItems, effectiveLocale, langOverride])
+        const unpinned = filteredItems.filter((i) => !i.pinned)
+        return groupSessionsByDay(unpinned, Date.now(), effectiveLocale, dayLabels)
+      }, [filteredItems, effectiveLocale, dayLabels])
+
+      const updateQuery = (next) => {
+        setQuery(next)
+        setSelectedIds(new Set())
+      }
+
+      const updateSearchScope = (next) => {
+        setSearchScope(next)
+        setSelectedIds(new Set())
+      }
+
+      const updateFilterMode = (next) => {
+        setFilterMode(next)
+        setSelectedIds(new Set())
+      }
+
+      const clearAllFilters = () => {
+        setQuery('')
+        setSearchScope('quick')
+        setFilterMode('all')
+        setSelectedIds(new Set())
+      }
+
+      const closeSheet = () => {
+        if (deleting) return
+        setSheet(null)
+        setEditConflict(null)
+      }
 
       const openSession = (sessionId) => {
         if (typeof uiWorkspace?.openSession === 'function') {
@@ -1991,37 +2160,6 @@ window.__ModuleLoader__.load({
         }
       }
 
-      const startNewSession = () => {
-        if (typeof uiWorkspace?.startNewSession === 'function') {
-          try { uiWorkspace.startNewSession(); return } catch { /* fall through */ }
-        }
-        if (typeof uiWorkspace?.clearMain === 'function') {
-          try { uiWorkspace.clearMain(); return } catch { /* fall through */ }
-        }
-        if (typeof uiWorkspace?.createSession === 'function') {
-          try { uiWorkspace.createSession(); return } catch { /* fall through */ }
-        }
-        if (typeof sessions.create === 'function') {
-          try { sessions.create() } catch { /* ignore */ }
-        }
-      }
-
-      const switchBackToNative = () => {
-        if (switchingSidebar) return
-        setSwitchingSidebar(true)
-        saveSidebarMode('native')
-          .catch((err) => {
-            showToast(t('settings.sidebarSaveFailed', { message: err?.message ?? String(err) }))
-          })
-          .finally(() => {
-            setSwitchingSidebar(false)
-          })
-      }
-
-      const cycleSearchScope = () => {
-        setSearchScope((prev) => (prev === 'quick' ? 'all' : prev === 'all' ? 'messages' : 'quick'))
-      }
-
       const toggleSelect = (id) => {
         setSelectedIds((prev) => {
           const next = new Set(prev)
@@ -2031,7 +2169,7 @@ window.__ModuleLoader__.load({
         })
       }
 
-      const toggleDaySelect = (groupIds) => {
+      const toggleGroupSelect = (groupIds) => {
         setSelectedIds((prev) => {
           const next = new Set(prev)
           const allIn = groupIds.every((id) => next.has(id))
@@ -2044,13 +2182,14 @@ window.__ModuleLoader__.load({
       }
 
       const togglePin = async (item) => {
-        setMenuRowId(null)
+        setSheet(null)
         try {
           const res = await call({ action: 'set-meta', sessionId: item.id, pinned: !item.pinned })
           const next = { ...metaStore.getSnapshot() }
           if (res.meta === null) delete next[item.id]
           else next[item.id] = res.meta
           metaStore.set(next)
+          if (!item.pinned) setPinnedOpen(true)
           try { ctx.get?.('workspaces')?.refresh?.() } catch { /* ignore */ }
           try { sessions.refresh?.() } catch { /* ignore */ }
         } catch (err) {
@@ -2060,12 +2199,11 @@ window.__ModuleLoader__.load({
 
       const startEditMeta = (item) => {
         const currentMeta = metaStore.getSnapshot()[item.id]
-        setMenuRowId(null)
-        setEditingId(item.id)
         setEditTags(item.tags.join(', '))
         setEditNote(item.note)
         setEditBaseUpdatedAt(typeof currentMeta?.updatedAt === 'string' ? currentMeta.updatedAt : null)
         setEditConflict(null)
+        setSheet({ type: 'edit', sessionId: item.id })
       }
 
       const toggleEditTag = (tag) => {
@@ -2120,7 +2258,7 @@ window.__ModuleLoader__.load({
           if (res.meta === null) delete next[sessionId]
           else next[sessionId] = res.meta
           metaStore.set(next)
-          setEditingId(null)
+          setSheet(null)
           setEditConflict(null)
           showToast(t('daily.metaSaved'))
         } catch (err) {
@@ -2135,7 +2273,7 @@ window.__ModuleLoader__.load({
       }
 
       const exportMarkdown = async (item) => {
-        setMenuRowId(null)
+        setSheet(null)
         setExportingId(item.id)
         try {
           const res = await call({ action: 'export', sessionId: item.id, title: item.title })
@@ -2170,7 +2308,7 @@ window.__ModuleLoader__.load({
           try { await sessions.refresh?.() } catch { /* ignore */ }
         }
         setDeleting(false)
-        setConfirmTarget(null)
+        setSheet(null)
         setSelectedIds(new Set())
         setSelectMode(false)
         if (failed > 0) {
@@ -2179,6 +2317,11 @@ window.__ModuleLoader__.load({
           showToast(t('batch.toastDeleted', { count: ids.length }))
         }
       }
+
+      const renderTick = (checked) => h('span', {
+        className: `${PREFIX}-daily-tick${checked ? ` ${PREFIX}-daily-tick-on` : ''}`,
+        'aria-hidden': true,
+      }, checked ? h(DailyIcon, { name: 'check', size: 14 }) : null)
 
       const renderLiveIndicator = (liveStatus) => {
         if (liveStatus === null) return null
@@ -2216,160 +2359,57 @@ window.__ModuleLoader__.load({
       }
 
       const renderRow = (item, keyPrefix) => {
-        const isActive = item.id === currentActiveId
+        const isCurrent = item.id === currentActiveId
         const isSelected = selectedIds.has(item.id)
-        const isMenuOpen = menuRowId === item.id
-        const isEditing = editingId === item.id
+        const isHighlighted = selectMode ? isSelected : isCurrent
+        const isSearchResult = trimmedQuery !== ''
         const match = activeContentMatches !== null ? activeContentMatches.get(item.id) : null
         const snippet = match?.snippet ?? null
         const hasSub = item.tags.length > 0 || item.note !== ''
 
-        return h('div', { key: `${keyPrefix}:${item.id}`, className: `${PREFIX}-daily-row-wrap` },
-          h('div', {
-            role: 'button',
-            tabIndex: 0,
-            className: `${PREFIX}-daily-row${isActive ? ` ${PREFIX}-daily-row-active` : ''}`,
+        return h('div', {
+          key: `${keyPrefix}:${item.id}`,
+          className: `${PREFIX}-daily-row${isHighlighted ? ` ${PREFIX}-daily-row-active` : ''}${isSearchResult ? ` ${PREFIX}-daily-row-result` : ''}`,
+        },
+          h('button', {
+            type: 'button',
+            className: `${PREFIX}-daily-open`,
+            'aria-pressed': selectMode ? (isSelected ? 'true' : 'false') : undefined,
+            'aria-current': !selectMode && isCurrent ? 'true' : undefined,
+            title: item.title,
             onClick: () => {
               if (selectMode) toggleSelect(item.id)
               else openSession(item.id)
             },
-            onKeyDown: (e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault()
-                if (selectMode) toggleSelect(item.id)
-                else openSession(item.id)
-              }
-            },
           },
-            selectMode && h('input', {
-              type: 'checkbox',
-              className: `${PREFIX}-daily-chk`,
-              checked: isSelected,
-              onChange: () => toggleSelect(item.id),
-              onClick: (e) => e.stopPropagation(),
-              'aria-label': item.title,
-            }),
+            selectMode && renderTick(isSelected),
             h('div', { className: `${PREFIX}-daily-row-main` },
               h('div', { className: `${PREFIX}-daily-row-top` },
                 renderLiveIndicator(item.liveStatus),
-                item.pinned && h('span', { style: { fontSize: '11px', flex: '0 0 auto' }, 'aria-hidden': 'true' }, '★'),
-                h('span', { className: `${PREFIX}-daily-title`, title: item.title }, item.title),
-                h('span', { className: `${PREFIX}-daily-time` }, item.timeLabel)),
-              hasSub && h('div', { className: `${PREFIX}-daily-sub` },
-                ...item.tags.slice(0, 3).map((tag) => h('span', { key: tag, className: `${PREFIX}-daily-tag` }, tag)),
-                item.note !== '' && h('span', { className: `${PREFIX}-daily-note`, title: item.note }, item.note)),
-              snippet && h('div', { className: `${PREFIX}-daily-snip`, title: snippet },
-                match && match.matchCount > 1 && h('span', { className: `${PREFIX}-daily-match-cnt` }, `${match.matchCount}×`),
-                snippet)),
-            !selectMode && h('button', {
-              type: 'button',
-              className: `${PREFIX}-daily-icon-btn`,
-              'aria-label': t('daily.more'),
-              title: t('daily.more'),
-              onClick: (e) => {
-                e.stopPropagation()
-                setEditingId(null)
-                setEditConflict(null)
-                setMenuRowId(isMenuOpen ? null : item.id)
-              },
-            }, '⋮')),
-
-          isMenuOpen && !selectMode && h('div', { className: `${PREFIX}-daily-actions` },
-            h('button', {
-              type: 'button',
-              className: `${PREFIX}-daily-act-btn`,
-              onClick: () => togglePin(item),
-            }, item.pinned ? `★ ${t('daily.unpin')}` : `☆ ${t('daily.pin')}`),
-            h('button', {
-              type: 'button',
-              className: `${PREFIX}-daily-act-btn`,
-              onClick: () => startEditMeta(item),
-            }, t('daily.editMeta')),
-            h('button', {
-              type: 'button',
-              className: `${PREFIX}-daily-act-btn`,
-              disabled: exportingId === item.id,
-              onClick: () => exportMarkdown(item),
-            }, t('daily.exportMd')),
-            h('button', {
-              type: 'button',
-              className: `${PREFIX}-daily-act-btn ${PREFIX}-daily-act-danger`,
-              onClick: () => {
-                setMenuRowId(null)
-                requestStore.set({ sessionId: item.id, displayTitle: item.title, seq: Date.now() })
-              },
-            }, t('daily.delete'))),
-
-          isEditing && !selectMode && h('div', { className: `${PREFIX}-daily-editor` },
-            editConflict !== null && h('div', { className: `${PREFIX}-daily-conflict`, role: 'alert' },
-              h('span', null, t('daily.metaConflict')),
-              h('button', {
-                type: 'button',
-                className: `${PREFIX}-daily-act-btn`,
-                disabled: savingMeta,
-                onClick: () => { void reloadEditMeta(item.id) },
-              }, t('daily.reloadLatest'))),
-            h('label', { className: `${PREFIX}-daily-field` },
-              h('span', null, t('daily.tagsLabel')),
-              h('input', {
-                type: 'text',
-                className: `${PREFIX}-daily-input`,
-                value: editTags,
-                placeholder: t('daily.tagsPlaceholder'),
-                onChange: (e) => setEditTags(e.target.value),
-                onKeyDown: (e) => {
-                  if (e.key === 'Enter' && !savingMeta) {
-                    e.preventDefault()
-                    void saveEditMeta(item.id)
-                  }
-                },
-              })),
-            allTags.length > 0 && h('div', { className: `${PREFIX}-daily-tag-picker` },
-              ...allTags.map((tag) => {
-                const picked = editTags.split(',').map((s) => foldForSearch(s.trim())).includes(foldForSearch(tag))
-                return h('button', {
-                  key: tag,
-                  type: 'button',
-                  className: `${PREFIX}-daily-chip`,
-                  'aria-pressed': picked ? 'true' : 'false',
-                  onClick: () => toggleEditTag(tag),
-                }, `#${tag}`)
-              })),
-            h('label', { className: `${PREFIX}-daily-field` },
-              h('span', null, t('daily.noteLabel')),
-              h('textarea', {
-                className: `${PREFIX}-daily-textarea`,
-                rows: 2,
-                maxLength: 1000,
-                value: editNote,
-                placeholder: t('daily.notePlaceholder'),
-                onChange: (e) => setEditNote(e.target.value),
-                onKeyDown: (e) => {
-                  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !savingMeta) {
-                    e.preventDefault()
-                    void saveEditMeta(item.id)
-                  }
-                },
-              })),
-            h('div', { className: `${PREFIX}-daily-ed-btns` },
-              h('button', {
-                type: 'button',
-                className: `${PREFIX}-daily-act-btn`,
-                disabled: savingMeta,
-                onClick: () => {
-                  setEditingId(null)
-                  setEditConflict(null)
-                },
-              }, t('daily.cancel')),
-              h('button', {
-                type: 'button',
-                className: `${PREFIX}-daily-pill`,
-                'aria-pressed': 'true',
-                disabled: savingMeta,
-                onClick: () => saveEditMeta(item.id),
-              }, t('daily.save')))))
+                h('span', { className: `${PREFIX}-daily-title` }, item.title),
+                h('time', { className: `${PREFIX}-daily-time` }, item.timeLabel)),
+              snippet
+                ? h('div', { className: `${PREFIX}-daily-snip`, title: snippet },
+                    match && match.matchCount > 1 && h('span', { className: `${PREFIX}-daily-match-cnt` }, `${match.matchCount}×`),
+                    snippet)
+                : hasSub && h('div', { className: `${PREFIX}-daily-sub` },
+                    ...item.tags.slice(0, 3).map((tag) => h('span', { key: tag, className: `${PREFIX}-daily-tag` }, `#${tag}`)),
+                    item.note !== '' && h('span', { className: `${PREFIX}-daily-note`, title: item.note }, item.note)))),
+          !selectMode && h('button', {
+            type: 'button',
+            className: `${PREFIX}-daily-more-btn`,
+            'aria-label': `${item.title} ${t('daily.more')}`,
+            title: t('daily.more'),
+            onClick: (e) => {
+              e.stopPropagation()
+              setSheet({ type: 'more', sessionId: item.id })
+            },
+          }, h(DailyIcon, { name: 'dots', size: 18 })))
       }
 
+      const forcedOpen = trimmedQuery !== '' || filterMode !== 'all' || selectMode
+      const hasActiveFilter = searchScope !== 'quick' || filterMode !== 'all'
+      const hasAnyFilterOrQuery = hasActiveFilter || trimmedQuery !== ''
       const allVisibleIds = filteredItems.map((i) => i.id)
       const allSelected = allVisibleIds.length > 0 && allVisibleIds.every((id) => selectedIds.has(id))
       const scopeLabel = searchScope === 'all'
@@ -2378,78 +2418,265 @@ window.__ModuleLoader__.load({
           ? t('daily.scope.messages')
           : t('daily.scope.quick')
 
-      return h('div', { className: `${PREFIX}-daily` },
-        // Compact header strip when mounted inside the left sidebar
-        inLeftSidebar && h('div', { className: `${PREFIX}-daily-left-bar` },
-          h('span', { className: `${PREFIX}-daily-left-title` }, t('daily.title')),
-          h('button', {
-            type: 'button',
-            className: `${PREFIX}-daily-pill`,
-            title: t('daily.newSessionTitle'),
-            onClick: startNewSession,
-          }, t('daily.newSession')),
-          h('button', {
-            type: 'button',
-            className: `${PREFIX}-daily-pill`,
-            title: t('daily.switchNativeTitle'),
-            disabled: switchingSidebar,
-            onClick: switchBackToNative,
-          }, t('daily.switchNative'))),
+      const renderActiveSheet = () => {
+        if (sheet === null) return null
 
-        // Top search + 3-mode scope toggle + select button
-        h('div', { className: `${PREFIX}-daily-hdr${inLeftSidebar ? ` ${PREFIX}-daily-hdr-compact` : ''}` },
-          h('div', { className: `${PREFIX}-daily-search-row` },
-            h('input', {
-              type: 'search',
-              className: `${PREFIX}-daily-input`,
-              value: query,
-              placeholder: t('daily.search'),
-              'aria-label': t('daily.search'),
-              onChange: (e) => setQuery(e.target.value),
+        if (sheet.type === 'filters') {
+          const scopeOptions = [
+            ['quick', t('daily.scope.quick')],
+            ['all', t('daily.scope.all')],
+            ['messages', t('daily.scope.messages')],
+          ]
+          const filterOptions = [
+            ['all', t('daily.filterAll'), 'list'],
+            ['pinned', t('daily.pinned'), 'star'],
+            ...allTags.map((tag) => [`tag:${tag}`, `#${tag}`, 'list']),
+          ]
+          return h(DailySheet, {
+            title: t('daily.filtersTitle'),
+            closeLabel: t('daily.close'),
+            onClose: closeSheet,
+          },
+            h('h3', { className: `${PREFIX}-sheet-sec` }, t('daily.scopeHeading')),
+            ...scopeOptions.map(([key, label]) => {
+              const active = searchScope === key
+              return h('button', {
+                key,
+                type: 'button',
+                className: `${PREFIX}-sheet-choice${active ? ` ${PREFIX}-sheet-choice-active` : ''}`,
+                'aria-pressed': active ? 'true' : 'false',
+                onClick: () => updateSearchScope(key),
+              },
+                h(DailyIcon, { name: 'search', size: 17 }),
+                h('span', null, label),
+                active && h(DailyIcon, { name: 'check', size: 17, className: `${PREFIX}-sheet-check` }))
+            }),
+            h('h3', { className: `${PREFIX}-sheet-sec` }, t('daily.filterHeading')),
+            ...filterOptions.map(([key, label, iconName]) => {
+              const active = filterMode === key
+              return h('button', {
+                key,
+                type: 'button',
+                className: `${PREFIX}-sheet-choice${active ? ` ${PREFIX}-sheet-choice-active` : ''}`,
+                'aria-pressed': active ? 'true' : 'false',
+                onClick: () => updateFilterMode(key),
+              },
+                h(DailyIcon, { name: iconName, size: 17, className: iconName === 'star' ? `${PREFIX}-daily-star` : undefined }),
+                h('span', null, label),
+                active && h(DailyIcon, { name: 'check', size: 17, className: `${PREFIX}-sheet-check` }))
             }),
             h('button', {
               type: 'button',
-              className: `${PREFIX}-daily-pill`,
-              'aria-pressed': contentEnabled ? 'true' : 'false',
-              title: t('daily.scopeTitle'),
-              onClick: cycleSearchScope,
-            }, scopeLabel),
-            h('button', {
-              type: 'button',
-              className: `${PREFIX}-daily-pill`,
-              'aria-pressed': selectMode ? 'true' : 'false',
-              onClick: () => {
-                setSelectMode((prev) => !prev)
-                setSelectedIds(new Set())
-                setConfirmTarget(null)
-                setMenuRowId(null)
-                setEditingId(null)
-                setEditConflict(null)
-              },
-            }, selectMode ? t('daily.cancel') : t('daily.select'))),
-          // Horizontal filter chips: All, Pinned, dynamic tags
-          h('div', { className: `${PREFIX}-daily-chips` },
-            h('button', {
-              type: 'button',
-              className: `${PREFIX}-daily-chip`,
-              'aria-pressed': filterMode === 'all' ? 'true' : 'false',
-              onClick: () => setFilterMode('all'),
-            }, t('daily.all')),
-            h('button', {
-              type: 'button',
-              className: `${PREFIX}-daily-chip`,
-              'aria-pressed': filterMode === 'pinned' ? 'true' : 'false',
-              onClick: () => setFilterMode('pinned'),
-            }, pinnedCount > 0 ? `★ ${t('daily.pinned')} (${pinnedCount})` : `★ ${t('daily.pinned')}`),
-            ...allTags.map((tag) => h('button', {
-              key: tag,
-              type: 'button',
-              className: `${PREFIX}-daily-chip`,
-              'aria-pressed': filterMode === `tag:${tag}` ? 'true' : 'false',
-              onClick: () => setFilterMode(filterMode === `tag:${tag}` ? 'all' : `tag:${tag}`),
-            }, `#${tag}`)))),
+              className: `${PREFIX}-sheet-commit`,
+              onClick: closeSheet,
+            }, t('daily.close')))
+        }
 
-        // Scrollable single-column body
+        if (sheet.type === 'more') {
+          const item = allItems.find((i) => i.id === sheet.sessionId)
+          if (!item) return null
+          const itemDayLabel = groupSessionsByDay([item], Date.now(), effectiveLocale, dayLabels)[0]?.label ?? ''
+          const metaParts = [
+            itemDayLabel,
+            item.timeLabel,
+            ...item.tags.map((tag) => `#${tag}`),
+            item.note !== '' ? item.note : null,
+          ].filter(Boolean)
+
+          return h(DailySheet, {
+            title: item.title,
+            closeLabel: t('daily.close'),
+            onClose: closeSheet,
+          },
+            metaParts.length > 0 && h('p', { className: `${PREFIX}-sheet-p` }, metaParts.join(' · ')),
+            h('button', {
+              type: 'button',
+              className: `${PREFIX}-sheet-choice`,
+              onClick: () => togglePin(item),
+            },
+              h(DailyIcon, { name: 'star', size: 18, className: item.pinned ? `${PREFIX}-daily-star` : undefined }),
+              h('span', null, item.pinned ? t('daily.unpin') : t('daily.pin'))),
+            h('button', {
+              type: 'button',
+              className: `${PREFIX}-sheet-choice`,
+              onClick: () => startEditMeta(item),
+            },
+              h(DailyIcon, { name: 'edit', size: 18 }),
+              h('span', null, t('daily.editMeta'))),
+            h('button', {
+              type: 'button',
+              className: `${PREFIX}-sheet-choice`,
+              disabled: exportingId === item.id,
+              onClick: () => exportMarkdown(item),
+            },
+              h(DailyIcon, { name: 'save', size: 18 }),
+              h('span', null, t('daily.exportMd'))),
+            h('button', {
+              type: 'button',
+              className: `${PREFIX}-sheet-choice ${PREFIX}-sheet-choice-danger`,
+              onClick: () => {
+                setSheet(null)
+                requestStore.set({ sessionId: item.id, displayTitle: item.title, seq: Date.now() })
+              },
+            },
+              h(DailyIcon, { name: 'trash', size: 18 }),
+              h('span', null, `${t('daily.delete')}…`)))
+        }
+
+        if (sheet.type === 'edit') {
+          const sessionId = sheet.sessionId
+          return h(DailySheet, {
+            title: t('daily.editMeta'),
+            closeLabel: t('daily.close'),
+            disabled: savingMeta,
+            onClose: closeSheet,
+          },
+            editConflict !== null && h('div', { className: `${PREFIX}-daily-conflict`, role: 'alert' },
+              h('span', null, t('daily.metaConflict')),
+              h('button', {
+                type: 'button',
+                className: `${PREFIX}-daily-text-btn`,
+                disabled: savingMeta,
+                onClick: () => { void reloadEditMeta(sessionId) },
+              }, t('daily.reloadLatest'))),
+            h('label', { className: `${PREFIX}-sheet-field` },
+              h('span', null, t('daily.tagsLabel')),
+              h('input', {
+                type: 'text',
+                className: `${PREFIX}-sheet-input`,
+                value: editTags,
+                placeholder: t('daily.tagsPlaceholder'),
+                onChange: (e) => setEditTags(e.target.value),
+                onKeyDown: (e) => {
+                  if (e.key === 'Enter' && !savingMeta) {
+                    e.preventDefault()
+                    void saveEditMeta(sessionId)
+                  }
+                },
+              })),
+            allTags.length > 0 && h('div', { className: `${PREFIX}-sheet-tags` },
+              ...allTags.map((tag) => {
+                const picked = editTags.split(',').map((s) => foldForSearch(s.trim())).includes(foldForSearch(tag))
+                return h('button', {
+                  key: tag,
+                  type: 'button',
+                  className: `${PREFIX}-sheet-tag-btn`,
+                  'aria-pressed': picked ? 'true' : 'false',
+                  onClick: () => toggleEditTag(tag),
+                }, `#${tag}`)
+              })),
+            h('label', { className: `${PREFIX}-sheet-field` },
+              h('span', null, t('daily.noteLabel')),
+              h('textarea', {
+                className: `${PREFIX}-sheet-textarea`,
+                rows: 3,
+                maxLength: 1000,
+                value: editNote,
+                placeholder: t('daily.notePlaceholder'),
+                onChange: (e) => setEditNote(e.target.value),
+                onKeyDown: (e) => {
+                  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !savingMeta) {
+                    e.preventDefault()
+                    void saveEditMeta(sessionId)
+                  }
+                },
+              })),
+            h('button', {
+              type: 'button',
+              className: `${PREFIX}-sheet-commit`,
+              disabled: savingMeta,
+              onClick: () => saveEditMeta(sessionId),
+            }, t('daily.save')))
+        }
+
+        if (sheet.type === 'confirm-delete') {
+          const idSet = new Set(sheet.ids)
+          const targetItems = allItems.filter((i) => idSet.has(i.id))
+          const count = targetItems.length > 0 ? targetItems.length : sheet.ids.length
+          return h(DailySheet, {
+            title: t('daily.confirmDeleteTitle', { count }),
+            closeLabel: t('daily.close'),
+            disabled: deleting,
+            onClose: closeSheet,
+          },
+            h('p', { className: `${PREFIX}-sheet-p` }, t('daily.confirmDeleteNote')),
+            targetItems.length > 0 && h('ul', { className: `${PREFIX}-sheet-list` },
+              ...targetItems.map((item) => h('li', { key: item.id },
+                item.title,
+                item.pinned && h('span', { className: `${PREFIX}-sheet-pin-badge` }, ` · ${t('daily.pinnedBadge')}`)))),
+            h('button', {
+              type: 'button',
+              className: `${PREFIX}-sheet-choice`,
+              disabled: deleting,
+              onClick: closeSheet,
+            }, t('daily.cancel')),
+            h('button', {
+              type: 'button',
+              className: `${PREFIX}-sheet-commit ${PREFIX}-sheet-commit-danger`,
+              disabled: deleting || count === 0,
+              onClick: () => runBatchDelete(sheet.ids),
+            }, deleting ? t('daily.deleting') : t('daily.confirmDeleteAction', { count })))
+        }
+
+        return null
+      }
+
+      const isEmpty = pinnedItems.length === 0 && dayGroups.length === 0 && !searchingContent
+
+      return h('div', { className: `${PREFIX}-daily` },
+        // Clean header: Sessions (or N selected) + Select / Cancel
+        h('div', { className: `${PREFIX}-daily-top` },
+          h('h2', { className: `${PREFIX}-daily-heading` },
+            selectMode ? t('daily.selectedCount', { count: selectedIds.size }) : t('daily.title')),
+          h('button', {
+            type: 'button',
+            className: `${PREFIX}-daily-text-btn`,
+            onClick: () => {
+              setSelectMode((prev) => !prev)
+              setSelectedIds(new Set())
+              setSheet(null)
+              setEditConflict(null)
+            },
+          }, selectMode
+            ? t('daily.cancel')
+            : [h(DailyIcon, { key: 'ico', name: 'select', size: 16 }), t('daily.select')])),
+
+        // Search input + filter sliders icon button
+        h('div', { className: `${PREFIX}-daily-search` },
+          h('span', { className: `${PREFIX}-daily-search-icon` }, h(DailyIcon, { name: 'search', size: 17 })),
+          h('input', {
+            type: 'search',
+            className: `${PREFIX}-daily-search-input`,
+            value: query,
+            autoComplete: 'off',
+            placeholder: t('daily.search'),
+            'aria-label': t('daily.search'),
+            onChange: (e) => updateQuery(e.target.value),
+          }),
+          h('button', {
+            type: 'button',
+            className: `${PREFIX}-daily-icon-btn${hasActiveFilter ? ` ${PREFIX}-daily-icon-active` : ''}`,
+            'aria-label': t('daily.filtersTitle'),
+            title: t('daily.filtersTitle'),
+            onClick: () => setSheet({ type: 'filters' }),
+          }, h(DailyIcon, { name: 'sliders', size: 18 }))),
+
+        // Removable active scope / filter chips (only shown when non-default)
+        hasActiveFilter && h('div', { className: `${PREFIX}-daily-mode` },
+          searchScope !== 'quick' && h('button', {
+            type: 'button',
+            className: `${PREFIX}-daily-mode-chip`,
+            onClick: () => updateSearchScope('quick'),
+          }, scopeLabel, h(DailyIcon, { name: 'x', size: 13 })),
+          filterMode !== 'all' && h('button', {
+            type: 'button',
+            className: `${PREFIX}-daily-mode-chip`,
+            onClick: () => updateFilterMode('all'),
+          },
+            filterMode === 'pinned' ? t('daily.pinned') : `#${filterMode.slice(4)}`,
+            h(DailyIcon, { name: 'x', size: 13 }))),
+
+        // Scrollable single-column list
         h('div', { className: `${PREFIX}-daily-body` },
           errorMsg && h('div', { className: `${PREFIX}-daily-err`, role: 'alert' }, errorMsg),
           activeSearchError && h('div', { className: `${PREFIX}-daily-err`, role: 'alert' }, activeSearchError),
@@ -2458,97 +2685,83 @@ window.__ModuleLoader__.load({
               ? t('daily.indexing', indexingProgress)
               : t('daily.searching')),
 
-          // Pinned group at top (only in default unfiltered view when pins exist)
-          pinnedItems.length > 0 && h('div', { className: `${PREFIX}-daily-sec` },
-            h('div', { className: `${PREFIX}-daily-sec-hdr` },
+          // Pinned section (deduplicated from day groups)
+          pinnedItems.length > 0 && (() => {
+            const isOpen = forcedOpen || pinnedOpen
+            const pinIds = pinnedItems.map((i) => i.id)
+            const allPinSelected = pinIds.every((id) => selectedIds.has(id))
+            return h('section', { className: `${PREFIX}-daily-sec` },
               h('button', {
                 type: 'button',
                 className: `${PREFIX}-daily-sec-btn`,
-                'aria-expanded': pinnedOpen ? 'true' : 'false',
-                onClick: () => setPinnedOpen((v) => !v),
+                disabled: !selectMode && forcedOpen,
+                'aria-pressed': selectMode ? (allPinSelected ? 'true' : 'false') : undefined,
+                'aria-expanded': !selectMode && !forcedOpen ? (isOpen ? 'true' : 'false') : undefined,
+                onClick: () => {
+                  if (selectMode) toggleGroupSelect(pinIds)
+                  else if (!forcedOpen) setPinnedOpen((v) => !v)
+                },
               },
-                h('span', null, pinnedOpen ? '▾' : '▸'),
-                h('span', null, `★ ${t('daily.pinned')}`),
-                h('span', { className: `${PREFIX}-daily-cnt` }, String(pinnedItems.length)))),
-            pinnedOpen && h('div', { className: `${PREFIX}-daily-list` },
-              ...pinnedItems.map((item) => renderRow(item, 'pin')))),
+                selectMode ? renderTick(allPinSelected) : h(DailyIcon, { name: 'star', size: 15, className: `${PREFIX}-daily-star` }),
+                h('span', null, t('daily.pinned')),
+                h('span', { className: `${PREFIX}-daily-sec-num` }, String(pinnedItems.length)),
+                !selectMode && !forcedOpen && h(DailyIcon, { name: 'down', size: 15, className: `${PREFIX}-daily-arrow` })),
+              isOpen && h('div', { className: `${PREFIX}-daily-list` },
+                ...pinnedItems.map((item) => renderRow(item, 'pin'))))
+          })(),
 
-          dayGroups.length === 0 && !searchingContent
-            ? h('div', { className: `${PREFIX}-daily-empty` }, t('daily.empty'))
+          // Date-grouped unpinned sessions (no per-day trash icon in normal mode)
+          isEmpty
+            ? h('div', { className: `${PREFIX}-daily-empty` },
+                h('span', null, t('daily.empty')),
+                hasAnyFilterOrQuery && h('button', {
+                  type: 'button',
+                  className: `${PREFIX}-daily-text-btn`,
+                  onClick: clearAllFilters,
+                }, t('daily.clearFilters')))
             : dayGroups.map((group) => {
-              const forceOpen = trimmedQuery !== '' || filterMode !== 'all'
-              const isOpen = forceOpen ? true : (toggledDays[group.dayKey] ?? group.isToday)
+              const isOpen = forcedOpen || (toggledDays[group.dayKey] ?? group.isToday)
               const groupIds = group.items.map((i) => i.id)
               const allGroupSelected = groupIds.length > 0 && groupIds.every((id) => selectedIds.has(id))
-              return h('div', { key: group.dayKey, className: `${PREFIX}-daily-sec` },
-                h('div', { className: `${PREFIX}-daily-sec-hdr` },
-                  selectMode && h('input', {
-                    type: 'checkbox',
-                    className: `${PREFIX}-daily-chk`,
-                    checked: allGroupSelected,
-                    'aria-label': group.label,
-                    onChange: () => toggleDaySelect(groupIds),
-                  }),
-                  h('button', {
-                    type: 'button',
-                    className: `${PREFIX}-daily-sec-btn`,
-                    'aria-expanded': isOpen ? 'true' : 'false',
-                    onClick: () => {
-                      if (forceOpen) return
-                      setToggledDays((prev) => ({ ...prev, [group.dayKey]: !isOpen }))
-                    },
+              return h('section', { key: group.dayKey, className: `${PREFIX}-daily-sec` },
+                h('button', {
+                  type: 'button',
+                  className: `${PREFIX}-daily-sec-btn`,
+                  disabled: !selectMode && forcedOpen,
+                  'aria-pressed': selectMode ? (allGroupSelected ? 'true' : 'false') : undefined,
+                  'aria-expanded': !selectMode && !forcedOpen ? (isOpen ? 'true' : 'false') : undefined,
+                  onClick: () => {
+                    if (selectMode) toggleGroupSelect(groupIds)
+                    else if (!forcedOpen) setToggledDays((prev) => ({ ...prev, [group.dayKey]: !isOpen }))
                   },
-                    h('span', null, isOpen ? '▾' : '▸'),
-                    h('span', null, group.label),
-                    h('span', { className: `${PREFIX}-daily-cnt` }, String(group.items.length))),
-                  !selectMode && h('button', {
-                    type: 'button',
-                    className: `${PREFIX}-daily-icon-btn ${PREFIX}-daily-icon-danger`,
-                    title: t('daily.delete'),
-                    'aria-label': t('daily.delete'),
-                    onClick: () => setConfirmTarget({ ids: groupIds, label: group.label }),
-                  }, h(TrashIcon, { size: 13 }))),
+                },
+                  selectMode && renderTick(allGroupSelected),
+                  h('span', null, group.label),
+                  h('span', { className: `${PREFIX}-daily-sec-num` }, String(group.items.length)),
+                  !selectMode && !forcedOpen && h(DailyIcon, { name: 'down', size: 15, className: `${PREFIX}-daily-arrow` })),
                 isOpen && h('div', { className: `${PREFIX}-daily-list` },
                   ...group.items.map((item) => renderRow(item, group.dayKey))))
             })),
 
-        // Sticky bottom bar for Select mode OR group delete confirmation
-        (selectMode || confirmTarget !== null) && h('div', { className: `${PREFIX}-daily-bar` },
-          confirmTarget !== null
-            ? [
-                h('span', { key: 'lbl', className: `${PREFIX}-daily-bar-cnt` },
-                  deleting ? t('daily.deleting') : `${t('daily.confirmDelete')} (${confirmTarget.ids.length})`),
-                h('button', {
-                  key: 'no',
-                  type: 'button',
-                  className: `${PREFIX}-daily-act-btn`,
-                  disabled: deleting,
-                  onClick: () => setConfirmTarget(null),
-                }, t('daily.cancel')),
-                h('button', {
-                  key: 'yes',
-                  type: 'button',
-                  className: `${PREFIX}-daily-act-btn ${PREFIX}-daily-act-danger`,
-                  disabled: deleting,
-                  onClick: () => runBatchDelete(confirmTarget.ids),
-                }, t('daily.delete')),
-              ]
-            : [
-                h('button', {
-                  key: 'all',
-                  type: 'button',
-                  className: `${PREFIX}-daily-act-btn`,
-                  onClick: () => setSelectedIds(allSelected ? new Set() : new Set(allVisibleIds)),
-                }, t('daily.selectAll')),
-                h('span', { key: 'cnt', className: `${PREFIX}-daily-bar-cnt` }, String(selectedIds.size)),
-                h('button', {
-                  key: 'del',
-                  type: 'button',
-                  className: `${PREFIX}-daily-act-btn ${PREFIX}-daily-act-danger`,
-                  disabled: selectedIds.size === 0 || deleting,
-                  onClick: () => setConfirmTarget({ ids: [...selectedIds], label: '' }),
-                }, `${t('daily.delete')} (${selectedIds.size})`),
-              ]))
+        // Sticky footer bar in Select mode
+        selectMode && h('div', { className: `${PREFIX}-daily-bar` },
+          h('button', {
+            type: 'button',
+            className: `${PREFIX}-daily-text-btn`,
+            disabled: allVisibleIds.length === 0 || deleting,
+            onClick: () => setSelectedIds(allSelected ? new Set() : new Set(allVisibleIds)),
+          }, allSelected ? t('daily.deselectAll') : t('daily.selectAllCount', { count: allVisibleIds.length })),
+          h('button', {
+            type: 'button',
+            className: `${PREFIX}-daily-text-btn ${PREFIX}-daily-text-danger`,
+            disabled: selectedIds.size === 0 || deleting,
+            onClick: () => setSheet({ type: 'confirm-delete', ids: [...selectedIds] }),
+          },
+            h(DailyIcon, { name: 'trash', size: 16 }),
+            `${t('daily.delete')} (${selectedIds.size})`)),
+
+        // Active modal sheet (filters / row actions / tags & note editor / delete confirmation)
+        renderActiveSheet())
     }
 
     return { apply, inject: ['slots', 'sessions'] }
