@@ -17,7 +17,7 @@
   "scripts": {
     "check": "node --check index.js && node --check client.js",
     "audit:i18n": "node test/i18n-audit.mjs",
-    "test": "npm run check && node test/exports.test.mjs && node test/metadata.test.mjs && node test/paths.test.mjs && node test/release.test.mjs && node test/workspace.test.mjs && node test/integration.test.mjs && node test/route.test.mjs && node test/unresolved.test.mjs && node test/mixed.test.mjs && node test/pending.test.mjs && node test/settings.test.mjs && node test/daily-meta-search-export.test.mjs && npm run audit:i18n",
+    "test": "npm run check && node test/exports.test.mjs && node test/metadata.test.mjs && node test/paths.test.mjs && node test/release.test.mjs && node test/workspace.test.mjs && node test/integration.test.mjs && node test/route.test.mjs && node test/unresolved.test.mjs && node test/mixed.test.mjs && node test/pending.test.mjs && node test/settings.test.mjs && node test/daily-meta-search-export.test.mjs && node test/client-daily.test.mjs && npm run audit:i18n",
     "pack:check": "npm pack --dry-run"
   },
   "exports": {

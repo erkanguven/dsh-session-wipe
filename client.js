@@ -135,6 +135,8 @@ window.__ModuleLoader__.load({
         'daily.confirmDeleteTitle': 'Delete {count} sessions permanently?',
         'daily.confirmDeleteNote': 'This permanently removes the selected sessions from disk and cannot be undone.',
         'daily.confirmDeleteAction': 'Delete permanently ({count})',
+        'daily.confirmListChanged': 'Some selected sessions are no longer in the list. Only the sessions shown below will be deleted.',
+        'daily.confirmActiveWarn': '{count} selected session(s) have active work. Confirm stopping them before deleting.',
         'daily.deleting': 'Deleting…',
         'daily.more': 'Actions',
         'daily.pin': 'Pin',
@@ -265,6 +267,8 @@ window.__ModuleLoader__.load({
         'daily.confirmDeleteTitle': '彻底删除 {count} 个会话？',
         'daily.confirmDeleteNote': '将从磁盘永久删除所选会话，此操作不可撤销。',
         'daily.confirmDeleteAction': '彻底删除 ({count})',
+        'daily.confirmListChanged': '部分已选会话已不在列表中，仅会删除下方列出的会话。',
+        'daily.confirmActiveWarn': '所选会话中有 {count} 个正在运行，请先确认停止后再删除。',
         'daily.deleting': '正在删除…',
         'daily.more': '操作',
         'daily.pin': '固定',
@@ -395,6 +399,8 @@ window.__ModuleLoader__.load({
         'daily.confirmDeleteTitle': '{count} oturum kalıcı olarak silinsin mi?',
         'daily.confirmDeleteNote': 'Seçilen oturumlar diskten kalıcı olarak silinir ve geri alınamaz.',
         'daily.confirmDeleteAction': 'Kalıcı olarak sil ({count})',
+        'daily.confirmListChanged': 'Seçili oturumlardan bazıları artık listede değil. Yalnızca aşağıda gösterilen oturumlar silinecek.',
+        'daily.confirmActiveWarn': 'Seçili {count} oturumda çalışan işlem var. Silmeden önce durdurmayı onaylayın.',
         'daily.deleting': 'Siliniyor…',
         'daily.more': 'İşlemler',
         'daily.pin': 'Sabitle',
@@ -551,25 +557,26 @@ window.__ModuleLoader__.load({
 .${PREFIX}-about-row b{font-weight:600;color:var(--dsw-alias-label-primary,inherit)}
 .${PREFIX}-row-date{display:none;flex:0 0 auto;font-size:11px;line-height:14px;color:var(--dsw-alias-label-tertiary,#8e8e93);font-variant-numeric:tabular-nums;white-space:nowrap;padding-left:4px;pointer-events:none}
 @media (hover: none), (pointer: coarse){.${PREFIX}-row-date{display:inline}}
+.${PREFIX}-daily,.${PREFIX}-sheet{--${PREFIX}-accent:var(--dsw-alias-brand-primary,var(--dsw-alias-interactive-bg-primary,#3b82f6))}
 .${PREFIX}-daily{display:flex;flex-direction:column;height:100%;min-height:0;overflow:hidden;color:var(--dsw-alias-label-primary,inherit);background:var(--dsw-alias-bg-page,transparent)}
 .${PREFIX}-daily svg{flex:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;fill:none}
 .${PREFIX}-daily-top{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 6px 2px 12px;flex:0 0 auto}
 .${PREFIX}-daily-heading{margin:0;font-size:13px;line-height:18px;font-weight:600;color:var(--dsw-alias-label-secondary,#8e8e93);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.${PREFIX}-daily-text-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:30px;padding:0 8px;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-brand-primary,var(--dsw-alias-interactive-bg-primary,#3b82f6));font:inherit;font-size:12px;font-weight:500;white-space:nowrap;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.${PREFIX}-daily-text-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:30px;padding:0 8px;border:0;border-radius:7px;background:transparent;color:var(--${PREFIX}-accent);font:inherit;font-size:12px;font-weight:500;white-space:nowrap;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .${PREFIX}-daily-text-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.12))}
 .${PREFIX}-daily-text-btn:disabled{opacity:.4;cursor:default}
 .${PREFIX}-daily-text-danger{color:var(--dsw-alias-state-error-primary,var(--dsw-alias-status-danger-fg,#d92d20))}
 .${PREFIX}-daily-search{display:flex;align-items:center;margin:2px 8px 4px;padding-left:9px;border-radius:8px;background:var(--dsw-alias-bg-layer-1,rgba(128,128,128,.07));color:var(--dsw-alias-label-secondary,#6b6b70);flex:0 0 auto;transition:box-shadow .12s ease}
-.${PREFIX}-daily-search:focus-within{box-shadow:0 0 0 1.5px var(--dsw-alias-brand-primary,var(--dsw-alias-interactive-bg-primary,#3b82f6))}
+.${PREFIX}-daily-search:focus-within{box-shadow:0 0 0 1.5px var(--${PREFIX}-accent)}
 .${PREFIX}-daily-search-icon{display:inline-flex;align-items:center;justify-content:center;flex:none;color:var(--dsw-alias-label-tertiary,#8e8e93)}
 .${PREFIX}-daily-search-input{flex:1 1 auto;min-width:0;width:100%;height:36px;padding:0 6px;border:0;background:transparent;color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:13px;outline:none}
 .${PREFIX}-daily-search-input::placeholder{color:var(--dsw-alias-label-tertiary,#8e8e93);font-size:13px}
 .${PREFIX}-daily-icon-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary,#6b6b70);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .${PREFIX}-daily-icon-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.12));color:var(--dsw-alias-label-primary,inherit)}
 .${PREFIX}-daily-icon-btn:disabled{opacity:.4;cursor:default}
-.${PREFIX}-daily-icon-active{color:var(--dsw-alias-brand-primary,var(--dsw-alias-interactive-bg-primary,#3b82f6))}
+.${PREFIX}-daily-icon-active{color:var(--${PREFIX}-accent)}
 .${PREFIX}-daily-mode{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin:0 8px 4px;flex:0 0 auto}
-.${PREFIX}-daily-mode-chip{display:inline-flex;align-items:center;gap:4px;min-height:26px;padding:0 8px;border:0;border-radius:7px;background:var(--dsw-alias-interactive-bg-selected,rgba(18,102,171,.13));color:var(--dsw-alias-brand-primary,var(--dsw-alias-interactive-bg-primary,#3b82f6));font:inherit;font-size:11.5px;font-weight:500;cursor:pointer;touch-action:manipulation}
+.${PREFIX}-daily-mode-chip{display:inline-flex;align-items:center;gap:4px;min-height:26px;padding:0 8px;border:0;border-radius:7px;background:var(--dsw-alias-interactive-bg-selected,rgba(18,102,171,.13));color:var(--${PREFIX}-accent);font:inherit;font-size:11.5px;font-weight:500;cursor:pointer;touch-action:manipulation}
 .${PREFIX}-daily-mode-chip:hover{opacity:.88}
 .${PREFIX}-daily-body{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin;padding:0 6px calc(12px + env(safe-area-inset-bottom,0px))}
 .${PREFIX}-daily-status{padding:5px 8px;font-size:12px;color:var(--dsw-alias-label-secondary,#6b6b70)}
@@ -591,7 +598,7 @@ window.__ModuleLoader__.load({
 .${PREFIX}-daily-row:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.09))}
 .${PREFIX}-daily-row-active{background:var(--dsw-alias-interactive-bg-selected,rgba(18,102,171,.14))}
 .${PREFIX}-daily-row-active:hover{background:var(--dsw-alias-interactive-bg-selected,rgba(18,102,171,.18))}
-.${PREFIX}-daily-row-active::before{content:"";width:3px;height:16px;position:absolute;left:0;top:50%;transform:translateY(-50%);background:var(--dsw-alias-brand-primary,var(--dsw-alias-interactive-bg-primary,#3b82f6));border-radius:3px;pointer-events:none}
+.${PREFIX}-daily-row-active::before{content:"";width:3px;height:16px;position:absolute;left:0;top:50%;transform:translateY(-50%);background:var(--${PREFIX}-accent);border-radius:3px;pointer-events:none}
 .${PREFIX}-daily-open{display:flex;align-items:center;justify-content:flex-start;gap:7px;flex:1 1 auto;min-width:0;min-height:32px;padding:4px 2px 4px 10px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .${PREFIX}-daily-row-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px}
 .${PREFIX}-daily-row-top{display:flex;align-items:center;gap:6px;min-width:0}
@@ -602,21 +609,21 @@ window.__ModuleLoader__.load({
 .${PREFIX}-daily-more-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary,#6b6b70);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .${PREFIX}-daily-more-btn:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.14));color:var(--dsw-alias-label-primary,inherit)}
 .${PREFIX}-daily-tick{flex:none;width:17px;height:17px;border:1.5px solid var(--dsw-alias-label-tertiary,#8e8e93);border-radius:5px;display:inline-grid;place-items:center;box-sizing:border-box;transition:background .1s ease,border-color .1s ease}
-.${PREFIX}-daily-tick-on{background:var(--dsw-alias-interactive-bg-primary,#1266ab);border-color:var(--dsw-alias-interactive-bg-primary,#1266ab);color:var(--dsw-alias-label-on-primary,#fff)}
+.${PREFIX}-daily-tick-on{background:var(--${PREFIX}-accent);border-color:var(--${PREFIX}-accent);color:var(--dsw-alias-label-on-primary,#fff)}
 .${PREFIX}-daily-tick svg{stroke-width:2.4}
 @keyframes ${PREFIX}-pulse{0%,100%{opacity:1}50%{opacity:.4}}
 .${PREFIX}-daily-dot{flex:none;width:7px;height:7px;border-radius:50%;background:var(--dsw-alias-status-success-fg,#4ade80)}
 .${PREFIX}-daily-dot-pending{background:var(--dsw-alias-state-warn-primary,#f59e0b)}
-.${PREFIX}-daily-dot-running{background:var(--dsw-alias-interactive-bg-primary,#3b82f6);animation:${PREFIX}-pulse 1.5s ease-in-out infinite}
+.${PREFIX}-daily-dot-running{background:var(--${PREFIX}-accent);animation:${PREFIX}-pulse 1.5s ease-in-out infinite}
 .${PREFIX}-daily-dot-completed{background:var(--dsw-alias-status-success-fg,#22c55e)}
 .${PREFIX}-daily-badge{flex:none;padding:0 5px;border-radius:999px;font-size:10px;line-height:15px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
 .${PREFIX}-daily-badge-pending{background:rgba(245,158,11,.16);color:var(--dsw-alias-state-warn-primary,#d97706)}
-.${PREFIX}-daily-badge-running{background:rgba(59,130,246,.16);color:var(--dsw-alias-interactive-bg-primary,#247bbf)}
+.${PREFIX}-daily-badge-running{background:rgba(59,130,246,.16);color:var(--${PREFIX}-accent)}
 .${PREFIX}-daily-sub{display:flex;align-items:center;gap:5px;min-width:0;overflow:hidden;font-size:11px;line-height:15px;color:var(--dsw-alias-label-secondary,#6b6b70)}
 .${PREFIX}-daily-tag{flex:none;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-secondary,#6b6b70);font-weight:500}
 .${PREFIX}-daily-note{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-tertiary,#8e8e93)}
 .${PREFIX}-daily-snip{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:11px;line-height:15px;color:var(--dsw-alias-label-secondary,#6b6b70);word-break:break-word}
-.${PREFIX}-daily-match-cnt{margin-right:5px;font-weight:600;color:var(--dsw-alias-brand-primary,var(--dsw-alias-interactive-bg-primary,#3b82f6))}
+.${PREFIX}-daily-match-cnt{margin-right:5px;font-weight:600;color:var(--${PREFIX}-accent)}
 .${PREFIX}-daily-bar{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 8px max(4px,env(safe-area-inset-bottom,0px));border-top:.5px solid var(--dsw-alias-border-l3,rgba(128,128,128,.22));background:var(--dsw-alias-bg-elevated,var(--dsw-alias-bg-page,inherit))}
 .${PREFIX}-sheet{padding:0;margin:auto;border:.5px solid var(--dsw-alias-border-l3,rgba(128,128,128,.28));border-radius:16px;background:var(--dsw-alias-bg-layer-2,#fff);color:var(--dsw-alias-label-primary,inherit);box-shadow:var(--dsw-elevation-prominent,0 18px 48px rgba(0,0,0,.28));width:min(350px,calc(100vw - 24px));max-height:88dvh;overflow:hidden}
 .${PREFIX}-sheet::backdrop{background:var(--dsw-alias-bg-mask-1,rgba(11,29,53,.38));backdrop-filter:var(--dsw-mask-blur,blur(2px))}
@@ -626,23 +633,26 @@ window.__ModuleLoader__.load({
 .${PREFIX}-sheet-title{margin:0 0 0 6px;font-size:15px;line-height:21px;font-weight:650;flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
 .${PREFIX}-sheet-sec{margin:10px 6px 4px;font-size:11.5px;line-height:16px;font-weight:600;color:var(--dsw-alias-label-secondary,#6b6b70)}
 .${PREFIX}-sheet-p{margin:6px 6px 10px;font-size:12.5px;line-height:18px;color:var(--dsw-alias-label-secondary,#6b6b70);overflow-wrap:anywhere}
+.${PREFIX}-sheet-warn{margin:4px 6px 8px;padding:7px 10px;border-radius:8px;background:rgba(245,165,36,.14);color:var(--dsw-alias-state-warn-primary,#d97706);font-size:12px;line-height:17px}
+.${PREFIX}-sheet-check{margin:4px 6px 8px}
 .${PREFIX}-sheet-choice{display:flex;align-items:center;justify-content:flex-start;gap:10px;width:100%;min-height:44px;padding:0 10px;border:0;border-radius:10px;background:transparent;color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:13.5px;text-align:left;cursor:pointer;touch-action:manipulation}
 .${PREFIX}-sheet-choice:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.12))}
 .${PREFIX}-sheet-choice:disabled{opacity:.45;cursor:default}
-.${PREFIX}-sheet-choice-active{color:var(--dsw-alias-brand-primary,var(--dsw-alias-interactive-bg-primary,#3b82f6));font-weight:550}
+.${PREFIX}-sheet-choice-active{color:var(--${PREFIX}-accent);font-weight:550}
 .${PREFIX}-sheet-choice-danger{color:var(--dsw-alias-state-error-primary,var(--dsw-alias-status-danger-fg,#d92d20))}
-.${PREFIX}-sheet-check{margin-left:auto;color:var(--dsw-alias-brand-primary,var(--dsw-alias-interactive-bg-primary,#3b82f6))}
+.${PREFIX}-sheet-check-ico{margin-left:auto;color:var(--${PREFIX}-accent)}
 .${PREFIX}-sheet-field{display:flex;flex-direction:column;gap:4px;margin:8px 6px;font-size:12px;color:var(--dsw-alias-label-secondary,#6b6b70)}
 .${PREFIX}-sheet-input{box-sizing:border-box;width:100%;height:40px;padding:0 10px;border:.5px solid var(--dsw-alias-border-l3,rgba(128,128,128,.35));border-radius:9px;background:var(--dsw-alias-bg-layer-1,rgba(128,128,128,.08));color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:14px;outline:none}
-.${PREFIX}-sheet-input:focus{border-color:var(--dsw-alias-interactive-bg-primary,#1266ab)}
+.${PREFIX}-sheet-input:focus{border-color:var(--${PREFIX}-accent)}
 .${PREFIX}-sheet-textarea{box-sizing:border-box;width:100%;min-height:66px;max-height:150px;padding:8px 10px;border:.5px solid var(--dsw-alias-border-l3,rgba(128,128,128,.35));border-radius:9px;background:var(--dsw-alias-bg-layer-1,rgba(128,128,128,.08));color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:14px;line-height:20px;resize:vertical;outline:none}
-.${PREFIX}-sheet-textarea:focus{border-color:var(--dsw-alias-interactive-bg-primary,#1266ab)}
+.${PREFIX}-sheet-textarea:focus{border-color:var(--${PREFIX}-accent)}
 .${PREFIX}-sheet-tags{display:flex;flex-wrap:wrap;gap:6px;margin:2px 6px 6px}
 .${PREFIX}-sheet-tag-btn{display:inline-flex;align-items:center;min-height:30px;padding:0 10px;border:.5px solid var(--dsw-alias-border-l3,rgba(128,128,128,.3));border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary,#6b6b70);font:inherit;font-size:12px;cursor:pointer}
 .${PREFIX}-sheet-tag-btn[aria-pressed="true"]{border-color:transparent;background:var(--dsw-alias-interactive-bg-primary,#1266ab);color:var(--dsw-alias-label-on-primary,#fff)}
 .${PREFIX}-sheet-list{margin:4px 0 10px;padding-left:22px;max-height:34dvh;overflow-y:auto;font-size:13px;line-height:19px}
 .${PREFIX}-sheet-list li{margin-block:6px;overflow-wrap:anywhere}
 .${PREFIX}-sheet-pin-badge{color:var(--dsw-alias-label-secondary,#6b6b70);font-size:12px}
+.${PREFIX}-sheet-active-badge{color:var(--dsw-alias-state-warn-primary,#d97706);font-size:12px;font-weight:500}
 .${PREFIX}-sheet-commit{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;margin-top:10px;padding:0 14px;border:0;border-radius:10px;background:var(--dsw-alias-interactive-bg-primary,#1266ab);color:var(--dsw-alias-label-on-primary,#fff);font:inherit;font-size:13.5px;font-weight:550;cursor:pointer}
 .${PREFIX}-sheet-commit:hover:not(:disabled){opacity:.9}
 .${PREFIX}-sheet-commit:disabled{opacity:.45;cursor:default}
@@ -1012,6 +1022,58 @@ window.__ModuleLoader__.load({
             }, translate(t, 'dialog.confirm')))))
     }
 
+    /**
+     * Shared sequential batch delete used by both Workspace batch purge and the Sessions panel.
+     * Treats HTTP 200 reports with `partial: true` or non-empty `failed` as failures rather than clean successes.
+     */
+    async function deleteSessionsBatch({ ids, stopActivity = false, clearIfOpen, sessions, onProgress }) {
+      const uniqueIds = [...new Set((ids ?? []).filter((id) => typeof id === 'string' && id !== ''))]
+      const total = uniqueIds.length
+      const removedIds = new Set()
+      let done = 0
+      let failed = 0
+      let lastError = null
+      for (const id of uniqueIds) {
+        try {
+          const report = await call({
+            action: 'delete',
+            sessionId: id,
+            confirm: true,
+            force: true,
+            stopActivity: Boolean(stopActivity),
+          })
+          const failedList = Array.isArray(report?.failed) ? report.failed : []
+          const isPartial = report?.partial === true || failedList.length > 0
+          const deletedList = Array.isArray(report?.deleted) ? report.deleted : []
+          const cleanedList = Array.isArray(report?.cleaned) ? report.cleaned : []
+          for (const d of deletedList) removedIds.add(d)
+          for (const c of cleanedList) removedIds.add(c)
+          if (!isPartial) {
+            removedIds.add(id)
+            done += 1
+          } else {
+            failed += 1
+            const firstFail = failedList[0]
+            lastError = firstFail?.message ?? firstFail?.code ?? 'Partial delete failure'
+          }
+        } catch (reason) {
+          failed += 1
+          lastError = reason?.message ?? String(reason)
+        }
+        onProgress?.({ done, failed, total })
+      }
+      if (removedIds.size > 0) {
+        clearIfOpen?.(removedIds)
+        pruneLocalMeta(removedIds)
+        try {
+          await sessions?.refresh?.()
+        } catch {
+          // Best-effort refresh after host commit.
+        }
+      }
+      return { done, failed, total, removedIds, lastError }
+    }
+
     /** Frame-wide batch confirmation dialog for deleting all sessions in a workspace. */
     function BatchPurgeDialog(props) {
       React.useSyncExternalStore(
@@ -1063,41 +1125,22 @@ window.__ModuleLoader__.load({
         if (busy || !acknowledged || total === 0) return
         setBusy(true)
         setError(null)
-        const removedIds = new Set()
-        let done = 0
-        let failed = 0
-        let lastError = null
-        for (const id of request.sessionIds) {
-          try {
-            const report = await call({ action: 'delete', sessionId: id, confirm: true, force: true, stopActivity: stop })
-            removedIds.add(id)
-            if (Array.isArray(report?.deleted)) for (const d of report.deleted) removedIds.add(d)
-            if (Array.isArray(report?.cleaned)) for (const c of report.cleaned) removedIds.add(c)
-            done += 1
-          } catch (reason) {
-            failed += 1
-            lastError = reason?.message ?? String(reason)
-          }
-          setProgress({ done, total })
-        }
-        if (removedIds.size > 0) {
-          props.clearIfOpen?.(removedIds)
-          pruneLocalMeta(removedIds)
-          try {
-            props.sessions?.refresh?.()
-          } catch {
-            // Best-effort refresh after host commit.
-          }
-        }
-        if (failed === 0) {
+        const result = await deleteSessionsBatch({
+          ids: request.sessionIds,
+          stopActivity: stop,
+          clearIfOpen: props.clearIfOpen,
+          sessions: props.sessions,
+          onProgress: ({ done, total: count }) => setProgress({ done, total: count }),
+        })
+        if (result.failed === 0) {
           batchRequestStore.set(null)
-          showToast(translate(t, 'batch.toastDeleted', { count: done }))
-        } else if (done > 0) {
+          showToast(translate(t, 'batch.toastDeleted', { count: result.done }))
+        } else if (result.done > 0) {
           batchRequestStore.set(null)
-          showToast(translate(t, 'batch.toastPartial', { done, total, failed }))
+          showToast(translate(t, 'batch.toastPartial', { done: result.done, total: result.total, failed: result.failed }))
         } else {
           setBusy(false)
-          setError(lastError)
+          setError(result.lastError)
         }
       }
 
@@ -1749,13 +1792,12 @@ window.__ModuleLoader__.load({
         const key = localDayKey(date)
         let bucket = groups.get(key)
         if (bucket === undefined) {
-          const shortDate = formatShortDay(date, date.getFullYear() === refYear, localeTag)
           const isToday = key === todayKey
           const label = isToday
             ? labels.today
             : key === yesterdayKey
               ? labels.yesterday
-              : shortDate
+              : formatShortDay(date, date.getFullYear() === refYear, localeTag)
           bucket = { dayKey: key, label, isToday, items: [] }
           groups.set(key, bucket)
         }
@@ -1924,6 +1966,8 @@ window.__ModuleLoader__.load({
       const [selectedIds, setSelectedIds] = React.useState(() => new Set())
       // Active modal sheet: null | { type: 'filters' } | { type: 'more', sessionId } | { type: 'edit', sessionId } | { type: 'confirm-delete', ids }
       const [sheet, setSheet] = React.useState(null)
+      const [stopBatchActive, setStopBatchActive] = React.useState(false)
+      const [todayKey, setTodayKey] = React.useState(() => localDayKey(new Date()))
       const [deleting, setDeleting] = React.useState(false)
       const [errorMsg, setErrorMsg] = React.useState(null)
       const [editTags, setEditTags] = React.useState('')
@@ -1932,6 +1976,21 @@ window.__ModuleLoader__.load({
       const [editConflict, setEditConflict] = React.useState(null)
       const [savingMeta, setSavingMeta] = React.useState(false)
       const [exportingId, setExportingId] = React.useState(null)
+
+      // Keep Today/Yesterday groupings fresh if the app stays open across midnight.
+      React.useEffect(() => {
+        if (typeof window === 'undefined' || typeof document === 'undefined') return undefined
+        const syncDay = () => {
+          const current = localDayKey(new Date())
+          setTodayKey((prev) => (prev === current ? prev : current))
+        }
+        window.addEventListener('focus', syncDay)
+        document.addEventListener('visibilitychange', syncDay)
+        return () => {
+          window.removeEventListener('focus', syncDay)
+          document.removeEventListener('visibilitychange', syncDay)
+        }
+      }, [])
 
       // Refresh persistent metadata + DSH native pins on mount.
       React.useEffect(() => {
@@ -2119,19 +2178,22 @@ window.__ModuleLoader__.load({
       const dayGroups = React.useMemo(() => {
         const unpinned = filteredItems.filter((i) => !i.pinned)
         return groupSessionsByDay(unpinned, Date.now(), effectiveLocale, dayLabels)
-      }, [filteredItems, effectiveLocale, dayLabels])
+      }, [filteredItems, effectiveLocale, dayLabels, todayKey])
 
       const updateQuery = (next) => {
+        if (next === query) return
         setQuery(next)
         setSelectedIds(new Set())
       }
 
       const updateSearchScope = (next) => {
+        if (next === searchScope) return
         setSearchScope(next)
         setSelectedIds(new Set())
       }
 
       const updateFilterMode = (next) => {
+        if (next === filterMode) return
         setFilterMode(next)
         setSelectedIds(new Set())
       }
@@ -2146,6 +2208,7 @@ window.__ModuleLoader__.load({
       const closeSheet = () => {
         if (deleting) return
         setSheet(null)
+        setStopBatchActive(false)
         setEditConflict(null)
       }
 
@@ -2287,35 +2350,25 @@ window.__ModuleLoader__.load({
         }
       }
 
-      const runBatchDelete = async (ids) => {
+      const runBatchDelete = async (ids, stopActivity = false) => {
         if (!ids.length) return
         setDeleting(true)
         setErrorMsg(null)
-        const removed = new Set()
-        let failed = 0
-        for (const id of ids) {
-          try {
-            const report = await call({ action: 'delete', sessionId: id, confirm: true, force: true, stopActivity: true })
-            removed.add(id)
-            for (const d of report?.deleted ?? []) removed.add(d)
-            for (const c of report?.cleaned ?? []) removed.add(c)
-          } catch {
-            failed += 1
-          }
-        }
-        if (removed.size > 0) {
-          clearIfOpen(removed)
-          pruneLocalMeta(removed)
-          try { await sessions.refresh?.() } catch { /* ignore */ }
-        }
+        const result = await deleteSessionsBatch({
+          ids,
+          stopActivity,
+          clearIfOpen,
+          sessions,
+        })
         setDeleting(false)
         setSheet(null)
+        setStopBatchActive(false)
         setSelectedIds(new Set())
         setSelectMode(false)
-        if (failed > 0) {
-          showToast(t('batch.toastPartial', { done: ids.length - failed, total: ids.length, failed }))
+        if (result.failed > 0) {
+          showToast(t('batch.toastPartial', { done: result.done, total: result.total, failed: result.failed }))
         } else {
-          showToast(t('batch.toastDeleted', { count: ids.length }))
+          showToast(t('batch.toastDeleted', { count: result.done }))
         }
       }
 
@@ -2450,7 +2503,7 @@ window.__ModuleLoader__.load({
               },
                 h(DailyIcon, { name: 'search', size: 17 }),
                 h('span', null, label),
-                active && h(DailyIcon, { name: 'check', size: 17, className: `${PREFIX}-sheet-check` }))
+                active && h(DailyIcon, { name: 'check', size: 17, className: `${PREFIX}-sheet-check-ico` }))
             }),
             h('h3', { className: `${PREFIX}-sheet-sec` }, t('daily.filterHeading')),
             ...filterOptions.map(([key, label, iconName]) => {
@@ -2464,7 +2517,7 @@ window.__ModuleLoader__.load({
               },
                 h(DailyIcon, { name: iconName, size: 17, className: iconName === 'star' ? `${PREFIX}-daily-star` : undefined }),
                 h('span', null, label),
-                active && h(DailyIcon, { name: 'check', size: 17, className: `${PREFIX}-sheet-check` }))
+                active && h(DailyIcon, { name: 'check', size: 17, className: `${PREFIX}-sheet-check-ico` }))
             }),
             h('button', {
               type: 'button',
@@ -2593,7 +2646,12 @@ window.__ModuleLoader__.load({
         if (sheet.type === 'confirm-delete') {
           const idSet = new Set(sheet.ids)
           const targetItems = allItems.filter((i) => idSet.has(i.id))
-          const count = targetItems.length > 0 ? targetItems.length : sheet.ids.length
+          const confirmedIds = targetItems.map((i) => i.id)
+          const count = confirmedIds.length
+          const previewChanged = count !== idSet.size
+          const activeTargetCount = targetItems.filter((i) => i.running || i.liveStatus?.state === 'pending').length
+          const hasActiveTargets = activeTargetCount > 0
+          const blocked = hasActiveTargets && !stopBatchActive
           return h(DailySheet, {
             title: t('daily.confirmDeleteTitle', { count }),
             closeLabel: t('daily.close'),
@@ -2601,10 +2659,24 @@ window.__ModuleLoader__.load({
             onClose: closeSheet,
           },
             h('p', { className: `${PREFIX}-sheet-p` }, t('daily.confirmDeleteNote')),
+            previewChanged && h('div', { className: `${PREFIX}-sheet-warn`, role: 'status' }, t('daily.confirmListChanged')),
+            hasActiveTargets && h('div', { className: `${PREFIX}-sheet-warn`, role: 'alert' }, t('daily.confirmActiveWarn', { count: activeTargetCount })),
             targetItems.length > 0 && h('ul', { className: `${PREFIX}-sheet-list` },
-              ...targetItems.map((item) => h('li', { key: item.id },
-                item.title,
-                item.pinned && h('span', { className: `${PREFIX}-sheet-pin-badge` }, ` · ${t('daily.pinnedBadge')}`)))),
+              ...targetItems.map((item) => {
+                const isActiveWork = item.running || item.liveStatus?.state === 'pending'
+                return h('li', { key: item.id },
+                  item.title,
+                  item.pinned && h('span', { className: `${PREFIX}-sheet-pin-badge` }, ` · ${t('daily.pinnedBadge')}`),
+                  isActiveWork && h('span', { className: `${PREFIX}-sheet-active-badge` }, ` · ${t('daily.status.running')}`))
+              })),
+            hasActiveTargets && h('label', { className: `${PREFIX}-check ${PREFIX}-sheet-check` },
+              h('input', {
+                type: 'checkbox',
+                checked: stopBatchActive,
+                disabled: deleting,
+                onChange: (e) => setStopBatchActive(e.target.checked),
+              }),
+              h('span', null, t('dialog.stop'))),
             h('button', {
               type: 'button',
               className: `${PREFIX}-sheet-choice`,
@@ -2614,8 +2686,8 @@ window.__ModuleLoader__.load({
             h('button', {
               type: 'button',
               className: `${PREFIX}-sheet-commit ${PREFIX}-sheet-commit-danger`,
-              disabled: deleting || count === 0,
-              onClick: () => runBatchDelete(sheet.ids),
+              disabled: deleting || count === 0 || blocked,
+              onClick: () => runBatchDelete(confirmedIds, hasActiveTargets && stopBatchActive),
             }, deleting ? t('daily.deleting') : t('daily.confirmDeleteAction', { count })))
         }
 
@@ -2756,7 +2828,10 @@ window.__ModuleLoader__.load({
             type: 'button',
             className: `${PREFIX}-daily-text-btn ${PREFIX}-daily-text-danger`,
             disabled: selectedIds.size === 0 || deleting,
-            onClick: () => setSheet({ type: 'confirm-delete', ids: [...selectedIds] }),
+            onClick: () => {
+              setStopBatchActive(false)
+              setSheet({ type: 'confirm-delete', ids: [...selectedIds] })
+            },
           },
             h(DailyIcon, { name: 'trash', size: 16 }),
             `${t('daily.delete')} (${selectedIds.size})`)),

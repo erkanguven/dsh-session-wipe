@@ -1,0 +1,441 @@
+import { readFileSync } from 'node:fs'
+import vm from 'node:vm'
+
+const fail = []
+const eq = (name, got, want) => {
+  if (JSON.stringify(got) !== JSON.stringify(want)) {
+    fail.push(`${name}: got ${JSON.stringify(got)} want ${JSON.stringify(want)}`)
+  }
+}
+const is = (name, cond) => {
+  if (!cond) fail.push(name)
+}
+
+/** Minimal synchronous React hook harness to exercise real components in client.js without DOM deps. */
+function createMiniReact() {
+  let current = null
+  function createElement(type, props, ...children) {
+    return { type, props: props || {}, children: children.flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false) }
+  }
+  function useState(init) {
+    const comp = current
+    const idx = comp.hookIdx++
+    if (!(idx in comp.hooks)) {
+      comp.hooks[idx] = typeof init === 'function' ? init() : init
+    }
+    const setState = (next) => {
+      comp.hooks[idx] = typeof next === 'function' ? next(comp.hooks[idx]) : next
+    }
+    return [comp.hooks[idx], setState]
+  }
+  function useRef(init) {
+    const comp = current
+    const idx = comp.hookIdx++
+    if (!(idx in comp.hooks)) comp.hooks[idx] = { current: init }
+    return comp.hooks[idx]
+  }
+  function useMemo(fn, deps) {
+    const comp = current
+    const idx = comp.hookIdx++
+    const prev = comp.hooks[idx]
+    const same = prev && deps && prev.deps && prev.deps.length === deps.length && deps.every((d, i) => Object.is(d, prev.deps[i]))
+    if (same) return prev.val
+    const val = fn()
+    comp.hooks[idx] = { val, deps }
+    return val
+  }
+  function useEffect(fn, deps) {
+    const comp = current
+    const idx = comp.hookIdx++
+    const prev = comp.hooks[idx]
+    const same = prev && deps && prev.deps && prev.deps.length === deps.length && deps.every((d, i) => Object.is(d, prev.deps[i]))
+    if (!same) {
+      if (prev?.cleanup) prev.cleanup()
+      comp.pendingEffects.push({ idx, fn, deps })
+    }
+  }
+  function useSyncExternalStore(_sub, getSnap) {
+    return getSnap()
+  }
+  function createComponentInstance(fn) {
+    const inst = { fn, hooks: [], hookIdx: 0, pendingEffects: [] }
+    return {
+      render(props) {
+        inst.hookIdx = 0
+        inst.pendingEffects = []
+        current = inst
+        const tree = expand(inst.fn(props))
+        current = null
+        for (const eff of inst.pendingEffects) {
+          const cleanup = eff.fn()
+          inst.hooks[eff.idx] = { deps: eff.deps, cleanup: typeof cleanup === 'function' ? cleanup : null }
+        }
+        return tree
+      },
+    }
+  }
+  function expand(node) {
+    if (node == null || typeof node !== 'object') return node
+    if (Array.isArray(node)) return node.map(expand)
+    if (typeof node.type === 'function') {
+      const sub = createComponentInstance(node.type)
+      return sub.render({ ...node.props, children: node.children })
+    }
+    return { ...node, children: (node.children || []).map(expand) }
+  }
+  return {
+    React: { createElement, useState, useRef, useMemo, useEffect, useSyncExternalStore },
+    createComponentInstance,
+  }
+}
+
+function findAll(tree, pred, acc = []) {
+  if (tree == null || typeof tree !== 'object') return acc
+  if (Array.isArray(tree)) {
+    for (const item of tree) findAll(item, pred, acc)
+    return acc
+  }
+  if (pred(tree)) acc.push(tree)
+  if (Array.isArray(tree.children)) {
+    for (const child of tree.children) findAll(child, pred, acc)
+  }
+  return acc
+}
+
+function textOf(node) {
+  if (node == null || typeof node === 'boolean') return ''
+  if (typeof node === 'string' || typeof node === 'number') return String(node)
+  if (Array.isArray(node)) return node.map(textOf).join('')
+  return (node.children || []).map(textOf).join('')
+}
+
+// Load real client.js bundle into a controlled VM sandbox.
+const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+const { React, createComponentInstance } = createMiniReact()
+
+let apiHandler = async () => ({ ok: true, data: {} })
+const deleteCalls = []
+const clearedSets = []
+const toasts = []
+
+const fakeHead = { appendChild() {}, children: [] }
+const fakeBody = {
+  appendChild(el) {
+    if (el?.className === 'dspurge-toast') toasts.push(el.textContent)
+  },
+}
+const fakeDocument = {
+  head: fakeHead,
+  body: fakeBody,
+  getElementById: () => null,
+  createElement: (tag) => ({
+    tag,
+    className: '',
+    textContent: '',
+    style: {},
+    dataset: {},
+    setAttribute() {},
+    remove() {},
+    click() {},
+  }),
+  addEventListener() {},
+  removeEventListener() {},
+}
+
+let loadedFactory = null
+const sandbox = {
+  window: {
+    __ModuleLoader__: {
+      load(def) { loadedFactory = def.factory },
+    },
+    addEventListener() {},
+    removeEventListener() {},
+  },
+  document: fakeDocument,
+  fetch: async (_url, opts) => {
+    const body = JSON.parse(opts.body)
+    if (body.action === 'delete') deleteCalls.push(body)
+    const res = await apiHandler(body)
+    return {
+      ok: res.status === undefined || (res.status >= 200 && res.status < 300),
+      status: res.status ?? 200,
+      json: async () => res.body ?? { ok: true, data: res.data ?? {} },
+    }
+  },
+  setTimeout,
+  clearTimeout,
+  Date,
+  Map,
+  Set,
+  Promise,
+  Intl,
+  URL,
+  Blob,
+  Error,
+  Number,
+  String,
+  Array,
+  Object,
+  JSON,
+  console,
+}
+vm.runInNewContext(source, sandbox)
+is('client.js registered module factory', typeof loadedFactory === 'function')
+
+const mod = loadedFactory((name) => {
+  if (name === 'react') return React
+  throw new Error(`unexpected require(${name})`)
+})
+
+// Mount plugin via apply(ctx) to capture DailySessionsPanel and BatchPurgeDialog directly.
+const now = Date.now()
+let sessionItems = [
+  { id: 's-pin', displayTitle: 'Pinned Session', updatedAt: now - 1000 },
+  { id: 's-idle-1', displayTitle: 'Idle One', updatedAt: now - 2000 },
+  { id: 's-idle-2', displayTitle: 'Idle Two', updatedAt: now - 3000 },
+  { id: 's-run', displayTitle: 'Active Agent', updatedAt: now - 4000, running: true },
+]
+const statusMap = new Map([['s-run', { running: true }]])
+let registeredDailyComp = null
+let registeredBatchDialog = null
+let batchProps = null
+let openSessionCalls = []
+let sidebarModeOverride = 'daily'
+
+apiHandler = async (body) => {
+  if (body.action === 'get-settings') return { data: { language: 'auto', sidebarMode: sidebarModeOverride } }
+  if (body.action === 'get-meta') return { data: { sessions: { 's-pin': { pinned: true, tags: ['ops'], note: 'keep' } } } }
+  return { data: {} }
+}
+
+const sessionsSvc = {
+  list: {
+    subscribe: () => () => {},
+    getSnapshot: () => ({ items: sessionItems }),
+  },
+  refresh: async () => {},
+  open: (id) => openSessionCalls.push(id),
+}
+
+let workspaceDeleteAction = null
+const betterSidebarSvc = {
+  registerTab(def) { registeredDailyComp = def.component; return () => {} },
+}
+const uiSessionSvc = {
+  sessionStatus: { subscribe: () => () => {}, getSnapshot: () => statusMap },
+}
+const workspacesSvc = {
+  list: {
+    subscribe: () => () => {},
+    getSnapshot: () => ({ items: [{ workspaceId: 'ws-1', title: 'Main', sessionIds: ['s-ws-1', 's-ws-2'] }] }),
+  },
+}
+const contextMenusSvc = {
+  register(def) { workspaceDeleteAction = def; return () => {} },
+}
+
+const ctx = {
+  betterSidebar: betterSidebarSvc,
+  uiSession: uiSessionSvc,
+  workspaces: workspacesSvc,
+  contextMenus: contextMenusSvc,
+  get(name) {
+    if (name === 'uiSession') return uiSessionSvc
+    if (name === 'uiWorkspace') return {
+      selection: { subscribe: () => () => {}, getSnapshot: () => ({ sessionId: 's-idle-1' }) },
+      clearMain: () => clearedSets.push('cleared-main'),
+    }
+    if (name === 'locale') return {
+      subscribe: () => () => {},
+      getSnapshot: () => ({ active: 'en' }),
+      bind: () => () => undefined,
+      register() {},
+    }
+    if (name === 'betterSidebar') return betterSidebarSvc
+    if (name === 'workspaces') return workspacesSvc
+    return undefined
+  },
+  slots: {
+    inject(_name, fn) { return fn() },
+    register(meta, Component) {
+      if (meta?.id === 'session-wipe-batch-confirm') {
+        registeredBatchDialog = Component
+        batchProps = { ...(meta.inject?.() ?? {}), t: () => undefined }
+      }
+      return () => {}
+    },
+  },
+  inject(_deps, fn) { return fn(ctx) },
+  sessions: sessionsSvc,
+  effect: (fn) => fn(),
+  on: () => () => {},
+}
+
+mod.apply(ctx)
+await new Promise((r) => setTimeout(r, 20))
+is('captured DailySessionsPanel component', typeof registeredDailyComp === 'function')
+is('captured BatchPurgeDialog component', typeof registeredBatchDialog === 'function')
+is('captured workspace delete-all action', typeof workspaceDeleteAction?.resolve === 'function')
+
+// Render DailySessionsPanel instance
+const DailyWrapper = () => registeredDailyComp({ scope: { sessionId: 's-idle-1' } })
+// Extract the actual DailySessionsPanel function + props from the wrapper output:
+const initialEl = DailyWrapper()
+const DailyPanel = initialEl.type
+const panelProps = initialEl.props
+const panel = createComponentInstance(DailyPanel)
+
+// Wait for get-meta effect inside panel
+let tree = panel.render(panelProps)
+await new Promise((r) => setTimeout(r, 20))
+tree = panel.render(panelProps)
+
+// 1. Pinned deduplication: `Pinned Session` renders ONCE (only in Pinned section, not duplicated in Today)
+const rowButtons = findAll(tree, (n) => n.type === 'button' && n.props.className === 'dspurge-daily-open')
+const pinOccurrences = rowButtons.filter((b) => textOf(b).includes('Pinned Session'))
+eq('pinned session appears exactly once (not duplicated in date group)', pinOccurrences.length, 1)
+eq('all 4 unique sessions rendered once each', rowButtons.length, 4)
+
+// 2. Enter Select mode and select 2 items (`s-idle-1`, `s-idle-2`)
+const selectBtn = findAll(tree, (n) => n.type === 'button' && textOf(n).includes('Select'))[0]
+selectBtn.props.onClick()
+tree = panel.render(panelProps)
+
+const clickRowByTitle = (t, title) => {
+  const btn = findAll(t, (n) => n.type === 'button' && n.props.className === 'dspurge-daily-open' && textOf(n).includes(title))[0]
+  is(`found row button for ${title}`, Boolean(btn))
+  btn.props.onClick()
+}
+clickRowByTitle(tree, 'Idle One')
+tree = panel.render(panelProps)
+clickRowByTitle(tree, 'Idle Two')
+tree = panel.render(panelProps)
+eq('2 sessions selected heading', textOf(findAll(tree, (n) => n.props.className === 'dspurge-daily-heading')[0]), '2 selected')
+
+// 3. Clicking the ALREADY-ACTIVE scope/filter must NOT clear selection!
+const filterBtn = findAll(tree, (n) => n.type === 'button' && n.props['aria-label'] === 'Search & filters')[0]
+filterBtn.props.onClick()
+tree = panel.render(panelProps)
+
+const quickScopeBtn = findAll(tree, (n) => n.type === 'button' && textOf(n).includes('Titles, tags & notes'))[0]
+quickScopeBtn.props.onClick()
+tree = panel.render(panelProps)
+const allFilterBtn = findAll(tree, (n) => n.type === 'button' && textOf(n).includes('All sessions'))[0]
+allFilterBtn.props.onClick()
+tree = panel.render(panelProps)
+eq('clicking same scope/filter preserves selection', textOf(findAll(tree, (n) => n.props.className === 'dspurge-daily-heading')[0]), '2 selected')
+
+// Switching to a DIFFERENT filter ('Pinned') DOES clear selection
+const pinnedFilterBtn = findAll(tree, (n) => n.type === 'button' && n.props.className?.includes('dspurge-sheet-choice') && textOf(n).includes('Pinned'))[0]
+pinnedFilterBtn.props.onClick()
+tree = panel.render(panelProps)
+eq('changing filter clears selection', textOf(findAll(tree, (n) => n.props.className === 'dspurge-daily-heading')[0]), '0 selected')
+
+// Reset back to All sessions & close filter sheet
+const allFilterBtn2 = findAll(tree, (n) => n.type === 'button' && textOf(n).includes('All sessions'))[0]
+allFilterBtn2.props.onClick()
+tree = panel.render(panelProps)
+const closeSheetBtn = findAll(tree, (n) => n.type === 'button' && textOf(n) === 'Close')[0]
+closeSheetBtn.props.onClick()
+tree = panel.render(panelProps)
+
+// 4. Preview / Delete parity when an item disappears while confirmation sheet is open
+clickRowByTitle(tree, 'Idle One')
+tree = panel.render(panelProps)
+clickRowByTitle(tree, 'Idle Two')
+tree = panel.render(panelProps)
+const openDelBtn = findAll(tree, (n) => n.type === 'button' && textOf(n).includes('Delete (2)'))[0]
+openDelBtn.props.onClick()
+tree = panel.render(panelProps)
+
+// Simulate `s-idle-2` disappearing from listSnap (archived/deleted on another device) before user confirms!
+sessionItems = sessionItems.filter((s) => s.id !== 's-idle-2')
+tree = panel.render(panelProps)
+
+const listItems = findAll(tree, (n) => n.type === 'li')
+eq('confirm preview shrinks to 1 visible session', listItems.length, 1)
+is('drift warning displayed', findAll(tree, (n) => textOf(n).includes('no longer in the list')).length > 0)
+
+deleteCalls.length = 0
+toasts.length = 0
+apiHandler = async (body) => {
+  if (body.action === 'delete') return { data: { deleted: [body.sessionId], cleaned: [], failed: [], partial: false } }
+  return { data: {} }
+}
+const confirmDelBtn = findAll(tree, (n) => n.type === 'button' && textOf(n).includes('Delete permanently (1)'))[0]
+is('delete button reflects confirmed count (1)', Boolean(confirmDelBtn) && !confirmDelBtn.props.disabled)
+await confirmDelBtn.props.onClick()
+tree = panel.render(panelProps)
+eq('ONLY previewed id was deleted (s-idle-2 skipped)', deleteCalls.map((c) => c.sessionId), ['s-idle-1'])
+eq('stopActivity false when no active sessions selected', deleteCalls[0].stopActivity, false)
+
+// 5. Running session protection: opt-in checkbox required, never silently stopped!
+// Re-enter select mode and pick `s-run` + `s-pin`
+const selectBtn2 = findAll(tree, (n) => n.type === 'button' && textOf(n).includes('Select'))[0]
+selectBtn2.props.onClick()
+tree = panel.render(panelProps)
+clickRowByTitle(tree, 'Active Agent')
+tree = panel.render(panelProps)
+clickRowByTitle(tree, 'Pinned Session')
+tree = panel.render(panelProps)
+const openDelBtn2 = findAll(tree, (n) => n.type === 'button' && textOf(n).includes('Delete (2)'))[0]
+openDelBtn2.props.onClick()
+tree = panel.render(panelProps)
+
+const activeWarn = findAll(tree, (n) => textOf(n).includes('have active work'))
+is('active work warning rendered', activeWarn.length > 0)
+const confirmBtnBlocked = findAll(tree, (n) => n.type === 'button' && textOf(n).includes('Delete permanently (2)'))[0]
+eq('delete button blocked until stop-activity checkbox checked', confirmBtnBlocked.props.disabled, true)
+
+// Tick the stop-activity checkbox
+const stopCheckbox = findAll(tree, (n) => n.type === 'input' && n.props.type === 'checkbox')[0]
+is('stop-activity checkbox present and initially unchecked', Boolean(stopCheckbox) && stopCheckbox.props.checked === false)
+stopCheckbox.props.onChange({ target: { checked: true } })
+tree = panel.render(panelProps)
+const confirmBtnReady = findAll(tree, (n) => n.type === 'button' && textOf(n).includes('Delete permanently (2)'))[0]
+eq('delete button unlocked after opt-in', confirmBtnReady.props.disabled, false)
+
+// 6. Partial failure (HTTP 200 with partial: true) MUST be reported as partial failure, NOT full success!
+deleteCalls.length = 0
+toasts.length = 0
+apiHandler = async (body) => {
+  if (body.action === 'delete' && body.sessionId === 's-run') {
+    return { data: { deleted: [], cleaned: [], failed: [{ id: 's-run', message: 'EBUSY' }], partial: true } }
+  }
+  if (body.action === 'delete') {
+    return { data: { deleted: [body.sessionId], cleaned: [], failed: [], partial: false } }
+  }
+  return { data: {} }
+}
+await confirmBtnReady.props.onClick()
+tree = panel.render(panelProps)
+eq('stopActivity true passed after explicit opt-in', deleteCalls.every((c) => c.stopActivity === true), true)
+eq('partial failure toast shown instead of full success', toasts.at(-1), 'Deleted 1 / 2 sessions (1 failed)')
+
+// 7. Workspace BatchPurgeDialog also uses shared deleteSessionsBatch and reports partial: true accurately
+const menuItems = workspaceDeleteAction.resolve({ workspaceId: 'ws-1', displayTitle: 'Main' })
+menuItems[0].run()
+const batchDialog = createComponentInstance(registeredBatchDialog)
+let batchTree = batchDialog.render(batchProps)
+const ackInput = findAll(batchTree, (n) => n.type === 'input' && n.props.type === 'checkbox')[0]
+ackInput.props.onChange({ target: { checked: true } })
+batchTree = batchDialog.render(batchProps)
+deleteCalls.length = 0
+toasts.length = 0
+apiHandler = async (body) => {
+  if (body.action === 'delete' && body.sessionId === 's-ws-2') {
+    return { data: { deleted: [], cleaned: [], failed: [{ id: 's-ws-2', message: 'EACCES' }], partial: true } }
+  }
+  return { data: { deleted: [body.sessionId], cleaned: [], failed: [], partial: false } }
+}
+const batchConfirmBtn = findAll(batchTree, (n) => n.type === 'button' && n.props.className?.includes('dspurge-btn-danger'))[0]
+batchConfirmBtn.props.onClick()
+await new Promise((r) => setTimeout(r, 25))
+eq('BatchPurgeDialog reports partial failure on HTTP 200 partial:true', toasts.at(-1), 'Deleted 1 / 2 sessions (1 failed)')
+
+if (fail.length) {
+  console.error('FAIL')
+  for (const f of fail) console.error(' - ' + f)
+  process.exit(1)
+}
+console.log('all client daily safety and UX regression assertions passed')
