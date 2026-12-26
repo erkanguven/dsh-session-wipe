@@ -609,7 +609,7 @@ window.__ModuleLoader__.load({
 .${PREFIX}-daily-more-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary,#6b6b70);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .${PREFIX}-daily-more-btn:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.14));color:var(--dsw-alias-label-primary,inherit)}
 .${PREFIX}-daily-tick{flex:none;width:17px;height:17px;border:1.5px solid var(--dsw-alias-label-tertiary,#8e8e93);border-radius:5px;display:inline-grid;place-items:center;box-sizing:border-box;transition:background .1s ease,border-color .1s ease}
-.${PREFIX}-daily-tick-on{background:var(--${PREFIX}-accent);border-color:var(--${PREFIX}-accent);color:var(--dsw-alias-label-on-primary,#fff)}
+.${PREFIX}-daily-tick-on{background:var(--dsw-alias-interactive-bg-primary,#1266ab);border-color:var(--dsw-alias-interactive-bg-primary,#1266ab);color:var(--dsw-alias-label-on-primary,#fff)}
 .${PREFIX}-daily-tick svg{stroke-width:2.4}
 @keyframes ${PREFIX}-pulse{0%,100%{opacity:1}50%{opacity:.4}}
 .${PREFIX}-daily-dot{flex:none;width:7px;height:7px;border-radius:50%;background:var(--dsw-alias-status-success-fg,#4ade80)}
@@ -1026,7 +1026,7 @@ window.__ModuleLoader__.load({
      * Shared sequential batch delete used by both Workspace batch purge and the Sessions panel.
      * Treats HTTP 200 reports with `partial: true` or non-empty `failed` as failures rather than clean successes.
      */
-    async function deleteSessionsBatch({ ids, stopActivity = false, clearIfOpen, sessions, onProgress }) {
+    async function deleteSessionsBatch({ ids, stopActivity = false, stopActivityIds = null, clearIfOpen, sessions, onProgress }) {
       const uniqueIds = [...new Set((ids ?? []).filter((id) => typeof id === 'string' && id !== ''))]
       const total = uniqueIds.length
       const removedIds = new Set()
@@ -1034,13 +1034,14 @@ window.__ModuleLoader__.load({
       let failed = 0
       let lastError = null
       for (const id of uniqueIds) {
+        const shouldStop = stopActivityIds instanceof Set ? stopActivityIds.has(id) : Boolean(stopActivity)
         try {
           const report = await call({
             action: 'delete',
             sessionId: id,
             confirm: true,
             force: true,
-            stopActivity: Boolean(stopActivity),
+            stopActivity: shouldStop,
           })
           const failedList = Array.isArray(report?.failed) ? report.failed : []
           const isPartial = report?.partial === true || failedList.length > 0
@@ -1085,7 +1086,7 @@ window.__ModuleLoader__.load({
         () => batchRequestStore.getSnapshot(),
       )
       const [acknowledged, setAcknowledged] = React.useState(false)
-      const [stop, setStop] = React.useState(true)
+      const [stop, setStop] = React.useState(false)
       const [busy, setBusy] = React.useState(false)
       const [progress, setProgress] = React.useState({ done: 0, total: 0 })
       const [error, setError] = React.useState(null)
@@ -1095,7 +1096,7 @@ window.__ModuleLoader__.load({
       React.useEffect(() => {
         if (seq === null) return undefined
         setAcknowledged(false)
-        setStop(true)
+        setStop(false)
         setBusy(false)
         setProgress({ done: 0, total: request.sessionIds.length })
         setError(null)
@@ -1980,13 +1981,26 @@ window.__ModuleLoader__.load({
       // Keep Today/Yesterday groupings fresh if the app stays open across midnight.
       React.useEffect(() => {
         if (typeof window === 'undefined' || typeof document === 'undefined') return undefined
+        let midnightTimer = null
+        const scheduleMidnight = () => {
+          if (midnightTimer !== null) clearTimeout(midnightTimer)
+          const now = new Date()
+          const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1)
+          const delay = Math.max(1000, next.getTime() - now.getTime())
+          midnightTimer = setTimeout(() => {
+            setTodayKey(localDayKey(new Date()))
+            scheduleMidnight()
+          }, delay)
+        }
         const syncDay = () => {
           const current = localDayKey(new Date())
           setTodayKey((prev) => (prev === current ? prev : current))
         }
+        scheduleMidnight()
         window.addEventListener('focus', syncDay)
         document.addEventListener('visibilitychange', syncDay)
         return () => {
+          if (midnightTimer !== null) clearTimeout(midnightTimer)
           window.removeEventListener('focus', syncDay)
           document.removeEventListener('visibilitychange', syncDay)
         }
@@ -2350,13 +2364,14 @@ window.__ModuleLoader__.load({
         }
       }
 
-      const runBatchDelete = async (ids, stopActivity = false) => {
+      const runBatchDelete = async (ids, stopActivityIds = null) => {
         if (!ids.length) return
         setDeleting(true)
         setErrorMsg(null)
         const result = await deleteSessionsBatch({
           ids,
-          stopActivity,
+          stopActivity: false,
+          stopActivityIds,
           clearIfOpen,
           sessions,
         })
@@ -2649,7 +2664,10 @@ window.__ModuleLoader__.load({
           const confirmedIds = targetItems.map((i) => i.id)
           const count = confirmedIds.length
           const previewChanged = count !== idSet.size
-          const activeTargetCount = targetItems.filter((i) => i.running || i.liveStatus?.state === 'pending').length
+          const activeTargetIds = targetItems
+            .filter((i) => i.running || i.liveStatus?.state === 'pending')
+            .map((i) => i.id)
+          const activeTargetCount = activeTargetIds.length
           const hasActiveTargets = activeTargetCount > 0
           const blocked = hasActiveTargets && !stopBatchActive
           return h(DailySheet, {
@@ -2687,7 +2705,7 @@ window.__ModuleLoader__.load({
               type: 'button',
               className: `${PREFIX}-sheet-commit ${PREFIX}-sheet-commit-danger`,
               disabled: deleting || count === 0 || blocked,
-              onClick: () => runBatchDelete(confirmedIds, hasActiveTargets && stopBatchActive),
+              onClick: () => runBatchDelete(confirmedIds, hasActiveTargets && stopBatchActive ? new Set(activeTargetIds) : null),
             }, deleting ? t('daily.deleting') : t('daily.confirmDeleteAction', { count })))
         }
 

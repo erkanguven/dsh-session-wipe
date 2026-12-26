@@ -162,7 +162,11 @@ const sandbox = {
       json: async () => res.body ?? { ok: true, data: res.data ?? {} },
     }
   },
-  setTimeout,
+  setTimeout: (fn, ms) => {
+    const id = setTimeout(fn, ms)
+    id.unref?.()
+    return id
+  },
   clearTimeout,
   Date,
   Map,
@@ -409,16 +413,19 @@ apiHandler = async (body) => {
 }
 await confirmBtnReady.props.onClick()
 tree = panel.render(panelProps)
-eq('stopActivity true passed after explicit opt-in', deleteCalls.every((c) => c.stopActivity === true), true)
+const callById = new Map(deleteCalls.map((c) => [c.sessionId, c]))
+eq('stopActivity true ONLY for active session s-run', callById.get('s-run')?.stopActivity, true)
+eq('stopActivity false for idle session s-pin', callById.get('s-pin')?.stopActivity, false)
 eq('partial failure toast shown instead of full success', toasts.at(-1), 'Deleted 1 / 2 sessions (1 failed)')
 
-// 7. Workspace BatchPurgeDialog also uses shared deleteSessionsBatch and reports partial: true accurately
+// 7. Workspace BatchPurgeDialog defaults stop to false and reports partial: true accurately
 const menuItems = workspaceDeleteAction.resolve({ workspaceId: 'ws-1', displayTitle: 'Main' })
 menuItems[0].run()
 const batchDialog = createComponentInstance(registeredBatchDialog)
 let batchTree = batchDialog.render(batchProps)
-const ackInput = findAll(batchTree, (n) => n.type === 'input' && n.props.type === 'checkbox')[0]
-ackInput.props.onChange({ target: { checked: true } })
+const batchCheckboxes = findAll(batchTree, (n) => n.type === 'input' && n.props.type === 'checkbox')
+eq('BatchPurgeDialog stop-activity checkbox defaults to false', batchCheckboxes[1]?.props?.checked, false)
+batchCheckboxes[0].props.onChange({ target: { checked: true } })
 batchTree = batchDialog.render(batchProps)
 deleteCalls.length = 0
 toasts.length = 0
@@ -431,7 +438,14 @@ apiHandler = async (body) => {
 const batchConfirmBtn = findAll(batchTree, (n) => n.type === 'button' && n.props.className?.includes('dspurge-btn-danger'))[0]
 batchConfirmBtn.props.onClick()
 await new Promise((r) => setTimeout(r, 25))
+eq('BatchPurgeDialog sends stopActivity: false by default', deleteCalls.every((c) => c.stopActivity === false), true)
 eq('BatchPurgeDialog reports partial failure on HTTP 200 partial:true', toasts.at(-1), 'Deleted 1 / 2 sessions (1 failed)')
+
+// 8. Checkbox fill stays on interactive-bg-primary (never white-on-white brand-primary in dark mode)
+is(
+  'daily-tick-on uses interactive-bg-primary for contrast against white check icon',
+  /\.\$\{PREFIX\}-daily-tick-on\{background:var\(--dsw-alias-interactive-bg-primary/.test(source),
+)
 
 if (fail.length) {
   console.error('FAIL')
