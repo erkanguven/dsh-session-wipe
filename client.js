@@ -107,7 +107,6 @@ window.__ModuleLoader__.load({
         'daily.nav': 'Daily',
         'daily.desc': 'Browse sessions by day, search inside conversations, pin, tag, and export Markdown.',
         'daily.title': 'Sessions',
-        'daily.selectedCount': '{count} selected',
         'daily.search': 'Search…',
         'daily.filtersTitle': 'Search & filters',
         'daily.scopeHeading': 'Search scope',
@@ -127,8 +126,8 @@ window.__ModuleLoader__.load({
         'daily.empty': 'No sessions found',
         'daily.untitled': 'Untitled',
         'daily.select': 'Select',
-        'daily.selectAllCount': 'Select all ({count})',
-        'daily.deselectAll': 'Clear selection',
+        'daily.selectAllCount': 'All ({count})',
+        'daily.deselectAll': 'Clear',
         'daily.cancel': 'Cancel',
         'daily.close': 'Close',
         'daily.delete': 'Delete',
@@ -239,7 +238,6 @@ window.__ModuleLoader__.load({
         'daily.nav': '按日',
         'daily.desc': '按日期浏览会话、搜索对话正文、固定、打标签与导出 Markdown。',
         'daily.title': '会话',
-        'daily.selectedCount': '已选 {count} 项',
         'daily.search': '搜索…',
         'daily.filtersTitle': '搜索与筛选',
         'daily.scopeHeading': '搜索范围',
@@ -371,7 +369,6 @@ window.__ModuleLoader__.load({
         'daily.nav': 'Günlük',
         'daily.desc': 'Oturumları güne göre gör, mesaj içinde ara, sabitle, etiketle ve .md indir.',
         'daily.title': 'Oturumlar',
-        'daily.selectedCount': '{count} seçili',
         'daily.search': 'Ara…',
         'daily.filtersTitle': 'Arama ve filtreler',
         'daily.scopeHeading': 'Arama kapsamı',
@@ -391,8 +388,8 @@ window.__ModuleLoader__.load({
         'daily.empty': 'Eşleşen oturum yok',
         'daily.untitled': 'Başlıksız',
         'daily.select': 'Seç',
-        'daily.selectAllCount': 'Tümünü seç ({count})',
-        'daily.deselectAll': 'Seçimi kaldır',
+        'daily.selectAllCount': 'Tümü ({count})',
+        'daily.deselectAll': 'Temizle',
         'daily.cancel': 'Vazgeç',
         'daily.close': 'Kapat',
         'daily.delete': 'Sil',
@@ -561,9 +558,10 @@ window.__ModuleLoader__.load({
 .${PREFIX}-daily{display:flex;flex-direction:column;height:100%;min-height:0;overflow:hidden;color:var(--dsw-alias-label-primary,inherit);background:var(--dsw-alias-bg-page,transparent)}
 .${PREFIX}-daily svg{flex:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;fill:none}
 .${PREFIX}-daily-top{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 6px 2px 12px;flex:0 0 auto}
+.${PREFIX}-daily-top-select{padding-left:4px}
+.${PREFIX}-daily-top-actions{display:flex;align-items:center;gap:2px;flex:0 0 auto}
 .${PREFIX}-daily-heading{margin:0;font-size:13px;line-height:18px;font-weight:600;color:var(--dsw-alias-label-secondary,#8e8e93);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .${PREFIX}-daily-text-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:30px;padding:0 8px;border:0;border-radius:7px;background:transparent;color:var(--${PREFIX}-accent);font:inherit;font-size:12px;font-weight:500;white-space:nowrap;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-.${PREFIX}-daily-text-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.12))}
 .${PREFIX}-daily-text-btn:disabled{opacity:.4;cursor:default}
 .${PREFIX}-daily-text-danger{color:var(--dsw-alias-state-error-primary,var(--dsw-alias-status-danger-fg,#d92d20))}
 .${PREFIX}-daily-search{display:flex;align-items:center;margin:2px 8px 4px;padding-left:9px;border-radius:8px;background:var(--dsw-alias-bg-layer-1,rgba(128,128,128,.07));color:var(--dsw-alias-label-secondary,#6b6b70);flex:0 0 auto;transition:box-shadow .12s ease}
@@ -572,12 +570,10 @@ window.__ModuleLoader__.load({
 .${PREFIX}-daily-search-input{flex:1 1 auto;min-width:0;width:100%;height:36px;padding:0 6px;border:0;background:transparent;color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:13px;outline:none}
 .${PREFIX}-daily-search-input::placeholder{color:var(--dsw-alias-label-tertiary,#8e8e93);font-size:13px}
 .${PREFIX}-daily-icon-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary,#6b6b70);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-.${PREFIX}-daily-icon-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.12));color:var(--dsw-alias-label-primary,inherit)}
 .${PREFIX}-daily-icon-btn:disabled{opacity:.4;cursor:default}
 .${PREFIX}-daily-icon-active{color:var(--${PREFIX}-accent)}
 .${PREFIX}-daily-mode{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin:0 8px 4px;flex:0 0 auto}
 .${PREFIX}-daily-mode-chip{display:inline-flex;align-items:center;gap:4px;min-height:26px;padding:0 8px;border:0;border-radius:7px;background:var(--dsw-alias-interactive-bg-selected,rgba(18,102,171,.13));color:var(--${PREFIX}-accent);font:inherit;font-size:11.5px;font-weight:500;cursor:pointer;touch-action:manipulation}
-.${PREFIX}-daily-mode-chip:hover{opacity:.88}
 .${PREFIX}-daily-body{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin;padding:0 6px calc(12px + env(safe-area-inset-bottom,0px))}
 .${PREFIX}-daily-status{padding:5px 8px;font-size:12px;color:var(--dsw-alias-label-secondary,#6b6b70)}
 .${PREFIX}-daily-err{margin:4px 4px 6px;padding:7px 10px;border-radius:8px;background:var(--dsw-alias-status-danger-bg,rgba(217,45,32,.12));color:var(--dsw-alias-state-error-primary,var(--dsw-alias-status-danger-fg,#d92d20));font-size:12px;line-height:17px}
@@ -587,7 +583,6 @@ window.__ModuleLoader__.load({
 .${PREFIX}-daily-sec{padding-top:1px}
 .${PREFIX}-daily-sec + .${PREFIX}-daily-sec{margin-top:4px;padding-top:3px;border-top:.5px solid var(--dsw-alias-border-l3,rgba(128,128,128,.18))}
 .${PREFIX}-daily-sec-btn{display:flex;align-items:center;justify-content:flex-start;gap:5px;width:100%;min-height:28px;padding:0 8px;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary,#8e8e93);font:inherit;font-size:11px;font-weight:500;text-align:left;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-.${PREFIX}-daily-sec-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.1));color:var(--dsw-alias-label-primary,inherit)}
 .${PREFIX}-daily-sec-btn:disabled{opacity:1;cursor:default}
 .${PREFIX}-daily-sec-num{font-weight:450;color:var(--dsw-alias-label-tertiary,#8e8e93);font-variant-numeric:tabular-nums}
 .${PREFIX}-daily-star{color:var(--dsw-alias-state-warn-primary,#d97706);fill:currentColor !important}
@@ -595,9 +590,7 @@ window.__ModuleLoader__.load({
 .${PREFIX}-daily-sec-btn[aria-expanded="false"] .${PREFIX}-daily-arrow{transform:rotate(-90deg)}
 .${PREFIX}-daily-list{display:flex;flex-direction:column;gap:0}
 .${PREFIX}-daily-row{display:flex;align-items:center;position:relative;border-radius:8px}
-.${PREFIX}-daily-row:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.09))}
 .${PREFIX}-daily-row-active{background:var(--dsw-alias-interactive-bg-selected,rgba(18,102,171,.14))}
-.${PREFIX}-daily-row-active:hover{background:var(--dsw-alias-interactive-bg-selected,rgba(18,102,171,.18))}
 .${PREFIX}-daily-row-active::before{content:"";width:3px;height:16px;position:absolute;left:0;top:50%;transform:translateY(-50%);background:var(--${PREFIX}-accent);border-radius:3px;pointer-events:none}
 .${PREFIX}-daily-open{display:flex;align-items:center;justify-content:flex-start;gap:7px;flex:1 1 auto;min-width:0;min-height:32px;padding:4px 2px 4px 10px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .${PREFIX}-daily-row-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px}
@@ -607,7 +600,6 @@ window.__ModuleLoader__.load({
 .${PREFIX}-daily-row-result .${PREFIX}-daily-title{font-weight:550;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .${PREFIX}-daily-time{flex:none;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#8e8e93);font-variant-numeric:tabular-nums}
 .${PREFIX}-daily-more-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary,#6b6b70);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-.${PREFIX}-daily-more-btn:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.14));color:var(--dsw-alias-label-primary,inherit)}
 .${PREFIX}-daily-tick{flex:none;width:17px;height:17px;border:1.5px solid var(--dsw-alias-label-tertiary,#8e8e93);border-radius:5px;display:inline-grid;place-items:center;box-sizing:border-box;transition:background .1s ease,border-color .1s ease}
 .${PREFIX}-daily-tick-on{background:var(--dsw-alias-interactive-bg-primary,#1266ab);border-color:var(--dsw-alias-interactive-bg-primary,#1266ab);color:var(--dsw-alias-label-on-primary,#fff)}
 .${PREFIX}-daily-tick svg{stroke-width:2.4}
@@ -624,7 +616,6 @@ window.__ModuleLoader__.load({
 .${PREFIX}-daily-note{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-tertiary,#8e8e93)}
 .${PREFIX}-daily-snip{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:11px;line-height:15px;color:var(--dsw-alias-label-secondary,#6b6b70);word-break:break-word}
 .${PREFIX}-daily-match-cnt{margin-right:5px;font-weight:600;color:var(--${PREFIX}-accent)}
-.${PREFIX}-daily-bar{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 8px max(4px,env(safe-area-inset-bottom,0px));border-top:.5px solid var(--dsw-alias-border-l3,rgba(128,128,128,.22));background:var(--dsw-alias-bg-elevated,var(--dsw-alias-bg-page,inherit))}
 .${PREFIX}-sheet{padding:0;margin:auto;border:.5px solid var(--dsw-alias-border-l3,rgba(128,128,128,.28));border-radius:16px;background:var(--dsw-alias-bg-layer-2,#fff);color:var(--dsw-alias-label-primary,inherit);box-shadow:var(--dsw-elevation-prominent,0 18px 48px rgba(0,0,0,.28));width:min(350px,calc(100vw - 24px));max-height:88dvh;overflow:hidden}
 .${PREFIX}-sheet::backdrop{background:var(--dsw-alias-bg-mask-1,rgba(11,29,53,.38));backdrop-filter:var(--dsw-mask-blur,blur(2px))}
 .${PREFIX}-sheet svg{flex:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;fill:none}
@@ -636,7 +627,6 @@ window.__ModuleLoader__.load({
 .${PREFIX}-sheet-warn{margin:4px 6px 8px;padding:7px 10px;border-radius:8px;background:rgba(245,165,36,.14);color:var(--dsw-alias-state-warn-primary,#d97706);font-size:12px;line-height:17px}
 .${PREFIX}-sheet-check{margin:4px 6px 8px}
 .${PREFIX}-sheet-choice{display:flex;align-items:center;justify-content:flex-start;gap:10px;width:100%;min-height:44px;padding:0 10px;border:0;border-radius:10px;background:transparent;color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:13.5px;text-align:left;cursor:pointer;touch-action:manipulation}
-.${PREFIX}-sheet-choice:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.12))}
 .${PREFIX}-sheet-choice:disabled{opacity:.45;cursor:default}
 .${PREFIX}-sheet-choice-active{color:var(--${PREFIX}-accent);font-weight:550}
 .${PREFIX}-sheet-choice-danger{color:var(--dsw-alias-state-error-primary,var(--dsw-alias-status-danger-fg,#d92d20))}
@@ -654,11 +644,22 @@ window.__ModuleLoader__.load({
 .${PREFIX}-sheet-pin-badge{color:var(--dsw-alias-label-secondary,#6b6b70);font-size:12px}
 .${PREFIX}-sheet-active-badge{color:var(--dsw-alias-state-warn-primary,#d97706);font-size:12px;font-weight:500}
 .${PREFIX}-sheet-commit{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;margin-top:10px;padding:0 14px;border:0;border-radius:10px;background:var(--dsw-alias-interactive-bg-primary,#1266ab);color:var(--dsw-alias-label-on-primary,#fff);font:inherit;font-size:13.5px;font-weight:550;cursor:pointer}
-.${PREFIX}-sheet-commit:hover:not(:disabled){opacity:.9}
 .${PREFIX}-sheet-commit:disabled{opacity:.45;cursor:default}
 .${PREFIX}-sheet-commit-danger{background:var(--dsw-alias-state-error-primary,var(--dsw-alias-status-danger-fg,#d92d20))}
+@media (hover: hover){
+.${PREFIX}-daily-text-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.12))}
+.${PREFIX}-daily-icon-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.12));color:var(--dsw-alias-label-primary,inherit)}
+.${PREFIX}-daily-mode-chip:hover{opacity:.88}
+.${PREFIX}-daily-sec-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.1));color:var(--dsw-alias-label-primary,inherit)}
+.${PREFIX}-daily-row:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.09))}
+.${PREFIX}-daily-row-active:hover{background:var(--dsw-alias-interactive-bg-selected,rgba(18,102,171,.18))}
+.${PREFIX}-daily-more-btn:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.14));color:var(--dsw-alias-label-primary,inherit)}
+.${PREFIX}-sheet-choice:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.12))}
+.${PREFIX}-sheet-commit:hover:not(:disabled){opacity:.9}
+}
 @media (pointer: coarse){
 .${PREFIX}-daily-text-btn{min-height:32px}
+.${PREFIX}-daily-top-select .${PREFIX}-daily-text-btn{padding:0 6px}
 .${PREFIX}-daily-search-input{height:36px;font-size:16px}
 .${PREFIX}-daily-icon-btn{width:40px;height:36px}
 .${PREFIX}-sheet-hdr .${PREFIX}-daily-icon-btn{width:44px;height:44px}
@@ -2715,22 +2716,54 @@ window.__ModuleLoader__.load({
       const isEmpty = pinnedItems.length === 0 && dayGroups.length === 0 && !searchingContent
 
       return h('div', { className: `${PREFIX}-daily` },
-        // Clean header: Sessions (or N selected) + Select / Cancel
-        h('div', { className: `${PREFIX}-daily-top` },
-          h('h2', { className: `${PREFIX}-daily-heading` },
-            selectMode ? t('daily.selectedCount', { count: selectedIds.size }) : t('daily.title')),
-          h('button', {
-            type: 'button',
-            className: `${PREFIX}-daily-text-btn`,
-            onClick: () => {
-              setSelectMode((prev) => !prev)
-              setSelectedIds(new Set())
-              setSheet(null)
-              setEditConflict(null)
-            },
-          }, selectMode
-            ? t('daily.cancel')
-            : [h(DailyIcon, { key: 'ico', name: 'select', size: 14 }), t('daily.select')])),
+        // Clean header: Sessions + Select, or All/Clear + Delete + Cancel in Select mode
+        h('div', { className: `${PREFIX}-daily-top${selectMode ? ` ${PREFIX}-daily-top-select` : ''}` },
+          selectMode
+            ? [
+                h('button', {
+                  key: 'all',
+                  type: 'button',
+                  className: `${PREFIX}-daily-text-btn`,
+                  disabled: allVisibleIds.length === 0 || deleting,
+                  onClick: () => setSelectedIds(allSelected ? new Set() : new Set(allVisibleIds)),
+                }, allSelected ? t('daily.deselectAll') : t('daily.selectAllCount', { count: allVisibleIds.length })),
+                h('div', { key: 'actions', className: `${PREFIX}-daily-top-actions` },
+                  h('button', {
+                    type: 'button',
+                    className: `${PREFIX}-daily-text-btn ${PREFIX}-daily-text-danger`,
+                    disabled: selectedIds.size === 0 || deleting,
+                    onClick: () => {
+                      setStopBatchActive(false)
+                      setSheet({ type: 'confirm-delete', ids: [...selectedIds] })
+                    },
+                  },
+                    h(DailyIcon, { name: 'trash', size: 14 }),
+                    `${t('daily.delete')} (${selectedIds.size})`),
+                  h('button', {
+                    type: 'button',
+                    className: `${PREFIX}-daily-text-btn`,
+                    onClick: () => {
+                      setSelectMode(false)
+                      setSelectedIds(new Set())
+                      setSheet(null)
+                      setEditConflict(null)
+                    },
+                  }, t('daily.cancel'))),
+              ]
+            : [
+                h('h2', { key: 'title', className: `${PREFIX}-daily-heading` }, t('daily.title')),
+                h('button', {
+                  key: 'select',
+                  type: 'button',
+                  className: `${PREFIX}-daily-text-btn`,
+                  onClick: () => {
+                    setSelectMode(true)
+                    setSelectedIds(new Set())
+                    setSheet(null)
+                    setEditConflict(null)
+                  },
+                }, h(DailyIcon, { name: 'select', size: 14 }), t('daily.select')),
+              ]),
 
         // Search input + filter sliders icon button
         h('div', { className: `${PREFIX}-daily-search` },
@@ -2833,26 +2866,6 @@ window.__ModuleLoader__.load({
                 isOpen && h('div', { className: `${PREFIX}-daily-list` },
                   ...group.items.map((item) => renderRow(item, group.dayKey))))
             })),
-
-        // Sticky footer bar in Select mode
-        selectMode && h('div', { className: `${PREFIX}-daily-bar` },
-          h('button', {
-            type: 'button',
-            className: `${PREFIX}-daily-text-btn`,
-            disabled: allVisibleIds.length === 0 || deleting,
-            onClick: () => setSelectedIds(allSelected ? new Set() : new Set(allVisibleIds)),
-          }, allSelected ? t('daily.deselectAll') : t('daily.selectAllCount', { count: allVisibleIds.length })),
-          h('button', {
-            type: 'button',
-            className: `${PREFIX}-daily-text-btn ${PREFIX}-daily-text-danger`,
-            disabled: selectedIds.size === 0 || deleting,
-            onClick: () => {
-              setStopBatchActive(false)
-              setSheet({ type: 'confirm-delete', ids: [...selectedIds] })
-            },
-          },
-            h(DailyIcon, { name: 'trash', size: 16 }),
-            `${t('daily.delete')} (${selectedIds.size})`)),
 
         // Active modal sheet (filters / row actions / tags & note editor / delete confirmation)
         renderActiveSheet())

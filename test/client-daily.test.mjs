@@ -118,7 +118,7 @@ const deleteCalls = []
 const clearedSets = []
 const toasts = []
 
-const fakeHead = { appendChild() {}, children: [] }
+const fakeHead = { children: [], appendChild(el) { this.children.push(el) } }
 const fakeBody = {
   appendChild(el) {
     if (el?.className === 'dspurge-toast') toasts.push(el.textContent)
@@ -300,10 +300,20 @@ const pinOccurrences = rowButtons.filter((b) => textOf(b).includes('Pinned Sessi
 eq('pinned session appears exactly once (not duplicated in date group)', pinOccurrences.length, 1)
 eq('all 4 unique sessions rendered once each', rowButtons.length, 4)
 
-// 2. Enter Select mode and select 2 items (`s-idle-1`, `s-idle-2`)
+// 2. Enter Select mode: All/Clear, Delete (N), and Cancel live in the single-row top header (no bottom bar)
+const injectedCss = fakeHead.children.map((el) => el?.textContent || '').join('\n')
+is('injected CSS guards hover styles with @media (hover: hover)', injectedCss.includes('@media (hover: hover){'))
+is('injected CSS has no bottom daily-bar rule', !injectedCss.includes('dspurge-daily-bar'))
+
 const selectBtn = findAll(tree, (n) => n.type === 'button' && textOf(n).includes('Select'))[0]
 selectBtn.props.onClick()
 tree = panel.render(panelProps)
+
+const findTopBar = (t) => findAll(t, (n) => typeof n.props.className === 'string' && n.props.className.includes('dspurge-daily-top-select'))[0]
+const deleteHeaderLabel = (t) => textOf(findAll(findTopBar(t), (n) => n.type === 'button' && n.props.className?.includes('dspurge-daily-text-danger'))[0])
+is('select mode renders actions in top header', Boolean(findTopBar(tree)))
+eq('no bottom daily-bar rendered in select mode', findAll(tree, (n) => n.props.className === 'dspurge-daily-bar').length, 0)
+is('top header shows All (4) and Cancel', textOf(findTopBar(tree)).includes('All (4)') && textOf(findTopBar(tree)).includes('Cancel'))
 
 const clickRowByTitle = (t, title) => {
   const btn = findAll(t, (n) => n.type === 'button' && n.props.className === 'dspurge-daily-open' && textOf(n).includes(title))[0]
@@ -314,7 +324,7 @@ clickRowByTitle(tree, 'Idle One')
 tree = panel.render(panelProps)
 clickRowByTitle(tree, 'Idle Two')
 tree = panel.render(panelProps)
-eq('2 sessions selected heading', textOf(findAll(tree, (n) => n.props.className === 'dspurge-daily-heading')[0]), '2 selected')
+eq('2 sessions selected shown in top Delete button', deleteHeaderLabel(tree), 'Delete (2)')
 
 // 3. Clicking the ALREADY-ACTIVE scope/filter must NOT clear selection!
 const filterBtn = findAll(tree, (n) => n.type === 'button' && n.props['aria-label'] === 'Search & filters')[0]
@@ -327,13 +337,13 @@ tree = panel.render(panelProps)
 const allFilterBtn = findAll(tree, (n) => n.type === 'button' && textOf(n).includes('All sessions'))[0]
 allFilterBtn.props.onClick()
 tree = panel.render(panelProps)
-eq('clicking same scope/filter preserves selection', textOf(findAll(tree, (n) => n.props.className === 'dspurge-daily-heading')[0]), '2 selected')
+eq('clicking same scope/filter preserves selection', deleteHeaderLabel(tree), 'Delete (2)')
 
 // Switching to a DIFFERENT filter ('Pinned') DOES clear selection
 const pinnedFilterBtn = findAll(tree, (n) => n.type === 'button' && n.props.className?.includes('dspurge-sheet-choice') && textOf(n).includes('Pinned'))[0]
 pinnedFilterBtn.props.onClick()
 tree = panel.render(panelProps)
-eq('changing filter clears selection', textOf(findAll(tree, (n) => n.props.className === 'dspurge-daily-heading')[0]), '0 selected')
+eq('changing filter clears selection', deleteHeaderLabel(tree), 'Delete (0)')
 
 // Reset back to All sessions & close filter sheet
 const allFilterBtn2 = findAll(tree, (n) => n.type === 'button' && textOf(n).includes('All sessions'))[0]
