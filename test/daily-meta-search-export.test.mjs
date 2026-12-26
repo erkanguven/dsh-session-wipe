@@ -297,7 +297,7 @@ try {
   // Verify persistent disk search index file was written under sessionsRoot
   await access(searchIndexPath(ctx))
   const diskIndex = JSON.parse(await readFile(searchIndexPath(ctx), 'utf8'))
-  eq('disk index version', diskIndex.version, 1)
+  eq('disk index version', diskIndex.version, 2)
   is('disk index contains session-v4-real', typeof diskIndex.sessions['session-v4-real']?.text === 'string')
 
   // Matches text in frame 5 (last complete frame before torn tail)
@@ -309,7 +309,8 @@ try {
   eq('Turkish İ/i search matches', searchTurkish.matches.map((m) => m.sessionId), ['session-v4-real'])
   is('Turkish snippet aligned', searchTurkish.matches[0].snippet.includes('İSTANBUL'))
 
-  // Excluded noise from search: reasoning, system prompt, injected runtime context, checkpoint, tool results
+  // Excluded noise from search: title-only text, reasoning, system prompt, injected runtime context, checkpoint, tool results
+  eq('title-only hit excluded from content search', (await searchSessionsContent(ctx, 'Mobile CSS Tweaks')).matches.length, 0)
   eq('reasoning excluded from search', (await searchSessionsContent(ctx, 'internal_secret_reasoning_token_xyz')).matches.length, 0)
   eq('system prompt excluded from search', (await searchSessionsContent(ctx, 'secret_system_prompt_xyz')).matches.length, 0)
   eq('injected context excluded from search', (await searchSessionsContent(ctx, 'injected_context_noise_xyz')).matches.length, 0)

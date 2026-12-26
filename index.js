@@ -1290,7 +1290,7 @@ export async function writeSettings(patch) {
 
 const META_FILE_NAME = '.dsh-session-meta.json'
 const SEARCH_INDEX_FILE_NAME = '.dsh-session-search-index.json'
-const SEARCH_INDEX_VERSION = 1
+const SEARCH_INDEX_VERSION = 2
 const MAX_META_TAGS = 20
 const MAX_TAG_LENGTH = 32
 const MAX_NOTE_LENGTH = 1000
@@ -2315,13 +2315,13 @@ async function parseLogFile(filePath, header, options = {}) {
 }
 
 /**
- * Build clamped searchable plain text from a parsed session (user + assistant voices only).
+ * Build clamped searchable plain text from a parsed session (user + assistant message bodies only,
+ * excluding session title so "Messages only" search does not match title-only hits).
  * @param {{ title: string, turns: Array<{ role: string, text: string }> }} parsed
  * @returns {string}
  */
 function buildSearchableText(parsed) {
   const chunks = []
-  if (parsed.title !== '') chunks.push(parsed.title)
   for (const turn of parsed.turns) {
     if (turn.role !== 'user' && turn.role !== 'assistant') continue
     if (turn.text !== '') chunks.push(turn.text)
