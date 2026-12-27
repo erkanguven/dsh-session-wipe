@@ -203,6 +203,35 @@ const prevHome = process.env.DSH_HOME
   await rm(f.base, { recursive: true, force: true })
 }
 
+// 7. Deep descendant chain (>8 levels) and cycle safety match DSH native collectDeletionSet
+{
+  const deepRows = [{ header: { id: 'n0' } }]
+  for (let i = 1; i <= 12; i += 1) {
+    deepRows.push({ header: { id: `n${i}`, origin: i % 2 === 0 ? 'side' : 'subagent', parentSession: `n${i - 1}` } })
+  }
+  // Introduce a cycle back to root to ensure seen-set terminates cleanly.
+  deepRows.push({ header: { id: 'n0', origin: 'subagent', parentSession: 'n12' } })
+  const found = collectDescendants(deepRows, 'n0')
+  eq('deep cascade reaches level 12 without depth cap', found.length, 12)
+  eq('deep cascade last descendant is n12', found.at(-1), 'n12')
+}
+
+// 8. Activity waterfall error fails closed with ACTIVITY_CHECK_FAILED before any mutation
+{
+  const f = await fixture()
+  process.env.DSH_HOME = f.home
+  f.ctx.waterfall = async () => { throw new Error('activity probe crashed') }
+  let code = ''
+  try {
+    await purgeSession(f.ctx, 'session-abc', { force: true, stopActivity: false })
+  } catch (err) {
+    code = err.code
+  }
+  eq('activity error fails closed with ACTIVITY_CHECK_FAILED', code, 'ACTIVITY_CHECK_FAILED')
+  eq('activity error never invokes deleteSession', f.deletedCalls, [])
+  await rm(f.base, { recursive: true, force: true })
+}
+
 if (prevHome === undefined) delete process.env.DSH_HOME
 else process.env.DSH_HOME = prevHome
 

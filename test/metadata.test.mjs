@@ -125,7 +125,7 @@ is('manifest description is specific', pkg.description.toLowerCase().includes('s
 for (const path of details) {
   const document = await read(path)
   is(`${path}: documents the removal scope`, /remove/i.test(document) || /删除/.test(document) || /siler/i.test(document))
-  is(`${path}: documents the safety sequence`, /quarantine|隔离|karantina/i.test(document))
+  is(`${path}: documents the safety sequence`, /deleteSession/i.test(document))
   is(`${path}: documents the refusal codes`, /SESSION_LOADED/.test(document))
 }
 

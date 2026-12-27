@@ -158,7 +158,7 @@ for (const sessionId of ['../escape', '.', '', 'a'.repeat(201), '-leading', 'has
   eq('search messages fields', searchCalls[0].query.fields, ['prompt', 'response'])
 }
 
-/* Preview ----------------------------------------------------------- */
+/* Preview & Preview-Batch ------------------------------------------- */
 
 {
   const { status, payload } = await post(route, { action: 'preview', sessionId: 'session-abc' })
@@ -170,6 +170,23 @@ for (const sessionId of ['../escape', '.', '', 'a'.repeat(201), '-leading', 'has
   eq('preview size', payload.data.sizeBytes, 42)
   eq('preview needsRelease', payload.data.needsRelease, false)
   eq('preview needsStop', payload.data.needsStop, false)
+}
+
+{
+  stored.push(
+    { header: { id: 'sub-1', origin: 'subagent', parentSession: 'session-abc' }, sizeBytes: 5 },
+    { header: { id: 'side-1', origin: 'side', parentSession: 'session-abc' }, sizeBytes: 5 },
+  )
+  const { status, payload } = await post(route, { action: 'preview-batch', sessionIds: ['session-abc'] })
+  eq('preview-batch status', status, 200)
+  eq('preview-batch descendantsCount', payload.data.descendantsCount, 2)
+  eq('preview-batch descendants', payload.data.descendants, ['sub-1', 'side-1'])
+  eq('preview-batch totalCount', payload.data.totalCount, 3)
+
+  const bad = await post(route, { action: 'preview-batch', sessionIds: [] })
+  eq('preview-batch empty rejected', bad.status, 400)
+  eq('preview-batch empty code', bad.payload.error.code, 'INVALID_REQUEST')
+  stored = stored.filter((r) => r.header.id === 'session-abc')
 }
 
 /* Ghost refusal ----------------------------------------------------- */

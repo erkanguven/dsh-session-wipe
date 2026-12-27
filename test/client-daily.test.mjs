@@ -486,6 +486,42 @@ is(
   sessionItems = savedItems
 }
 
+// 10. Single-delete partial failure uses only host-confirmed deleted/cleaned IDs, and batch confirm shows linked descendants
+is(
+  'single-delete removedIds does not unconditionally include sessionId on partial failure',
+  !source.includes('const removedIds = new Set([\n              sessionId,'),
+)
+{
+  const prevHandler = apiHandler
+  const previewBatchCalls = []
+  apiHandler = async (body) => {
+    if (body.action === 'preview-batch') {
+      previewBatchCalls.push(body.sessionIds)
+      return { data: { sessionIds: body.sessionIds, descendants: ['sub-a', 'side-b'], descendantsCount: 2, activeIds: [], totalCount: body.sessionIds.length + 2 } }
+    }
+    return prevHandler(body)
+  }
+  const p = createComponentInstance(DailyPanel)
+  let t = p.render(panelProps)
+  await new Promise((r) => setTimeout(r, 20))
+  t = p.render(panelProps)
+  const selBtn = findAll(t, (n) => n.type === 'button' && textOf(n).includes('Select'))[0]
+  selBtn.props.onClick()
+  t = p.render(panelProps)
+  const rowBtn = findAll(t, (n) => n.type === 'button' && n.props.className === 'dspurge-daily-open' && textOf(n).includes('Idle One'))[0]
+  rowBtn.props.onClick()
+  t = p.render(panelProps)
+  const delBtn = findAll(t, (n) => n.type === 'button' && textOf(n).includes('Delete (1)'))[0]
+  delBtn.props.onClick()
+  t = p.render(panelProps)
+  await new Promise((r) => setTimeout(r, 25))
+  t = p.render(panelProps)
+  eq('batch confirm calls preview-batch once', previewBatchCalls.length, 1)
+  const sheetNote = findAll(t, (n) => n.type === 'p' && n.props.className?.includes('dspurge-sheet-p')).map(textOf).join(' ')
+  is('batch confirm displays linked sub-sessions count', sheetNote.includes('1 session(s) and 2 linked sub-session(s) will be permanently deleted.'))
+  apiHandler = prevHandler
+}
+
 if (fail.length) {
   console.error('FAIL')
   for (const f of fail) console.error(' - ' + f)
