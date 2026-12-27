@@ -1,15 +1,9 @@
 /**
- * The HTTP surface of the Host half.
- *
- * `apply` is the only thing DSH calls, so this drives the route exactly as the
- * Connection service does: register once, then hand the returned `fetch` a real
- * `Request`. What is asserted is the envelope contract a client depends on —
- * status codes, `ok`, `error.code` — plus the one property that matters for a
- * destructive endpoint: a refused request changes nothing on disk.
+ * The HTTP surface of the Host half (v2.0.0).
  */
 
 import { apply, ROUTE_PATH } from '../index.js'
-import { mkdtemp, mkdir, writeFile, readdir, rm, stat } from 'node:fs/promises'
+import { mkdtemp, mkdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -17,7 +11,6 @@ const fail = []
 const eq = (name, got, want) => { if (JSON.stringify(got) !== JSON.stringify(want)) fail.push(`${name}: got ${JSON.stringify(got)} want ${JSON.stringify(want)}`) }
 const is = (name, cond) => { if (!cond) fail.push(name) }
 
-/** Mount the plugin on a fake context and return the registered route. */
 function mount(ctx) {
   let route
   const disposers = []
@@ -34,7 +27,6 @@ function mount(ctx) {
   return { route, disposers }
 }
 
-/** One JSON POST against the registered route. */
 async function post(route, body) {
   const request = new Request(`http://127.0.0.1${ROUTE_PATH}`, {
     method: 'POST',
@@ -51,25 +43,52 @@ async function post(route, body) {
   return { status: response.status, payload }
 }
 
-const base = await mkdtemp(join(tmpdir(), 'dsh-purge-route-'))
+const base = await mkdtemp(join(tmpdir(), 'dsh-purge-route-v2-'))
 const root = join(base, 'sessions')
-const project = join(root, '--project--')
-const sessionDir = join(project, 'session-abc')
+const sessionDir = join(root, '--project--', 'session-abc')
 await mkdir(sessionDir, { recursive: true })
-await writeFile(join(sessionDir, 'session.v4.jsonl.zstd'), 'fake-log')
 
+let stored = [{
+  header: { id: 'session-abc', cwd: '/project' },
+  sizeBytes: 42,
+  location: { path: join(sessionDir, 'session.v4.jsonl.zstd') },
+}]
 const persistence = {
   root,
-  list: async () => [{ header: { id: 'session-abc', cwd: '/project' }, sizeBytes: 9 }],
-  stat: async () => undefined,
-  locate: () => ({ path: join(sessionDir, 'session.v4.jsonl.zstd') }),
+  list: async () => stored,
+  stat: async (id) => stored.find((r) => r.header.id === id),
+}
+
+const searchCalls = []
+const sessionSearch = {
+  capabilities: () => ({ enabled: true, indexedFields: ['title', 'prompt', 'response'], maxLimit: 100 }),
+  search: async (query, opts) => {
+    searchCalls.push({ query, opts })
+    return {
+      items: [{ sessionId: 'session-abc', createdAt: 1, match: { field: 'prompt', seq: 1, time: 1, snippet: 'hello world', highlights: [] } }],
+      hasMore: false,
+      complete: true,
+    }
+  },
+}
+
+const registry = {
+  pinnedSessionIds: [],
+  archivedSessionIds: [],
+  list: () => [],
+  deleteSession: async (id) => {
+    stored = stored.filter((r) => r.header.id !== id)
+    return [id]
+  },
 }
 
 const emitted = []
 const ctx = {
   get(name) {
-    if (name === 'sessions') return { get: () => undefined }
+    if (name === 'sessions') return { get: () => undefined, list: () => [] }
     if (name === 'sessionPersistence') return persistence
+    if (name === 'workspaceRegistry') return registry
+    if (name === 'sessionSearch') return sessionSearch
     return undefined
   },
   emit: (event, id) => emitted.push([event, id]),
@@ -129,6 +148,16 @@ for (const sessionId of ['../escape', '.', '', 'a'.repeat(201), '-leading', 'has
   eq('oversize code', payload.error.code, 'BODY_TOO_LARGE')
 }
 
+/* Native Search Route ----------------------------------------------- */
+
+{
+  const { status, payload } = await post(route, { action: 'search', query: 'hello', scope: 'messages' })
+  eq('search status', status, 200)
+  eq('search available', payload.data.available, true)
+  eq('search matches', payload.data.matches, [{ sessionId: 'session-abc', field: 'prompt', snippet: 'hello world' }])
+  eq('search messages fields', searchCalls[0].query.fields, ['prompt', 'response'])
+}
+
 /* Preview ----------------------------------------------------------- */
 
 {
@@ -138,19 +167,17 @@ for (const sessionId of ['../escape', '.', '', 'a'.repeat(201), '-leading', 'has
   eq('preview sessionId', payload.data.sessionId, 'session-abc')
   eq('preview found', payload.data.found, true)
   eq('preview directory', payload.data.targets[0].directory, sessionDir)
-  eq('preview size', payload.data.sizeBytes, 8)
+  eq('preview size', payload.data.sizeBytes, 42)
   eq('preview needsRelease', payload.data.needsRelease, false)
   eq('preview needsStop', payload.data.needsStop, false)
-  is('preview does not delete', (await readdir(project)).includes('session-abc'))
 }
 
-/* A refused delete leaves the tree intact ---------------------------- */
+/* Ghost refusal ----------------------------------------------------- */
 
 {
   const { status, payload } = await post(route, { action: 'delete', sessionId: 'ghost-1', confirm: true })
   eq('ghost status', status, 404)
   eq('ghost code', payload.error.code, 'SESSION_NOT_FOUND')
-  eq('ghost changed nothing', (await readdir(project)).includes('session-abc'), true)
 }
 
 /* Delete ------------------------------------------------------------ */
@@ -162,14 +189,6 @@ for (const sessionId of ['../escape', '.', '', 'a'.repeat(201), '-leading', 'has
   eq('delete deleted', payload.data.deleted, ['session-abc'])
   eq('delete partial', payload.data.partial, false)
   eq('delete broadcast once', emitted, [['api-session/removed', 'session-abc']])
-  let gone = false
-  try {
-    await stat(sessionDir)
-  } catch {
-    gone = true
-  }
-  is('directory removed', gone)
-  eq('no quarantine residue', (await readdir(project)).filter((name) => name.startsWith('.')), [])
 }
 
 /* Settings ---------------------------------------------------------- */

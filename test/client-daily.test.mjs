@@ -457,6 +457,35 @@ is(
   /\.\$\{PREFIX\}-daily-tick-on\{background:var\(--dsw-alias-interactive-bg-primary/.test(source),
 )
 
+// 9. DSH 0.4 client contracts: uiSession:sessionStatus, native /api/session.markdown, fork/rewind visible, /workspace fallback avoided
+is(
+  'injects DSH 0.4 colon-separated uiSession:sessionStatus key',
+  source.includes("['uiSession', 'uiSession:sessionStatus']") && !source.includes("'uiSession.sessionStatus'"),
+)
+is(
+  'uses DSH 0.4 native /api/session.markdown export endpoint',
+  source.includes('/api/session.markdown?sessionId='),
+)
+{
+  const savedItems = sessionItems
+  sessionItems = [
+    { id: 's-fork', origin: 'fork', parentId: 's-root', title: 'Forked Chat', displayTitle: 'Forked Chat', updatedAt: now - 1000, running: false, blank: false },
+    { id: 's-rewind', origin: 'rewind', parentId: 's-root', title: 'Rewound Chat', displayTitle: 'Rewound Chat', updatedAt: now - 2000, running: false, blank: false },
+    { id: 's-side', origin: 'side', parentId: 's-root', title: 'Hidden Side Chat', displayTitle: 'Hidden Side Chat', updatedAt: now - 3000, running: false, blank: false },
+    { id: 's-sub', origin: 'subagent', parentId: 's-root', title: 'Hidden Subagent', displayTitle: 'Hidden Subagent', updatedAt: now - 4000, running: false, blank: false },
+    { id: 's-untitled-ws', cwd: '/workspace', displayTitle: 'workspace', updatedAt: now - 5000, running: false, blank: false },
+  ]
+  const dsh04Panel = createComponentInstance(DailyPanel)
+  const dsh04Tree = dsh04Panel.render(panelProps)
+  const rowTexts = findAll(dsh04Tree, (n) => n.type === 'button' && n.props.className?.includes('dspurge-daily-open')).map(textOf)
+  is('independent fork session is shown in Daily', rowTexts.some((t) => t.includes('Forked Chat')))
+  is('independent rewind session is shown in Daily', rowTexts.some((t) => t.includes('Rewound Chat')))
+  is('side chat is hidden from Daily top-level list', !rowTexts.some((t) => t.includes('Hidden Side Chat')))
+  is('subagent is hidden from Daily top-level list', !rowTexts.some((t) => t.includes('Hidden Subagent')))
+  is('untitled /workspace session renders Untitled · HH:MM instead of workspace', rowTexts.some((t) => t.includes('Untitled · ')) && !rowTexts.some((t) => t === 'workspace'))
+  sessionItems = savedItems
+}
+
 if (fail.length) {
   console.error('FAIL')
   for (const f of fail) console.error(' - ' + f)

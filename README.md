@@ -1,33 +1,35 @@
 # dsh-session-wipe
 
-Permanently delete a DeepSeek Harness session — the log directory, projection
-cache, workspace accounting, pin/archive state, scheduled reminders, spill files
-and subagent descendants — directly from the sidebar, behind a preview and an
+DSH 0.4 session manager and permanent session deletion plugin — daily grouping,
+pins, tags, notes, native full-text search, Markdown export (including iOS PWA
+share sheet), batch selection, and permanent deletion behind a preview and
 explicit confirmation.
 
-DeepSeek Harness ships archive, but not delete. A session you archived still
-occupies disk, still appears in search, still holds its pin slot and its
-scheduled reminders, and its subagent logs stay behind. This plugin adds the
-missing operation, and refuses to run halfway: either the whole tree goes, or
-nothing is touched.
+In **v2.0.0**, core storage primitives delegate directly to DSH `0.4.0-rc.1`
+native services (`ctx.workspaceRegistry.deleteSession()`, `ctx.sessionSearch`,
+and `GET /api/session.markdown`), cutting ~1,500 lines of custom filesystem,
+Zstandard, and indexing code from the host while preserving `.dsh-session-meta.json`
+tags, notes, native pins, and post-delete cleanup for upstream `#16727` gaps.
 
-See [`docs/DETAIL.md`](docs/DETAIL.md) for the exact scope, the staged safety
-sequence, the refusal codes, and the limitations.
+> For DeepSeek Harness `0.2.x` / `0.3.x`, pin tag `v1.1.0-dsh0.3`.
+
+See [`docs/DETAIL.md`](docs/DETAIL.md) for the exact scope, safety sequence,
+refusal codes, and limitations.
 [Türkçe](docs/DETAIL.tr.md) · [中文](docs/DETAIL.zh.md) · Part of the [`erkanguven/deepseek-harness-docker`](https://github.com/erkanguven/deepseek-harness-docker) ecosystem.
 
 ## Compatibility
 
 | Component | Tested / Supported |
 | --- | --- |
-| **DeepSeek Harness** | Tested on `v0.2.2-rc.5` & `v0.3.0-rc.2` (`engines.dsh >=0.2.1-rc.3 <0.4.0-0`) |
-| **Node.js** | `>=22` (tested on `v24.24.0`) |
+| **DeepSeek Harness** | `v0.4.0-rc.1+` (`engines.dsh: ^0.4.0-rc.1`) — for `0.3.x` use tag `v1.1.0-dsh0.3` |
+| **Node.js** | `^24.22.3 \|\| >=26.13.1` |
 | **Platform** | Linux (Docker arm64), Windows, macOS |
 | **Dependencies** | Zero runtime npm dependencies |
 
-> Note: Releasing a session that is still loaded in memory relies on the Host's
-> internal session-store detach capability. If a future DSH release changes that
-> internal API, the delete safely refuses with `SESSION_RELEASE_FAILED` without
-> modifying anything, and restarting DSH still allows deleting the session.
+> Note: While DSH `0.4.0-rc.1` upstream issue `#16727` remains open, `dsh-session-wipe`
+> still releases live in-process sessions before invoking `deleteSession()` and
+> performs post-delete cleanup for `session_projcache`, schedules, spill files,
+> plugin metadata, and `api-session/removed` broadcasts.
 
 ## Install
 
