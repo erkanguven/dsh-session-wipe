@@ -1,8 +1,8 @@
 {
   "name": "dsh-session-wipe",
-  "version": "1.1.0",
+  "version": "2.0.0",
   "type": "module",
-  "description": "Permanently delete a DeepSeek Harness session with a preview: log directory, projection cache, workspace accounting, pin/archive state, scheduled reminders, spill files and subagent descendants. Crash-safe quarantine, path-fenced deletes, resident-session release and stop-and-delete.",
+  "description": "DSH 0.4 session manager: daily grouping, pins, tags, notes, native full-text search, Markdown export, and permanent session deletion with preview and batch cleanup.",
   "license": "MIT",
   "author": "erkanguven (https://github.com/erkanguven)",
   "homepage": "https://github.com/erkanguven/dsh-session-wipe#readme",
@@ -17,7 +17,7 @@
   "scripts": {
     "check": "node --check index.js && node --check client.js",
     "audit:i18n": "node test/i18n-audit.mjs",
-    "test": "npm run check && node test/exports.test.mjs && node test/metadata.test.mjs && node test/paths.test.mjs && node test/release.test.mjs && node test/workspace.test.mjs && node test/integration.test.mjs && node test/route.test.mjs && node test/unresolved.test.mjs && node test/mixed.test.mjs && node test/pending.test.mjs && node test/settings.test.mjs && node test/daily-meta-search-export.test.mjs && node test/client-daily.test.mjs && npm run audit:i18n",
+    "test": "npm run check && node test/exports.test.mjs && node test/metadata.test.mjs && node test/release.test.mjs && node test/workspace.test.mjs && node test/integration.test.mjs && node test/route.test.mjs && node test/pending.test.mjs && node test/settings.test.mjs && node test/daily-meta-search.test.mjs && node test/client-daily.test.mjs && npm run audit:i18n",
     "pack:check": "npm pack --dry-run"
   },
   "exports": {
@@ -29,8 +29,8 @@
   },
   "icon": "./icon.svg",
   "engines": {
-    "node": ">=22",
-    "dsh": ">=0.2.1-rc.3 <0.4.0-0"
+    "node": "^24.22.3 || >=26.13.1",
+    "dsh": "^0.4.0-rc.1"
   },
   "keywords": [
     "dsh",
@@ -40,8 +40,9 @@
     "session",
     "delete",
     "wipe",
-    "purge",
-    "privacy"
+    "daily",
+    "tags",
+    "notes"
   ],
   "dsh": {
     "bundle": {
