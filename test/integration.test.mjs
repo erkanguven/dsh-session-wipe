@@ -1,7 +1,7 @@
 import { collectDescendants, isInside, purgeSession, sessionsRoot, writeSessionMeta, readSessionMeta } from '../index.js'
 import { mkdtemp, mkdir, writeFile, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 
 const fail = []
 const eq = (name, got, want) => {
@@ -22,9 +22,11 @@ const exists = async (p) => { try { await stat(p); return true } catch { return 
     { header: { id: 'rewind-1', origin: 'rewind', parentSession: 'root' } },
   ]
   eq('cascade includes subagent and side only', collectDescendants(rows, 'root'), ['sub-1', 'side-1', 'sub-2'])
-  is('isInside accepts child', isInside('/a/b', '/a/b/c'))
-  is('isInside rejects escape', !isInside('/a/b', '/a/b/../c'))
-  eq('sessionsRoot prefers persistence.root', sessionsRoot({ root: '/custom/sessions' }), '/custom/sessions')
+  const rootDir = resolve('/a/b')
+  is('isInside accepts child', isInside(rootDir, join(rootDir, 'c')))
+  is('isInside rejects escape', !isInside(rootDir, join(rootDir, '..', 'c')))
+  const customRoot = resolve('/custom/sessions')
+  eq('sessionsRoot prefers persistence.root', sessionsRoot({ root: customRoot }), customRoot)
 }
 
 async function fixture(extraRows = []) {
