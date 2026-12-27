@@ -40,7 +40,7 @@ window.__ModuleLoader__.load({
         'dialog.noLog': 'No log directory on disk (leftover accounting only)',
         'dialog.activity': 'Running work',
         'dialog.resident': 'Still loaded in this DSH process',
-        'dialog.removes': 'Removes: the conversation log, the projection cache, workspace membership, pin/archive state, scheduled reminders bound to this session, its spill files, and a search-index reconciliation. Files the session created in your workspace are kept; attachments shared with other sessions are kept.',
+        'dialog.removes': 'Removes: the conversation log, its subagent and side-chat descendants, projection cache, workspace membership, pin/archive state, scheduled reminders bound to this session, and its spill files. Files created in your workspace, shared attachments, and independent forked sessions are kept.',
         'dialog.ack': 'I understand this cannot be undone',
         'dialog.force': 'Release it from memory first (needed while DSH still holds the session)',
         'dialog.stop': 'Stop its running work, then delete',
@@ -49,15 +49,16 @@ window.__ModuleLoader__.load({
         'dialog.busy': 'Deleting…',
         'error.SESSION_LOADED': 'DSH still holds this session. Tick “Release it from memory first” and try again.',
         'error.SESSION_RELEASE_FAILED': 'The session could not be released. Close its tab and retry, or restart DSH.',
+        'error.SESSION_RELEASE_TIMEOUT': 'The session did not release its live holders in time. Retry once it settles.',
+        'error.SESSION_BUSY': 'This session is open in another writer. Close it and retry.',
         'error.SESSION_ACTIVE': 'This session is still running work. Tick “Stop its running work” and try again.',
         'error.SESSION_STILL_ACTIVE': 'Work did not stop in time. Retry once it settles.',
         'error.SESSION_PENDING': 'This session still has unmaterialized content. Retry shortly.',
         'error.SESSION_NOT_FOUND': 'No session record was found; it may already be gone.',
+        'error.SUBAGENT_DELETE_FORBIDDEN': 'A subagent session can only be deleted together with its parent session.',
+        'error.DELETE_UNSUPPORTED': 'This DSH storage backend does not support permanent session deletion.',
         'error.DELETE_IN_PROGRESS': 'This session is already being deleted.',
         'error.SESSION_LIST_FAILED': 'The stored session list could not be read. Nothing was changed.',
-        'error.ARTIFACT_BUSY': 'A session directory is busy. Close anything using it and retry.',
-        'error.ARTIFACT_SYMLINK': 'Refused because the session directory is a symbolic link.',
-        'error.ARTIFACT_NOT_RESOLVED': 'The session is listed, but its log directory could not be found. Nothing was changed.',
         'error.HTTP_404': 'The Session wipe host service is not loaded yet. Restart DSH once to finish activating this plugin.',
         'error.META_CONFLICT': 'Session metadata was updated on another device.',
         'toast.deleted': 'Session permanently deleted',
@@ -74,27 +75,13 @@ window.__ModuleLoader__.load({
         'settings.sidebarDaily': 'Daily view',
         'settings.sidebarSaved': 'Left sidebar updated',
         'settings.sidebarSaveFailed': 'Could not update sidebar: {message}',
-        'settings.indexTitle': 'Search index',
-        'settings.indexDesc': 'Conversations are indexed on demand when searching message content. Rebuild or clear the cache here if needed.',
-        'settings.indexSessions': 'Indexed sessions',
-        'settings.indexSize': 'Cache size',
-        'settings.indexStatus': 'Status',
-        'settings.indexLoading': 'Checking index…',
-        'settings.indexReady': 'Up to date',
-        'settings.indexPending': '{count} not indexed yet',
-        'settings.indexRebuilding': 'Rebuilding {indexed}/{total}…',
-        'settings.indexRebuild': 'Rebuild',
-        'settings.indexClear': 'Clear cache',
-        'settings.indexRebuilt': 'Search index rebuilt',
-        'settings.indexCleared': 'Search index cleared',
-        'settings.indexFailed': 'Index action failed: {message}',
         'settings.aboutTitle': 'About this plugin',
         'settings.useLabel': 'How to use',
         'settings.use': 'Open any session’s “…” menu in the sidebar and choose “Delete permanently…”. Review the preview, confirm, and delete.',
         'settings.removesLabel': 'Removes',
-        'settings.removes': 'Conversation log directory, projection cache, workspace membership, pin/archive state, scheduled reminders bound to the session, spill files, subagent descendants, and search-index rows.',
+        'settings.removes': 'Conversation log, subagent and side-chat descendants, projection cache, workspace membership, pin/archive state, scheduled reminders bound to the session, and spill files.',
         'settings.keepsLabel': 'Keeps',
-        'settings.keeps': 'Files created in your workspace, shared attachments, and independent forked sessions.',
+        'settings.keeps': 'Files created in your workspace, shared attachments, and independent forked or rewound sessions.',
         'settings.noteLabel': 'Safety',
         'settings.note': 'No undo. A loaded session requires ticking “Release it from memory first”; running work requires ticking “Stop its running work”.',
         'menu.deleteAll': 'Delete all sessions…',
@@ -117,7 +104,8 @@ window.__ModuleLoader__.load({
         'daily.filterAll': 'All sessions',
         'daily.clearFilters': 'Clear search & filters',
         'daily.searching': 'Searching content…',
-        'daily.indexing': 'Indexing conversations {indexed}/{total}…',
+        'daily.indexing': 'Updating DSH search index…',
+        'daily.searchUnavailable': 'DSH native message search is disabled; showing title, tag and note matches only.',
         'daily.searchFailed': 'Content search failed: {message}',
         'daily.pinned': 'Pinned',
         'daily.pinnedBadge': 'Pinned',
@@ -171,7 +159,7 @@ window.__ModuleLoader__.load({
         'dialog.noLog': '磁盘上没有日志目录（仅清理残留记账）',
         'dialog.activity': '正在运行的工作',
         'dialog.resident': '仍驻留在当前 DSH 进程中',
-        'dialog.removes': '将删除：会话日志、投影缓存、工作区归属、置顶/归档状态、绑定到该会话的定时提醒、其溢出文件，并触发一次搜索索引对账。会话在工作区里生成的文件会保留；与其他会话共享的附件会保留。',
+        'dialog.removes': '将删除：会话日志、其子代理与侧边对话、投影缓存、工作区归属、置顶/归档状态、绑定到该会话的定时提醒及其溢出文件。工作区里生成的文件、共享附件以及独立的分支会话会保留。',
         'dialog.ack': '我已了解此操作不可恢复',
         'dialog.force': '先从内存中释放（DSH 仍持有该会话时需要）',
         'dialog.stop': '先停止其正在运行的工作，再删除',
@@ -180,15 +168,16 @@ window.__ModuleLoader__.load({
         'dialog.busy': '正在删除…',
         'error.SESSION_LOADED': 'DSH 仍持有该会话。请勾选「先从内存中释放」后重试。',
         'error.SESSION_RELEASE_FAILED': '无法释放该会话。请关闭其标签页后重试，或重启 DSH。',
+        'error.SESSION_RELEASE_TIMEOUT': '会话未能在限定时间内释放持有者，请稍后重试。',
+        'error.SESSION_BUSY': '该会话正被其他写入方占用，请关闭后重试。',
         'error.SESSION_ACTIVE': '该会话仍有正在运行的工作。请勾选「先停止其正在运行的工作」后重试。',
         'error.SESSION_STILL_ACTIVE': '工作未在预期时间内停止，请稍后重试。',
         'error.SESSION_PENDING': '该会话还有未落盘的内容，请稍后重试。',
         'error.SESSION_NOT_FOUND': '未找到会话记录，可能已被删除。',
+        'error.SUBAGENT_DELETE_FORBIDDEN': '子代理会话只能随其父会话一起删除。',
+        'error.DELETE_UNSUPPORTED': '当前 DSH 存储后端不支持永久删除会话。',
         'error.DELETE_IN_PROGRESS': '该会话正在被删除中。',
         'error.SESSION_LIST_FAILED': '无法读取已存储的会话列表，未做任何更改。',
-        'error.ARTIFACT_BUSY': '会话目录被占用。请关闭占用它的程序后重试。',
-        'error.ARTIFACT_SYMLINK': '会话目录是符号链接，已拒绝删除。',
-        'error.ARTIFACT_NOT_RESOLVED': '已找到会话记录，但未能定位其日志目录。未做任何更改。',
         'error.HTTP_404': 'Session wipe 的宿主服务尚未加载。请重启一次 DSH 以完成启用。',
         'error.META_CONFLICT': '该会话的元数据已在其他设备上更新。',
         'toast.deleted': '已彻底删除会话',
@@ -205,27 +194,13 @@ window.__ModuleLoader__.load({
         'settings.sidebarDaily': '按日视图',
         'settings.sidebarSaved': '左侧边栏已更新',
         'settings.sidebarSaveFailed': '无法更新侧边栏：{message}',
-        'settings.indexTitle': '搜索索引',
-        'settings.indexDesc': '搜索对话正文时按需建立缓存。如有需要，可在此重建或清空缓存。',
-        'settings.indexSessions': '已索引会话',
-        'settings.indexSize': '缓存大小',
-        'settings.indexStatus': '状态',
-        'settings.indexLoading': '正在检查索引…',
-        'settings.indexReady': '已是最新',
-        'settings.indexPending': '{count} 个尚未索引',
-        'settings.indexRebuilding': '正在重建 {indexed}/{total}…',
-        'settings.indexRebuild': '重建索引',
-        'settings.indexClear': '清空缓存',
-        'settings.indexRebuilt': '搜索索引已重建',
-        'settings.indexCleared': '搜索索引已清空',
-        'settings.indexFailed': '索引操作失败：{message}',
         'settings.aboutTitle': '插件说明',
         'settings.useLabel': '使用方法',
         'settings.use': '在侧边栏中打开任意会话的「…」菜单并选择「彻底删除…」，查看预览并确认后删除。',
         'settings.removesLabel': '会删除',
-        'settings.removes': '会话日志目录、投影缓存、工作区归属、置顶/归档状态、绑定的定时提醒、溢出文件、子会话以及搜索索引记录。',
+        'settings.removes': '会话日志、子代理与侧边对话、投影缓存、工作区归属、置顶/归档状态、绑定的定时提醒和溢出文件。',
         'settings.keepsLabel': '会保留',
-        'settings.keeps': '会话在工作区里生成的文件、与其他会话共享的附件，以及独立的分支（fork）会话。',
+        'settings.keeps': '会话在工作区里生成的文件、共享附件，以及独立的分支（fork）或回溯会话。',
         'settings.noteLabel': '安全提示',
         'settings.note': '操作不可撤销。仍驻留内存的会话需勾选「先从内存中释放」；正在运行的工作需勾选「先停止其正在运行的工作」。',
         'menu.deleteAll': '彻底删除所有会话…',
@@ -248,7 +223,8 @@ window.__ModuleLoader__.load({
         'daily.filterAll': '全部会话',
         'daily.clearFilters': '清除搜索和筛选',
         'daily.searching': '正在搜索正文…',
-        'daily.indexing': '正在建立正文索引 {indexed}/{total}…',
+        'daily.indexing': '正在更新 DSH 搜索索引…',
+        'daily.searchUnavailable': 'DSH 原生全文搜索未启用，当前仅匹配标题、标签与备注。',
         'daily.searchFailed': '正文搜索失败：{message}',
         'daily.pinned': '已固定',
         'daily.pinnedBadge': '已固定',
@@ -302,7 +278,7 @@ window.__ModuleLoader__.load({
         'dialog.noLog': 'Diskte log dizini yok (yalnızca artık kayıtlar temizlenir)',
         'dialog.activity': 'Çalışan iş',
         'dialog.resident': 'Hâlâ bu DSH sürecinde yüklü',
-        'dialog.removes': 'Silinecekler: konuşma logu, projeksiyon önbelleği, çalışma alanı üyeliği, sabitle/arşiv durumu, bu oturuma bağlı zamanlanmış hatırlatmalar, taşma dosyaları ve bir arama dizini uzlaştırması. Oturumun çalışma alanında oluşturduğu dosyalar korunur; diğer oturumlarla paylaşılan ekler korunur.',
+        'dialog.removes': 'Silinecekler: konuşma logu, subagent ve yan sohbet alt oturumları, projeksiyon önbelleği, çalışma alanı üyeliği, sabitle/arşiv durumu, bu oturuma bağlı zamanlanmış hatırlatmalar ve taşma dosyaları. Çalışma alanında oluşturulan dosyalar, paylaşılan ekler ve bağımsız fork oturumları korunur.',
         'dialog.ack': 'Bunun geri alınamayacağını anladım',
         'dialog.force': 'Önce bellekten serbest bırak (DSH oturumu hâlâ tutuyorsa gerekir)',
         'dialog.stop': 'Çalışan işini durdur, sonra sil',
@@ -311,15 +287,16 @@ window.__ModuleLoader__.load({
         'dialog.busy': 'Siliniyor…',
         'error.SESSION_LOADED': 'DSH bu oturumu hâlâ tutuyor. “Önce bellekten serbest bırak” seçeneğini işaretleyip tekrar dene.',
         'error.SESSION_RELEASE_FAILED': 'Oturum serbest bırakılamadı. Sekmesini kapatıp tekrar dene veya DSH’yi yeniden başlat.',
+        'error.SESSION_RELEASE_TIMEOUT': 'Oturum zamanında serbest bırakılamadı. Oturduktan sonra tekrar dene.',
+        'error.SESSION_BUSY': 'Bu oturum başka bir yazıcı tarafından kullanılıyor. Kapatıp tekrar dene.',
         'error.SESSION_ACTIVE': 'Bu oturumda hâlâ çalışan iş var. “Çalışan işini durdur” seçeneğini işaretleyip tekrar dene.',
         'error.SESSION_STILL_ACTIVE': 'İş zamanında durmadı. Oturduktan sonra tekrar dene.',
         'error.SESSION_PENDING': 'Bu oturumun henüz diske yazılmamış içeriği var. Kısa süre sonra tekrar dene.',
         'error.SESSION_NOT_FOUND': 'Oturum kaydı bulunamadı; zaten silinmiş olabilir.',
+        'error.SUBAGENT_DELETE_FORBIDDEN': 'Bir alt oturum (subagent) yalnızca üst oturumuyla birlikte silinebilir.',
+        'error.DELETE_UNSUPPORTED': 'Bu DSH depolama arka ucu kalıcı oturum silmeyi desteklemiyor.',
         'error.DELETE_IN_PROGRESS': 'Bu oturum zaten siliniyor.',
         'error.SESSION_LIST_FAILED': 'Saklanan oturum listesi okunamadı. Hiçbir şey değiştirilmedi.',
-        'error.ARTIFACT_BUSY': 'Oturum dizini meşgul. Onu kullanan şeyi kapatıp tekrar dene.',
-        'error.ARTIFACT_SYMLINK': 'Oturum dizini sembolik bağlantı olduğu için silme reddedildi.',
-        'error.ARTIFACT_NOT_RESOLVED': 'Oturum kayıtlı ama log dizini bulunamadı. Hiçbir şey değiştirilmedi.',
         'error.HTTP_404': 'Session wipe eklentisinin host tarafı henüz yüklenmedi. Kurulumu tamamlamak için DSH’yi bir kez yeniden başlat.',
         'error.META_CONFLICT': 'Oturum bilgileri başka bir cihazda güncellendi.',
         'toast.deleted': 'Oturum kalıcı olarak silindi',
@@ -336,27 +313,13 @@ window.__ModuleLoader__.load({
         'settings.sidebarDaily': 'Günlük görünüm',
         'settings.sidebarSaved': 'Sol kenar çubuğu güncellendi',
         'settings.sidebarSaveFailed': 'Kenar çubuğu güncellenemedi: {message}',
-        'settings.indexTitle': 'Arama indeksi',
-        'settings.indexDesc': 'Mesaj içi arama yapılırken konuşmalar isteğe bağlı indekslenir. Gerekirse önbelleği buradan yeniden oluşturabilir veya temizleyebilirsin.',
-        'settings.indexSessions': 'İndekslenen oturum',
-        'settings.indexSize': 'Önbellek boyutu',
-        'settings.indexStatus': 'Durum',
-        'settings.indexLoading': 'İndeks kontrol ediliyor…',
-        'settings.indexReady': 'Güncel',
-        'settings.indexPending': '{count} oturum henüz indekslenmedi',
-        'settings.indexRebuilding': 'Yeniden oluşturuluyor {indexed}/{total}…',
-        'settings.indexRebuild': 'Yeniden oluştur',
-        'settings.indexClear': 'Önbelleği temizle',
-        'settings.indexRebuilt': 'Arama indeksi yeniden oluşturuldu',
-        'settings.indexCleared': 'Arama indeksi temizlendi',
-        'settings.indexFailed': 'İndeks işlemi başarısız: {message}',
         'settings.aboutTitle': 'Eklenti hakkında',
         'settings.useLabel': 'Nasıl kullanılır',
         'settings.use': 'Kenar çubuğunda herhangi bir oturumun “…” menüsünü açıp “Kalıcı olarak sil…” seçeneğini seç. Önizlemeyi kontrol edip onay kutusunu işaretleyerek sil.',
         'settings.removesLabel': 'Silinenler',
-        'settings.removes': 'Konuşma log dizini, projeksiyon önbelleği, çalışma alanı üyeliği, sabitle/arşiv durumu, oturuma bağlı zamanlanmış hatırlatmalar, taşma dosyaları, alt oturumlar (subagent) ve arama dizini kayıtları.',
+        'settings.removes': 'Konuşma logu, subagent ve yan sohbet alt oturumları, projeksiyon önbelleği, çalışma alanı üyeliği, sabitle/arşiv durumu, oturuma bağlı zamanlanmış hatırlatmalar ve taşma dosyaları.',
         'settings.keepsLabel': 'Korunanlar',
-        'settings.keeps': 'Çalışma alanında oluşturulan proje dosyaları, diğer oturumlarla paylaşılan ekler ve bağımsız fork oturumları.',
+        'settings.keeps': 'Çalışma alanında oluşturulan proje dosyaları, paylaşılan ekler ve bağımsız fork / rewind oturumları.',
         'settings.noteLabel': 'Güvenlik',
         'settings.note': 'Geri alınamaz. Bellekte açık olan oturum için “Önce bellekten serbest bırak”, çalışan işi varsa “Çalışan işini durdur” seçeneği gerekir.',
         'menu.deleteAll': 'Tüm oturumları kalıcı sil…',
@@ -379,7 +342,8 @@ window.__ModuleLoader__.load({
         'daily.filterAll': 'Tüm oturumlar',
         'daily.clearFilters': 'Aramayı ve filtreleri temizle',
         'daily.searching': 'İçerik aranıyor…',
-        'daily.indexing': 'Konuşmalar indeksleniyor {indexed}/{total}…',
+        'daily.indexing': 'DSH arama indeksi güncelleniyor…',
+        'daily.searchUnavailable': 'DSH yerel içerik araması kapalı; yalnızca başlık, etiket ve not eşleşmeleri gösteriliyor.',
         'daily.searchFailed': 'İçerik araması başarısız: {message}',
         'daily.pinned': 'Sabitlenenler',
         'daily.pinnedBadge': 'Sabitlenmiş',
@@ -1213,31 +1177,11 @@ window.__ModuleLoader__.load({
       const [savingSidebar, setSavingSidebar] = React.useState(false)
       const [sidebarStatus, setSidebarStatus] = React.useState(null)
       const [sidebarError, setSidebarError] = React.useState(null)
-      const [indexInfo, setIndexInfo] = React.useState(null)
-      const [indexLoading, setIndexLoading] = React.useState(true)
-      const [indexBusy, setIndexBusy] = React.useState(false)
-      const [indexRebuilding, setIndexRebuilding] = React.useState(false)
-      const [indexStatusMsg, setIndexStatusMsg] = React.useState(null)
-      const [indexError, setIndexError] = React.useState(null)
       const mountedRef = React.useRef(true)
       const t = props.t
 
       React.useEffect(() => {
         mountedRef.current = true
-        setIndexLoading(true)
-        call({ action: 'index-status' })
-          .then((data) => {
-            if (!mountedRef.current) return
-            setIndexInfo(data)
-            setIndexError(null)
-          })
-          .catch((reason) => {
-            if (!mountedRef.current) return
-            setIndexError(translate(t, 'settings.indexFailed', { message: reason?.message ?? String(reason) }))
-          })
-          .finally(() => {
-            if (mountedRef.current) setIndexLoading(false)
-          })
         return () => { mountedRef.current = false }
       }, [])
 
@@ -1291,64 +1235,6 @@ window.__ModuleLoader__.load({
           })
       }
 
-      const runIndexRebuild = async () => {
-        if (indexBusy) return
-        setIndexBusy(true)
-        setIndexRebuilding(true)
-        setIndexStatusMsg(null)
-        setIndexError(null)
-        try {
-          let first = true
-          for (let pass = 0; pass < 200; pass += 1) {
-            if (!mountedRef.current) return
-            const data = await call({ action: 'index-rebuild', reset: first, budgetMs: 400 })
-            first = false
-            if (!mountedRef.current) return
-            setIndexInfo(data)
-            if (data?.ready === true) break
-          }
-          if (mountedRef.current) {
-            setIndexStatusMsg(translate(t, 'settings.indexRebuilt'))
-          }
-        } catch (reason) {
-          if (mountedRef.current) {
-            setIndexError(translate(t, 'settings.indexFailed', { message: reason?.message ?? String(reason) }))
-          }
-        } finally {
-          if (mountedRef.current) {
-            setIndexRebuilding(false)
-            setIndexBusy(false)
-          }
-        }
-      }
-
-      const runIndexClear = async () => {
-        if (indexBusy) return
-        setIndexBusy(true)
-        setIndexStatusMsg(null)
-        setIndexError(null)
-        try {
-          const data = await call({ action: 'index-clear' })
-          if (!mountedRef.current) return
-          setIndexInfo(data)
-          setIndexStatusMsg(translate(t, 'settings.indexCleared'))
-        } catch (reason) {
-          if (mountedRef.current) {
-            setIndexError(translate(t, 'settings.indexFailed', { message: reason?.message ?? String(reason) }))
-          }
-        } finally {
-          if (mountedRef.current) setIndexBusy(false)
-        }
-      }
-
-      const indexStateLabel = indexRebuilding && indexInfo !== null
-        ? translate(t, 'settings.indexRebuilding', { indexed: indexInfo.indexed ?? 0, total: indexInfo.total ?? 0 })
-        : indexInfo === null
-          ? translate(t, 'settings.indexLoading')
-          : indexInfo.ready === true
-            ? translate(t, 'settings.indexReady')
-            : translate(t, 'settings.indexPending', { count: indexInfo.pending ?? 0 })
-
       return h('div', { className: `${PREFIX}-settings` },
         h('h4', { className: `${PREFIX}-settings-title` }, translate(t, 'settings.title')),
         h('p', { className: `${PREFIX}-settings-desc` }, translate(t, 'settings.desc')),
@@ -1378,39 +1264,6 @@ window.__ModuleLoader__.load({
             }, label))),
           sidebarStatus !== null ? h('p', { className: `${PREFIX}-status`, role: 'status' }, sidebarStatus) : null,
           sidebarError !== null ? h('p', { className: `${PREFIX}-error`, role: 'alert' }, sidebarError) : null),
-
-        h('div', { className: `${PREFIX}-settings-sec` },
-          h('h4', { className: `${PREFIX}-settings-title` }, translate(t, 'settings.indexTitle')),
-          h('p', { className: `${PREFIX}-settings-desc` }, translate(t, 'settings.indexDesc')),
-          indexLoading && indexInfo === null
-            ? h('p', { className: `${PREFIX}-status`, role: 'status' }, translate(t, 'settings.indexLoading'))
-            : indexInfo !== null
-              ? h('div', { className: `${PREFIX}-facts` },
-                  h('div', { className: `${PREFIX}-fact` },
-                    h('b', null, `${translate(t, 'settings.indexSessions')}:`),
-                    h('span', null, `${indexInfo.indexed ?? 0} / ${indexInfo.total ?? 0}`)),
-                  h('div', { className: `${PREFIX}-fact` },
-                    h('b', null, `${translate(t, 'settings.indexSize')}:`),
-                    h('span', null, formatSize(indexInfo.sizeBytes ?? 0))),
-                  h('div', { className: `${PREFIX}-fact` },
-                    h('b', null, `${translate(t, 'settings.indexStatus')}:`),
-                    h('span', null, indexStateLabel)))
-              : null,
-          h('div', { className: `${PREFIX}-lang-row` },
-            h('button', {
-              type: 'button',
-              className: `${PREFIX}-lang-btn`,
-              disabled: indexBusy || indexLoading,
-              onClick: () => { void runIndexRebuild() },
-            }, translate(t, 'settings.indexRebuild')),
-            h('button', {
-              type: 'button',
-              className: `${PREFIX}-lang-btn`,
-              disabled: indexBusy || indexLoading || (indexInfo !== null && (indexInfo.indexed ?? 0) === 0 && (indexInfo.sizeBytes ?? 0) === 0),
-              onClick: () => { void runIndexClear() },
-            }, translate(t, 'settings.indexClear'))),
-          indexStatusMsg !== null ? h('p', { className: `${PREFIX}-status`, role: 'status' }, indexStatusMsg) : null,
-          indexError !== null ? h('p', { className: `${PREFIX}-error`, role: 'alert' }, indexError) : null),
 
         h('div', { className: `${PREFIX}-about` },
           h('h4', { className: `${PREFIX}-settings-title` }, translate(t, 'settings.aboutTitle')),
@@ -1515,10 +1368,10 @@ window.__ModuleLoader__.load({
       }
 
       // Optional live DSH session status subscription (pending approvals, running, unread completion).
-      ctx.inject?.(['uiSession', 'uiSession.sessionStatus'], (inner) => {
+      ctx.inject?.(['uiSession', 'uiSession:sessionStatus'], (inner) => {
         let svc = null
         try {
-          svc = inner.uiSession?.sessionStatus ?? inner.get?.('uiSession')?.sessionStatus ?? inner.get?.('uiSession.sessionStatus') ?? inner['uiSession.sessionStatus'] ?? null
+          svc = inner.uiSession?.sessionStatus ?? inner.get?.('uiSession')?.sessionStatus ?? inner.get?.('uiSession:sessionStatus') ?? inner['uiSession:sessionStatus'] ?? null
         } catch {
           svc = null
         }
@@ -1809,18 +1662,48 @@ window.__ModuleLoader__.load({
       return [...groups.values()]
     }
 
-    function triggerMarkdownDownload(filename, markdown) {
-      if (typeof document === 'undefined' || typeof URL === 'undefined') return
+    function markdownFilename(title, sessionId) {
+      const slug = String(title ?? '')
+        .toLowerCase()
+        .replace(/[^a-z0-9\u00c0-\u024f\u4e00-\u9fff]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 48)
+      const shortId = String(sessionId ?? 'session').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 12) || 'session'
+      return `${slug || 'session'}-${shortId}.md`
+    }
+
+    async function triggerMarkdownDownload(filename, markdown) {
+      const safeName = filename || 'session.md'
       const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' })
+      // iPhone/iPad standalone PWA: Web Share opens the native Save to Files / AirDrop sheet
+      // instead of navigating the PWA into an unclosable text viewer.
+      const isIosStandalone = typeof navigator !== 'undefined'
+        && (navigator.standalone === true
+          || (typeof window !== 'undefined' && window.matchMedia?.('(display-mode: standalone)')?.matches === true))
+        && /iPad|iPhone|iPod/i.test(navigator.userAgent ?? '')
+      if (isIosStandalone && typeof File === 'function' && typeof navigator.share === 'function') {
+        try {
+          const file = new File([blob], safeName, { type: 'text/markdown;charset=utf-8' })
+          if (typeof navigator.canShare !== 'function' || navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], title: safeName })
+            return 'shared'
+          }
+        } catch (err) {
+          if (err?.name === 'AbortError') return 'cancelled'
+          // Fall through to standard anchor download if Web Share rejects.
+        }
+      }
+      if (typeof document === 'undefined' || typeof URL === 'undefined') return 'skipped'
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = filename || 'session.md'
+      a.download = safeName
       a.style.display = 'none'
       document.body.appendChild(a)
       a.click()
       a.remove()
       setTimeout(() => URL.revokeObjectURL(url), 1000)
+      return 'downloaded'
     }
 
     /** Extract DSH pending interaction kind (`approval` | `question` | `plan-review`). */
@@ -1955,11 +1838,11 @@ window.__ModuleLoader__.load({
       const [searchScope, setSearchScope] = React.useState('quick') // 'quick' | 'all' | 'messages'
       const [contentSearch, setContentSearch] = React.useState({
         query: '',
+        scope: 'quick',
         matches: null,
         error: null,
+        available: true,
         ready: true,
-        indexed: 0,
-        total: 0,
       })
       const [searchingContent, setSearchingContent] = React.useState(false)
       const [filterMode, setFilterMode] = React.useState('all') // 'all' | 'pinned' | 'tag:<name>'
@@ -2027,27 +1910,29 @@ window.__ModuleLoader__.load({
 
       const contentEnabled = searchScope !== 'quick'
 
-      // Debounced full-text content search with budgeted incremental polling when scope includes messages.
+      // Debounced native DSH full-text search when scope includes messages.
       React.useEffect(() => {
         const trimmed = query.trim()
         if (!contentEnabled || trimmed === '') {
-          setContentSearch({ query: '', matches: null, error: null, ready: true, indexed: 0, total: 0 })
+          setContentSearch({ query: '', scope: searchScope, matches: null, error: null, available: true, ready: true })
           setSearchingContent(false)
           return undefined
         }
         let cancelled = false
         let timer = 0
+        let attempt = 0
         setSearchingContent(true)
         const runPass = () => {
-          call({ action: 'search', query: trimmed })
+          const continuation = attempt > 0
+          attempt += 1
+          call({ action: 'search', query: trimmed, scope: searchScope, continuation })
             .then((data) => {
               if (cancelled) return
+              const available = data?.available !== false
               const map = new Map()
               for (const m of data?.matches ?? []) map.set(m.sessionId, m)
-              const ready = data?.ready !== false
-              const indexed = typeof data?.indexed === 'number' ? data.indexed : 0
-              const total = typeof data?.total === 'number' ? data.total : 0
-              setContentSearch({ query: trimmed, matches: map, error: null, ready, indexed, total })
+              const ready = !available || data?.ready !== false || attempt >= 8
+              setContentSearch({ query: trimmed, scope: searchScope, matches: map, error: null, available, ready })
               if (ready) {
                 setSearchingContent(false)
               } else {
@@ -2058,11 +1943,11 @@ window.__ModuleLoader__.load({
               if (cancelled) return
               setContentSearch({
                 query: trimmed,
+                scope: searchScope,
                 matches: new Map(),
                 error: err?.message ?? String(err),
+                available: true,
                 ready: true,
-                indexed: 0,
-                total: 0,
               })
               setSearchingContent(false)
             })
@@ -2072,20 +1957,20 @@ window.__ModuleLoader__.load({
           cancelled = true
           clearTimeout(timer)
         }
-      }, [contentEnabled, query])
+      }, [contentEnabled, searchScope, query])
 
       const trimmedQuery = query.trim()
-      const activeContentMatches = contentEnabled && contentSearch.query === trimmedQuery
-        ? contentSearch.matches
-        : null
-      const activeSearchError = contentEnabled && contentSearch.query === trimmedQuery && contentSearch.error !== null
+      const matchesCurrentQuery = contentEnabled && contentSearch.query === trimmedQuery && contentSearch.scope === searchScope
+      const activeContentMatches = matchesCurrentQuery ? contentSearch.matches : null
+      const activeSearchError = matchesCurrentQuery && contentSearch.error !== null
         ? t('daily.searchFailed', { message: contentSearch.error })
         : null
-      const indexingProgress = contentEnabled && contentSearch.query === trimmedQuery && !contentSearch.ready && contentSearch.total > 0
-        ? { indexed: contentSearch.indexed, total: contentSearch.total }
+      const activeSearchUnavailable = matchesCurrentQuery && contentSearch.available === false
+        ? t('daily.searchUnavailable')
         : null
+      const indexingNative = matchesCurrentQuery && !contentSearch.ready
 
-      // Eligible top-level sessions sorted newest-first, enriched with live DSH status and subagent counts.
+      // Eligible top-level sessions (including independent fork/rewind sessions, excluding subagent/side).
       const allItems = React.useMemo(() => {
         const raw = Array.isArray(listSnap?.items)
           ? listSnap.items
@@ -2093,6 +1978,7 @@ window.__ModuleLoader__.load({
         const runningSubagents = new Map()
         for (const entry of raw) {
           if (!entry) continue
+          if (entry.origin !== 'subagent' && entry.origin !== 'side') continue
           const parentId = typeof entry.parentSession === 'string' && entry.parentSession !== ''
             ? entry.parentSession
             : typeof entry.parentId === 'string' && entry.parentId !== ''
@@ -2108,15 +1994,28 @@ window.__ModuleLoader__.load({
         return raw
           .filter((s) =>
             s
-            && s.origin === undefined
-            && s.parentId === undefined
+            && s.origin !== 'subagent'
+            && s.origin !== 'side'
             && s.blank !== true
             && typeof s.updatedAt === 'number'
             && Number.isFinite(s.updatedAt)
             && s.updatedAt > 0)
           .sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0) || String(a.id).localeCompare(String(b.id)))
           .map((s) => {
-            const trimmed = typeof s.displayTitle === 'string' ? s.displayTitle.trim() : ''
+            const timeLabel = formatClock(new Date(s.updatedAt))
+            const durableTitle = typeof s.title === 'string' ? s.title.trim() : ''
+            const rawDisplay = typeof s.displayTitle === 'string' ? s.displayTitle.trim() : ''
+            const cwdBase = typeof s.cwd === 'string' && s.cwd.trim() !== ''
+              ? s.cwd.trim().replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? ''
+              : ''
+            const isFallbackDisplay = rawDisplay === ''
+              || rawDisplay === s.id
+              || (cwdBase !== '' && rawDisplay === cwdBase)
+            const resolvedTitle = durableTitle !== ''
+              ? durableTitle
+              : !isFallbackDisplay
+                ? rawDisplay
+                : `${untitled} · ${timeLabel}`
             const meta = metaMap[s.id]
             const st = statusMap instanceof Map ? statusMap.get(s.id) : undefined
             const subagents = runningSubagents.get(s.id) ?? 0
@@ -2131,9 +2030,9 @@ window.__ModuleLoader__.load({
             }
             return {
               id: s.id,
-              title: trimmed !== '' ? trimmed : untitled,
+              title: resolvedTitle,
               updatedAt: s.updatedAt,
-              timeLabel: formatClock(new Date(s.updatedAt)),
+              timeLabel,
               running: liveStatus?.state === 'running',
               liveStatus,
               pinned: meta?.pinned === true,
@@ -2356,9 +2255,18 @@ window.__ModuleLoader__.load({
         setSheet(null)
         setExportingId(item.id)
         try {
-          const res = await call({ action: 'export', sessionId: item.id, title: item.title })
-          triggerMarkdownDownload(res.filename, res.markdown)
-          showToast(t('daily.exportDone'))
+          const response = await fetch(`/api/session.markdown?sessionId=${encodeURIComponent(item.id)}`, {
+            method: 'GET',
+            credentials: 'same-origin',
+            headers: { accept: 'text/markdown, text/plain;q=0.9, */*;q=0.1' },
+          })
+          if (!response.ok) {
+            const detail = (await response.text().catch(() => '')).trim()
+            throw new Error(detail || `HTTP ${response.status}`)
+          }
+          const markdown = await response.text()
+          const outcome = await triggerMarkdownDownload(markdownFilename(item.title, item.id), markdown)
+          if (outcome !== 'cancelled') showToast(t('daily.exportDone'))
         } catch (err) {
           showToast(t('daily.exportFailed', { message: err?.message ?? String(err) }))
         } finally {
@@ -2805,9 +2713,10 @@ window.__ModuleLoader__.load({
         h('div', { className: `${PREFIX}-daily-body` },
           errorMsg && h('div', { className: `${PREFIX}-daily-err`, role: 'alert' }, errorMsg),
           activeSearchError && h('div', { className: `${PREFIX}-daily-err`, role: 'alert' }, activeSearchError),
+          activeSearchUnavailable && h('div', { className: `${PREFIX}-daily-status`, role: 'status' }, activeSearchUnavailable),
           searchingContent && h('div', { className: `${PREFIX}-daily-status`, role: 'status' },
-            indexingProgress !== null
-              ? t('daily.indexing', indexingProgress)
+            indexingNative
+              ? t('daily.indexing')
               : t('daily.searching')),
 
           // Pinned section (deduplicated from day groups)
