@@ -53,6 +53,7 @@ window.__ModuleLoader__.load({
         'error.SESSION_BUSY': 'This session is open in another writer. Close it and retry.',
         'error.SESSION_ACTIVE': 'This session is still running work. Tick “Stop its running work” and try again.',
         'error.SESSION_STILL_ACTIVE': 'Work did not stop in time. Retry once it settles.',
+        'error.ACTIVITY_CHECK_FAILED': 'Could not verify whether this session has running work. Nothing was changed.',
         'error.SESSION_PENDING': 'This session still has unmaterialized content. Retry shortly.',
         'error.SESSION_NOT_FOUND': 'No session record was found; it may already be gone.',
         'error.SUBAGENT_DELETE_FORBIDDEN': 'A subagent session can only be deleted together with its parent session.',
@@ -106,6 +107,8 @@ window.__ModuleLoader__.load({
         'daily.searching': 'Searching content…',
         'daily.indexing': 'Updating DSH search index…',
         'daily.searchUnavailable': 'DSH native message search is disabled; showing title, tag and note matches only.',
+        'daily.searchMore': 'Showing top matches; refine your query for more.',
+        'daily.searchIncomplete': 'Search index is still updating; results may be incomplete.',
         'daily.searchFailed': 'Content search failed: {message}',
         'daily.pinned': 'Pinned',
         'daily.pinnedBadge': 'Pinned',
@@ -121,6 +124,7 @@ window.__ModuleLoader__.load({
         'daily.delete': 'Delete',
         'daily.confirmDeleteTitle': 'Delete {count} sessions permanently?',
         'daily.confirmDeleteNote': 'This permanently removes the selected sessions from disk and cannot be undone.',
+        'daily.confirmDescendants': '{count} session(s) and {descendants} linked sub-session(s) will be permanently deleted.',
         'daily.confirmDeleteAction': 'Delete permanently ({count})',
         'daily.confirmListChanged': 'Some selected sessions are no longer in the list. Only the sessions shown below will be deleted.',
         'daily.confirmActiveWarn': '{count} selected session(s) have active work. Confirm stopping them before deleting.',
@@ -172,6 +176,7 @@ window.__ModuleLoader__.load({
         'error.SESSION_BUSY': '该会话正被其他写入方占用，请关闭后重试。',
         'error.SESSION_ACTIVE': '该会话仍有正在运行的工作。请勾选「先停止其正在运行的工作」后重试。',
         'error.SESSION_STILL_ACTIVE': '工作未在预期时间内停止，请稍后重试。',
+        'error.ACTIVITY_CHECK_FAILED': '无法确认该会话是否有正在运行的工作，未做任何更改。',
         'error.SESSION_PENDING': '该会话还有未落盘的内容，请稍后重试。',
         'error.SESSION_NOT_FOUND': '未找到会话记录，可能已被删除。',
         'error.SUBAGENT_DELETE_FORBIDDEN': '子代理会话只能随其父会话一起删除。',
@@ -225,6 +230,8 @@ window.__ModuleLoader__.load({
         'daily.searching': '正在搜索正文…',
         'daily.indexing': '正在更新 DSH 搜索索引…',
         'daily.searchUnavailable': 'DSH 原生全文搜索未启用，当前仅匹配标题、标签与备注。',
+        'daily.searchMore': '仅显示前部分匹配结果，请缩小关键词范围。',
+        'daily.searchIncomplete': '搜索索引仍在更新中，当前结果可能不完整。',
         'daily.searchFailed': '正文搜索失败：{message}',
         'daily.pinned': '已固定',
         'daily.pinnedBadge': '已固定',
@@ -240,6 +247,7 @@ window.__ModuleLoader__.load({
         'daily.delete': '删除',
         'daily.confirmDeleteTitle': '彻底删除 {count} 个会话？',
         'daily.confirmDeleteNote': '将从磁盘永久删除所选会话，此操作不可撤销。',
+        'daily.confirmDescendants': '将彻底删除 {count} 个会话及其关联的 {descendants} 个子会话。',
         'daily.confirmDeleteAction': '彻底删除 ({count})',
         'daily.confirmListChanged': '部分已选会话已不在列表中，仅会删除下方列出的会话。',
         'daily.confirmActiveWarn': '所选会话中有 {count} 个正在运行，请先确认停止后再删除。',
@@ -291,6 +299,7 @@ window.__ModuleLoader__.load({
         'error.SESSION_BUSY': 'Bu oturum başka bir yazıcı tarafından kullanılıyor. Kapatıp tekrar dene.',
         'error.SESSION_ACTIVE': 'Bu oturumda hâlâ çalışan iş var. “Çalışan işini durdur” seçeneğini işaretleyip tekrar dene.',
         'error.SESSION_STILL_ACTIVE': 'İş zamanında durmadı. Oturduktan sonra tekrar dene.',
+        'error.ACTIVITY_CHECK_FAILED': 'Bu oturumda çalışan iş olup olmadığı doğrulanamadı. Hiçbir şey değiştirilmedi.',
         'error.SESSION_PENDING': 'Bu oturumun henüz diske yazılmamış içeriği var. Kısa süre sonra tekrar dene.',
         'error.SESSION_NOT_FOUND': 'Oturum kaydı bulunamadı; zaten silinmiş olabilir.',
         'error.SUBAGENT_DELETE_FORBIDDEN': 'Bir alt oturum (subagent) yalnızca üst oturumuyla birlikte silinebilir.',
@@ -344,6 +353,8 @@ window.__ModuleLoader__.load({
         'daily.searching': 'İçerik aranıyor…',
         'daily.indexing': 'DSH arama indeksi güncelleniyor…',
         'daily.searchUnavailable': 'DSH yerel içerik araması kapalı; yalnızca başlık, etiket ve not eşleşmeleri gösteriliyor.',
+        'daily.searchMore': 'İlk sonuçlar gösteriliyor; daha fazlası için aramayı daralt.',
+        'daily.searchIncomplete': 'Arama indeksi hâlâ güncelleniyor; sonuçlar eksik olabilir.',
         'daily.searchFailed': 'İçerik araması başarısız: {message}',
         'daily.pinned': 'Sabitlenenler',
         'daily.pinnedBadge': 'Sabitlenmiş',
@@ -359,6 +370,7 @@ window.__ModuleLoader__.load({
         'daily.delete': 'Sil',
         'daily.confirmDeleteTitle': '{count} oturum kalıcı olarak silinsin mi?',
         'daily.confirmDeleteNote': 'Seçilen oturumlar diskten kalıcı olarak silinir ve geri alınamaz.',
+        'daily.confirmDescendants': '{count} oturum ve bunlara bağlı {descendants} alt oturum kalıcı olarak silinecek.',
         'daily.confirmDeleteAction': 'Kalıcı olarak sil ({count})',
         'daily.confirmListChanged': 'Seçili oturumlardan bazıları artık listede değil. Yalnızca aşağıda gösterilen oturumlar silinecek.',
         'daily.confirmActiveWarn': 'Seçili {count} oturumda çalışan işlem var. Silmeden önce durdurmayı onaylayın.',
@@ -850,12 +862,13 @@ window.__ModuleLoader__.load({
           .then((report) => {
             requestStore.set(null)
             const removedIds = new Set([
-              sessionId,
               ...(Array.isArray(report?.deleted) ? report.deleted : []),
               ...(Array.isArray(report?.cleaned) ? report.cleaned : []),
             ])
-            props.clearIfOpen?.(removedIds)
-            pruneLocalMeta(removedIds)
+            if (removedIds.size > 0) {
+              props.clearIfOpen?.(removedIds)
+              pruneLocalMeta(removedIds)
+            }
             // The Host already emits `api-session/removed` for every id it
             // touched, and the session controller forwards that into
             // `sessions.handleSessionRemoved`; replaying it here would apply the
@@ -1843,6 +1856,8 @@ window.__ModuleLoader__.load({
         error: null,
         available: true,
         ready: true,
+        hasMore: false,
+        incomplete: false,
       })
       const [searchingContent, setSearchingContent] = React.useState(false)
       const [filterMode, setFilterMode] = React.useState('all') // 'all' | 'pinned' | 'tag:<name>'
@@ -1852,6 +1867,7 @@ window.__ModuleLoader__.load({
       const [selectedIds, setSelectedIds] = React.useState(() => new Set())
       // Active modal sheet: null | { type: 'filters' } | { type: 'more', sessionId } | { type: 'edit', sessionId } | { type: 'confirm-delete', ids }
       const [sheet, setSheet] = React.useState(null)
+      const [batchPreview, setBatchPreview] = React.useState(null)
       const [stopBatchActive, setStopBatchActive] = React.useState(false)
       const [todayKey, setTodayKey] = React.useState(() => localDayKey(new Date()))
       const [deleting, setDeleting] = React.useState(false)
@@ -1908,13 +1924,44 @@ window.__ModuleLoader__.load({
         return () => { cancelled = true }
       }, [])
 
+      // Fetch linked subagent/side-chat counts & host activity when batch delete confirmation opens.
+      const batchPreviewKey = sheet?.type === 'confirm-delete' && Array.isArray(sheet.ids)
+        ? sheet.ids.join('\n')
+        : ''
+      React.useEffect(() => {
+        if (batchPreviewKey === '') {
+          setBatchPreview(null)
+          return undefined
+        }
+        const ids = batchPreviewKey.split('\n').filter(Boolean)
+        if (ids.length === 0) {
+          setBatchPreview(null)
+          return undefined
+        }
+        let cancelled = false
+        setBatchPreview(null)
+        call({ action: 'preview-batch', sessionIds: ids })
+          .then((data) => {
+            if (cancelled || !data || typeof data !== 'object') return
+            setBatchPreview({
+              key: batchPreviewKey,
+              descendantsCount: typeof data.descendantsCount === 'number' ? data.descendantsCount : 0,
+              activeIds: Array.isArray(data.activeIds) ? data.activeIds : [],
+            })
+          })
+          .catch(() => {
+            // Host still enforces safety refusals on delete if batch preview fails.
+          })
+        return () => { cancelled = true }
+      }, [batchPreviewKey])
+
       const contentEnabled = searchScope !== 'quick'
 
       // Debounced native DSH full-text search when scope includes messages.
       React.useEffect(() => {
         const trimmed = query.trim()
         if (!contentEnabled || trimmed === '') {
-          setContentSearch({ query: '', scope: searchScope, matches: null, error: null, available: true, ready: true })
+          setContentSearch({ query: '', scope: searchScope, matches: null, error: null, available: true, ready: true, hasMore: false, incomplete: false })
           setSearchingContent(false)
           return undefined
         }
@@ -1931,9 +1978,20 @@ window.__ModuleLoader__.load({
               const available = data?.available !== false
               const map = new Map()
               for (const m of data?.matches ?? []) map.set(m.sessionId, m)
-              const ready = !available || data?.ready !== false || attempt >= 8
-              setContentSearch({ query: trimmed, scope: searchScope, matches: map, error: null, available, ready })
-              if (ready) {
+              const complete = !available || data?.ready !== false
+              const exhausted = !complete && attempt >= 8
+              const done = complete || exhausted
+              setContentSearch({
+                query: trimmed,
+                scope: searchScope,
+                matches: map,
+                error: null,
+                available,
+                ready: complete,
+                hasMore: data?.hasMore === true,
+                incomplete: exhausted,
+              })
+              if (done) {
                 setSearchingContent(false)
               } else {
                 timer = setTimeout(runPass, 550)
@@ -1948,6 +2006,8 @@ window.__ModuleLoader__.load({
                 error: err?.message ?? String(err),
                 available: true,
                 ready: true,
+                hasMore: false,
+                incomplete: false,
               })
               setSearchingContent(false)
             })
@@ -1968,7 +2028,13 @@ window.__ModuleLoader__.load({
       const activeSearchUnavailable = matchesCurrentQuery && contentSearch.available === false
         ? t('daily.searchUnavailable')
         : null
-      const indexingNative = matchesCurrentQuery && !contentSearch.ready
+      const activeSearchIncomplete = matchesCurrentQuery && contentSearch.incomplete === true
+        ? t('daily.searchIncomplete')
+        : null
+      const activeSearchMore = matchesCurrentQuery && contentSearch.hasMore === true
+        ? t('daily.searchMore')
+        : null
+      const indexingNative = matchesCurrentQuery && !contentSearch.ready && !contentSearch.incomplete
 
       // Eligible top-level sessions (including independent fork/rewind sessions, excluding subagent/side).
       const allItems = React.useMemo(() => {
@@ -2574,8 +2640,11 @@ window.__ModuleLoader__.load({
           const confirmedIds = targetItems.map((i) => i.id)
           const count = confirmedIds.length
           const previewChanged = count !== idSet.size
+          const previewMatch = batchPreview !== null && batchPreview.key === batchPreviewKey
+          const descendantsCount = previewMatch ? batchPreview.descendantsCount : 0
+          const hostActiveSet = new Set(previewMatch ? batchPreview.activeIds : [])
           const activeTargetIds = targetItems
-            .filter((i) => i.running || i.liveStatus?.state === 'pending')
+            .filter((i) => i.running || i.liveStatus?.state === 'pending' || hostActiveSet.has(i.id))
             .map((i) => i.id)
           const activeTargetCount = activeTargetIds.length
           const hasActiveTargets = activeTargetCount > 0
@@ -2586,12 +2655,15 @@ window.__ModuleLoader__.load({
             disabled: deleting,
             onClose: closeSheet,
           },
-            h('p', { className: `${PREFIX}-sheet-p` }, t('daily.confirmDeleteNote')),
+            h('p', { className: `${PREFIX}-sheet-p` },
+              descendantsCount > 0
+                ? t('daily.confirmDescendants', { count, descendants: descendantsCount })
+                : t('daily.confirmDeleteNote')),
             previewChanged && h('div', { className: `${PREFIX}-sheet-warn`, role: 'status' }, t('daily.confirmListChanged')),
             hasActiveTargets && h('div', { className: `${PREFIX}-sheet-warn`, role: 'alert' }, t('daily.confirmActiveWarn', { count: activeTargetCount })),
             targetItems.length > 0 && h('ul', { className: `${PREFIX}-sheet-list` },
               ...targetItems.map((item) => {
-                const isActiveWork = item.running || item.liveStatus?.state === 'pending'
+                const isActiveWork = item.running || item.liveStatus?.state === 'pending' || hostActiveSet.has(item.id)
                 return h('li', { key: item.id },
                   item.title,
                   item.pinned && h('span', { className: `${PREFIX}-sheet-pin-badge` }, ` · ${t('daily.pinnedBadge')}`),
@@ -2714,6 +2786,8 @@ window.__ModuleLoader__.load({
           errorMsg && h('div', { className: `${PREFIX}-daily-err`, role: 'alert' }, errorMsg),
           activeSearchError && h('div', { className: `${PREFIX}-daily-err`, role: 'alert' }, activeSearchError),
           activeSearchUnavailable && h('div', { className: `${PREFIX}-daily-status`, role: 'status' }, activeSearchUnavailable),
+          !searchingContent && activeSearchIncomplete && h('div', { className: `${PREFIX}-daily-status`, role: 'status' }, activeSearchIncomplete),
+          !searchingContent && activeSearchMore && h('div', { className: `${PREFIX}-daily-status`, role: 'status' }, activeSearchMore),
           searchingContent && h('div', { className: `${PREFIX}-daily-status`, role: 'status' },
             indexingNative
               ? t('daily.indexing')

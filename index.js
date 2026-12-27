@@ -40,9 +40,6 @@ const MAX_BODY_BYTES = 64 * 1024
 /** A session id must be one addressable path segment and nothing else. */
 const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/
 
-/** How deep a descendant cascade may walk. */
-const MAX_CASCADE_DEPTH = 8
-
 /** Prefix DSH gives the projection-cache document of one session. */
 const PROJ_CACHE_DIR = ['storages', 'session_projcache', 'sessions']
 
@@ -186,8 +183,12 @@ async function activityOf(ctx, id) {
   let entries
   try {
     entries = await ctx.waterfall('workspace/session-activity', { sessionId: id }, () => Promise.resolve([]))
-  } catch {
-    return []
+  } catch (error) {
+    throw new SessionPurgeError(
+      'ACTIVITY_CHECK_FAILED',
+      `Could not verify running work for session "${id}": ${messageOf(error)}`,
+      500,
+    )
   }
   if (!Array.isArray(entries)) return []
   return entries
@@ -321,15 +322,14 @@ export function collectDescendants(rows, id) {
   }
   const seen = new Set([id])
   const found = []
-  const queue = [{ id, depth: 0 }]
+  const queue = [id]
   for (let index = 0; index < queue.length; index += 1) {
     const current = queue[index]
-    if (current.depth >= MAX_CASCADE_DEPTH) continue
-    for (const child of children.get(current.id) ?? []) {
+    for (const child of children.get(current) ?? []) {
       if (seen.has(child)) continue
       seen.add(child)
       found.push(child)
-      queue.push({ id: child, depth: current.depth + 1 })
+      queue.push(child)
     }
   }
   return found
@@ -1504,10 +1504,31 @@ function readEnvelope(body) {
     const continuation = value.continuation === true
     return { action, query, limit, scope, continuation }
   }
+  if (action === 'preview-batch') {
+    if (!Array.isArray(value.sessionIds) || value.sessionIds.length === 0 || value.sessionIds.length > 500) {
+      throw new SessionPurgeError('INVALID_REQUEST', 'sessionIds must be a non-empty array of at most 500 session ids.', 400)
+    }
+    const sessionIds = []
+    const seen = new Set()
+    for (const item of value.sessionIds) {
+      if (!isValidSessionId(item)) {
+        throw new SessionPurgeError(
+          'INVALID_SESSION_ID',
+          'sessionId must be 1-200 characters of letters, digits, dot, underscore or hyphen, and start with a letter or digit.',
+          400,
+        )
+      }
+      if (!seen.has(item)) {
+        seen.add(item)
+        sessionIds.push(item)
+      }
+    }
+    return { action, sessionIds }
+  }
   if (action !== 'preview' && action !== 'delete') {
     throw new SessionPurgeError(
       'INVALID_ACTION',
-      'action must be "preview", "delete", "get-settings", "set-settings", "get-meta", "set-meta", or "search".',
+      'action must be "preview", "preview-batch", "delete", "get-settings", "set-settings", "get-meta", "set-meta", or "search".',
       400,
     )
   }
@@ -1527,6 +1548,45 @@ function readEnvelope(body) {
     sessionId,
     force: value.force === true,
     stopActivity: value.stopActivity === true,
+  }
+}
+
+/**
+ * Compute batch deletion scope in one persistence read: counts unique linked
+ * `subagent` and `side` descendants across all selected root sessions.
+ * @param {object} ctx
+ * @param {readonly string[]} sessionIds
+ */
+async function buildBatchPreview(ctx, sessionIds) {
+  const persistence = service(ctx, 'sessionPersistence')
+  const sessionsSvc = service(ctx, 'sessions')
+  const rows = await storedHeaders(persistence, sessionsSvc)
+  const selectedSet = new Set(sessionIds)
+  const descendantSet = new Set()
+  const activeRootSet = new Set()
+  for (const id of sessionIds) {
+    const desc = collectDescendants(rows, id)
+    for (const childId of desc) {
+      if (!selectedSet.has(childId)) descendantSet.add(childId)
+    }
+    if ((await activityOf(ctx, id)).length > 0) {
+      activeRootSet.add(id)
+    } else {
+      for (const childId of desc) {
+        if ((await activityOf(ctx, childId)).length > 0) {
+          activeRootSet.add(id)
+          break
+        }
+      }
+    }
+  }
+  const descendants = [...descendantSet]
+  return {
+    sessionIds: [...sessionIds],
+    descendants,
+    descendantsCount: descendants.length,
+    activeIds: [...activeRootSet],
+    totalCount: sessionIds.length + descendants.length,
   }
 }
 
@@ -1585,6 +1645,9 @@ async function handleRequest(ctx, request) {
           continuation: envelope.continuation,
         }),
       })
+    }
+    if (envelope.action === 'preview-batch') {
+      return json(200, { ok: true, data: await buildBatchPreview(ctx, envelope.sessionIds) })
     }
     if (envelope.action === 'preview') {
       const plan = await buildPlan(ctx, envelope.sessionId)
