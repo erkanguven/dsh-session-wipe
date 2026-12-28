@@ -401,7 +401,7 @@ const pinOccurrences = rowButtons.filter((b) => textOf(b).includes('Pinned Sessi
 eq('pinned session appears exactly once (not duplicated in date group)', pinOccurrences.length, 1)
 eq('all 4 unique sessions rendered once each', rowButtons.length, 4)
 
-// 2. Enter Select mode: All/Clear, Delete (N), and Cancel live in the single-row top header (no bottom bar)
+// 2. Enter Select mode: tri-state master checkbox, compact icon actions, divider, and Cancel live in the single-row top header (no bottom bar)
 const injectedCss = fakeHead.children.map((el) => el?.textContent || '').join('\n')
 is('injected CSS guards hover styles with @media (hover: hover)', injectedCss.includes('@media (hover: hover){'))
 is('injected CSS has no bottom daily-bar rule', !injectedCss.includes('dspurge-daily-bar'))
@@ -411,10 +411,27 @@ selectBtn.props.onClick()
 tree = panel.render(panelProps)
 
 const findTopBar = (t) => findAll(t, (n) => typeof n.props.className === 'string' && n.props.className.includes('dspurge-daily-top-select'))[0]
-const deleteHeaderLabel = (t) => textOf(findAll(findTopBar(t), (n) => n.type === 'button' && n.props.className?.includes('dspurge-daily-text-danger'))[0])
+const findMasterBtn = (t) => findAll(findTopBar(t), (n) => n.type === 'button' && n.props.className?.includes('dspurge-daily-master-btn'))[0]
+const findDeleteActionBtn = (t) => findAll(findTopBar(t), (n) => n.type === 'button' && n.props.className?.includes('dspurge-daily-action-danger'))[0]
+const findArchiveActionBtn = (t) => findAll(findTopBar(t), (n) => n.type === 'button' && n.props.className === 'dspurge-daily-action-btn')[0]
+const deleteHeaderLabel = (t) => findDeleteActionBtn(t)?.props?.['aria-label'] ?? ''
 is('select mode renders actions in top header', Boolean(findTopBar(tree)))
 eq('no bottom daily-bar rendered in select mode', findAll(tree, (n) => n.props.className === 'dspurge-daily-bar').length, 0)
-is('top header shows All (4) and Cancel', textOf(findTopBar(tree)).includes('All (4)') && textOf(findTopBar(tree)).includes('Cancel'))
+is('top header shows 0 selected and Cancel', textOf(findMasterBtn(tree)).includes('0 selected') && textOf(findTopBar(tree)).includes('Cancel'))
+eq('top header renders vertical divider between icons and Cancel', findAll(findTopBar(tree), (n) => n.props.className === 'dspurge-daily-divider').length, 1)
+eq('master checkbox starts unchecked', findMasterBtn(tree)?.props['aria-checked'], 'false')
+eq('delete icon button is icon-only without visible text', textOf(findDeleteActionBtn(tree)).trim(), '')
+eq('archive icon button is icon-only without visible text', textOf(findArchiveActionBtn(tree)).trim(), '')
+
+// Tri-state master click from 0 -> selects all visible (4), then click again -> clears back to 0
+findMasterBtn(tree).props.onClick()
+tree = panel.render(panelProps)
+eq('master checkbox selects all visible when 0 selected', findMasterBtn(tree)?.props['aria-checked'], 'true')
+is('master label shows 4 selected', textOf(findMasterBtn(tree)).includes('4 selected'))
+findMasterBtn(tree).props.onClick()
+tree = panel.render(panelProps)
+eq('master checkbox clears all when all selected', findMasterBtn(tree)?.props['aria-checked'], 'false')
+is('master label returns to 0 selected', textOf(findMasterBtn(tree)).includes('0 selected'))
 
 const clickRowByTitle = (t, title) => {
   const btn = findAll(t, (n) => n.type === 'button' && n.props.className === 'dspurge-daily-open' && textOf(n).includes(title))[0]
@@ -425,7 +442,12 @@ clickRowByTitle(tree, 'Idle One')
 tree = panel.render(panelProps)
 clickRowByTitle(tree, 'Idle Two')
 tree = panel.render(panelProps)
-eq('2 sessions selected shown in top Delete button', deleteHeaderLabel(tree), 'Delete (2)')
+eq('2 sessions selected shown in top Delete button aria-label', deleteHeaderLabel(tree), 'Delete (2)')
+is('master label shows 2 selected', textOf(findMasterBtn(tree)).includes('2 selected'))
+eq('master checkbox becomes mixed when partially selected', findMasterBtn(tree)?.props['aria-checked'], 'mixed')
+is('master checkbox renders mixed tick icon', findAll(findMasterBtn(tree), (n) => String(n.props.className || '').includes('dspurge-daily-tick-mixed')).length === 1)
+eq('selected rows use dspurge-daily-row-selected card class', findAll(tree, (n) => String(n.props.className || '').includes('dspurge-daily-row-selected')).length, 2)
+eq('select mode does not apply active left-bar class to selected rows', findAll(tree, (n) => String(n.props.className || '').includes('dspurge-daily-row-active')).length, 0)
 
 // 3. Clicking the ALREADY-ACTIVE scope/filter must NOT clear selection!
 const filterBtn = findAll(tree, (n) => n.type === 'button' && n.props['aria-label'] === 'Search & filters')[0]
@@ -440,11 +462,24 @@ allFilterBtn.props.onClick()
 tree = panel.render(panelProps)
 eq('clicking same scope/filter preserves selection', deleteHeaderLabel(tree), 'Delete (2)')
 
+// Clicking mixed master checkbox clears partial selection
+findMasterBtn(tree).props.onClick()
+tree = panel.render(panelProps)
+eq('clicking mixed master checkbox clears selection', findMasterBtn(tree)?.props['aria-checked'], 'false')
+eq('delete aria-label resets to Delete after clearing', deleteHeaderLabel(tree), 'Delete')
+
+// Re-select 2 items to verify changing filter clears selection
+clickRowByTitle(tree, 'Idle One')
+tree = panel.render(panelProps)
+clickRowByTitle(tree, 'Idle Two')
+tree = panel.render(panelProps)
+
 // Switching to a DIFFERENT filter ('Pinned') DOES clear selection
 const pinnedFilterBtn = findAll(tree, (n) => n.type === 'button' && n.props.className?.includes('dspurge-sheet-choice') && textOf(n).includes('Pinned'))[0]
 pinnedFilterBtn.props.onClick()
 tree = panel.render(panelProps)
-eq('changing filter clears selection', deleteHeaderLabel(tree), 'Delete (0)')
+eq('changing filter clears selection', deleteHeaderLabel(tree), 'Delete')
+is('master label shows 0 selected after filter change', textOf(findMasterBtn(tree)).includes('0 selected'))
 
 // Reset back to All sessions & close filter sheet
 const allFilterBtn2 = findAll(tree, (n) => n.type === 'button' && textOf(n).includes('All sessions'))[0]
@@ -459,7 +494,8 @@ clickRowByTitle(tree, 'Idle One')
 tree = panel.render(panelProps)
 clickRowByTitle(tree, 'Idle Two')
 tree = panel.render(panelProps)
-const openDelBtn = findAll(tree, (n) => n.type === 'button' && textOf(n).includes('Delete (2)'))[0]
+const openDelBtn = findDeleteActionBtn(tree)
+eq('openDelBtn has aria-label Delete (2)', openDelBtn?.props?.['aria-label'], 'Delete (2)')
 openDelBtn.props.onClick()
 tree = panel.render(panelProps)
 
@@ -496,7 +532,8 @@ clickRowByTitle(tree, 'Active Agent')
 tree = panel.render(panelProps)
 clickRowByTitle(tree, 'Pinned Session')
 tree = panel.render(panelProps)
-const openDelBtn2 = findAll(tree, (n) => n.type === 'button' && textOf(n).includes('Delete (2)'))[0]
+const openDelBtn2 = findDeleteActionBtn(tree)
+eq('openDelBtn2 has aria-label Delete (2)', openDelBtn2?.props?.['aria-label'], 'Delete (2)')
 openDelBtn2.props.onClick()
 tree = panel.render(panelProps)
 await new Promise((r) => setTimeout(r, 15))
@@ -617,7 +654,8 @@ is(
   const rowBtn = findAll(t, (n) => n.type === 'button' && n.props.className === 'dspurge-daily-open' && textOf(n).includes('Idle One'))[0]
   rowBtn.props.onClick()
   t = p.render(panelProps)
-  const delBtn = findAll(t, (n) => n.type === 'button' && textOf(n).includes('Delete (1)'))[0]
+  const delBtn = findDeleteActionBtn(t)
+  eq('test #10 delete button aria-label shows Delete (1)', delBtn?.props?.['aria-label'], 'Delete (1)')
   delBtn.props.onClick()
   t = p.render(panelProps)
   await new Promise((r) => setTimeout(r, 25))
@@ -787,8 +825,9 @@ is(
   t = p.render(panelProps)
   rows()[2].props.onClick({ shiftKey: true })
   t = p.render(panelProps)
-  const delBtn = findAll(t, (n) => n.type === 'button' && textOf(n).includes('Delete (3)'))[0]
-  is('Shift+click selects full range across 3 rows', Boolean(delBtn))
+  const delBtn = findDeleteActionBtn(t)
+  eq('Shift+click selects full range across 3 rows', delBtn?.props?.['aria-label'], 'Delete (3)')
+  is('Shift+click updates master label to 3 selected', textOf(findMasterBtn(t)).includes('3 selected'))
 }
 
 // 13. BroadcastChannel syncs tag/note updates across open tabs
@@ -848,8 +887,8 @@ is(
   const idleRow = findAll(t, (n) => n.type === 'button' && n.props.className === 'dspurge-daily-open' && textOf(n).includes('Idle One'))[0]
   idleRow.props.onClick({ shiftKey: false })
   t = p.render(panelProps)
-  const batchArchiveBtn = findAll(t, (n) => n.type === 'button' && textOf(n).trim() === 'Archive')[0]
-  is('Select header shows batch Archive button', Boolean(batchArchiveBtn))
+  const batchArchiveBtn = findArchiveActionBtn(t)
+  is('Select header shows batch Archive icon button', Boolean(batchArchiveBtn) && batchArchiveBtn.props['aria-label'] === 'Archive (1)')
   batchArchiveBtn.props.onClick()
   await new Promise((r) => setTimeout(r, 15))
   is('batch Archive archived s-idle-1', archivedSessionIds.includes('s-idle-1'))
@@ -884,7 +923,8 @@ is(
   t = p.render(panelProps)
   findAll(t, (n) => n.type === 'button' && n.props.className === 'dspurge-daily-open').find((r) => textOf(r).includes('Active Agent')).props.onClick({ shiftKey: false })
   t = p.render(panelProps)
-  const delBtn = findAll(t, (n) => n.type === 'button' && textOf(n).includes('Delete (2)'))[0]
+  const delBtn = findDeleteActionBtn(t)
+  eq('test #17 delete button aria-label shows Delete (2)', delBtn?.props?.['aria-label'], 'Delete (2)')
   delBtn.props.onClick()
   t = p.render(panelProps)
   // Tick stop checkbox so confirm button unlocks, then confirm (mock still rejects s-run with 409)
@@ -895,8 +935,8 @@ is(
   confirmDelBtn.props.onClick()
   await new Promise((r) => setTimeout(r, 20))
   t = p.render(panelProps)
-  const retryDelBtn = findAll(t, (n) => n.type === 'button' && textOf(n).includes('Delete (1)'))[0]
-  is('partial batch delete keeps failed session selected in Select mode', Boolean(retryDelBtn))
+  const retryDelBtn = findDeleteActionBtn(t)
+  is('partial batch delete keeps failed session selected in Select mode', retryDelBtn?.props?.['aria-label'] === 'Delete (1)')
   apiHandler = prevHandler
 }
 
@@ -920,7 +960,7 @@ is(
   t = p.render(panelProps)
   findAll(t, (n) => n.type === 'button' && n.props.className === 'dspurge-daily-open' && textOf(n).includes('Idle One'))[0].props.onClick({ shiftKey: false })
   t = p.render(panelProps)
-  findAll(t, (n) => n.type === 'button' && textOf(n).includes('Delete (1)'))[0].props.onClick()
+  findDeleteActionBtn(t).props.onClick()
   t = p.render(panelProps)
   const loadingDelBtn = findAll(t, (n) => n.type === 'button' && n.props.className?.includes('dspurge-sheet-commit-danger'))[0]
   eq('delete button stays disabled while preview-batch is loading', loadingDelBtn?.props.disabled, true)

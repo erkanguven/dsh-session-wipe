@@ -117,8 +117,9 @@ window.__ModuleLoader__.load({
         'daily.empty': 'No sessions found',
         'daily.untitled': 'Untitled',
         'daily.select': 'Select',
-        'daily.selectAllCount': 'All ({count})',
-        'daily.deselectAll': 'Clear',
+        'daily.selectedCount': '{count} selected',
+        'daily.selectAll': 'Select all',
+        'daily.deselectAll': 'Clear selection',
         'daily.cancel': 'Cancel',
         'daily.close': 'Close',
         'daily.delete': 'Delete',
@@ -276,7 +277,8 @@ window.__ModuleLoader__.load({
         'daily.empty': '未找到会话',
         'daily.untitled': '未命名',
         'daily.select': '选择',
-        'daily.selectAllCount': '全选 ({count})',
+        'daily.selectedCount': '已选 {count} 项',
+        'daily.selectAll': '全选',
         'daily.deselectAll': '取消全选',
         'daily.cancel': '取消',
         'daily.close': '关闭',
@@ -435,8 +437,9 @@ window.__ModuleLoader__.load({
         'daily.empty': 'Eşleşen oturum yok',
         'daily.untitled': 'Başlıksız',
         'daily.select': 'Seç',
-        'daily.selectAllCount': 'Tümü ({count})',
-        'daily.deselectAll': 'Temizle',
+        'daily.selectedCount': '{count} seçili',
+        'daily.selectAll': 'Tümünü seç',
+        'daily.deselectAll': 'Seçimi temizle',
         'daily.cancel': 'Vazgeç',
         'daily.close': 'Kapat',
         'daily.delete': 'Sil',
@@ -644,20 +647,33 @@ window.__ModuleLoader__.load({
 .${PREFIX}-daily,.${PREFIX}-sheet,.${PREFIX}-popover{--${PREFIX}-accent:var(--dsw-alias-brand-primary,var(--dsw-alias-interactive-bg-primary,#3b82f6))}
 .${PREFIX}-daily{display:flex;flex-direction:column;height:100%;min-height:0;overflow:hidden;color:var(--dsw-alias-label-primary,inherit);background:var(--dsw-alias-bg-page,transparent)}
 .${PREFIX}-daily svg{flex:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;fill:none}
-.${PREFIX}-daily-top{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 6px 2px 12px;flex:0 0 auto}
-.${PREFIX}-daily-top-select{padding-left:4px}
+.${PREFIX}-daily-top{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:32px;padding:0 6px 2px 12px;flex:0 0 auto}
+.${PREFIX}-daily-top-select{padding:0 6px 2px 8px}
 .${PREFIX}-daily-top-actions{display:flex;align-items:center;gap:2px;flex:0 0 auto}
 .${PREFIX}-daily-heading{margin:0;font-size:13px;line-height:18px;font-weight:600;color:var(--dsw-alias-label-secondary,#8e8e93);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.${PREFIX}-daily-text-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:30px;padding:0 8px;border:0;border-radius:7px;background:transparent;color:var(--${PREFIX}-accent);font:inherit;font-size:12px;font-weight:500;white-space:nowrap;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.${PREFIX}-daily-master-btn{display:inline-flex;align-items:center;gap:7px;flex:0 1 auto;min-width:0;min-height:30px;padding:0 6px;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:12.5px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:background .12s ease,color .12s ease,opacity .12s ease}
+.${PREFIX}-daily-master-btn:disabled{opacity:.4;cursor:default}
+.${PREFIX}-daily-master-btn:active:not(:disabled){background:var(--dsw-alias-interactive-bg-active,var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.2)))}
+.${PREFIX}-daily-master-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.${PREFIX}-daily-action-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-primary,inherit);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:background .12s ease,color .12s ease,opacity .12s ease}
+.${PREFIX}-daily-action-btn:disabled{opacity:.35;cursor:default}
+.${PREFIX}-daily-action-btn:active:not(:disabled){background:var(--dsw-alias-interactive-bg-active,var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.2)))}
+.${PREFIX}-daily-action-danger{color:var(--dsw-alias-state-error-primary,var(--dsw-alias-status-danger-fg,#e5484d))}
+.${PREFIX}-daily-action-danger:active:not(:disabled){background:var(--dsw-alias-status-danger-bg,rgba(217,45,32,.18))}
+.${PREFIX}-daily-divider{flex:none;width:1px;height:16px;margin:0 3px;background:var(--dsw-alias-border-l3,rgba(128,128,128,.28))}
+.${PREFIX}-daily-text-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:30px;padding:0 8px;border:0;border-radius:7px;background:transparent;color:var(--${PREFIX}-accent);font:inherit;font-size:12px;font-weight:500;white-space:nowrap;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:background .12s ease,color .12s ease,opacity .12s ease}
 .${PREFIX}-daily-text-btn:disabled{opacity:.4;cursor:default}
+.${PREFIX}-daily-text-btn:active:not(:disabled){background:var(--dsw-alias-interactive-bg-active,var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.2)))}
+.${PREFIX}-daily-text-neutral{color:var(--dsw-alias-label-primary,inherit)}
 .${PREFIX}-daily-text-danger{color:var(--dsw-alias-state-error-primary,var(--dsw-alias-status-danger-fg,#d92d20))}
 .${PREFIX}-daily-search{display:flex;align-items:center;margin:2px 8px 4px;padding-left:9px;border-radius:8px;background:var(--dsw-alias-bg-layer-1,rgba(128,128,128,.07));color:var(--dsw-alias-label-secondary,#6b6b70);flex:0 0 auto;transition:box-shadow .12s ease}
 .${PREFIX}-daily-search:focus-within{box-shadow:0 0 0 1.5px var(--${PREFIX}-accent)}
 .${PREFIX}-daily-search-icon{display:inline-flex;align-items:center;justify-content:center;flex:none;color:var(--dsw-alias-label-tertiary,#8e8e93)}
 .${PREFIX}-daily-search-input{flex:1 1 auto;min-width:0;width:100%;height:36px;padding:0 6px;border:0;background:transparent;color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:13px;outline:none}
 .${PREFIX}-daily-search-input::placeholder{color:var(--dsw-alias-label-tertiary,#8e8e93);font-size:13px}
-.${PREFIX}-daily-icon-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary,#6b6b70);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.${PREFIX}-daily-icon-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary,#6b6b70);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:background .12s ease,color .12s ease,opacity .12s ease}
 .${PREFIX}-daily-icon-btn:disabled{opacity:.4;cursor:default}
+.${PREFIX}-daily-icon-btn:active:not(:disabled){background:var(--dsw-alias-interactive-bg-active,var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.2)))}
 .${PREFIX}-daily-icon-active{color:var(--${PREFIX}-accent)}
 .${PREFIX}-daily-mode{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin:0 8px 4px;flex:0 0 auto}
 .${PREFIX}-daily-mode-chip{display:inline-flex;align-items:center;gap:4px;min-height:26px;padding:0 8px;border:0;border-radius:7px;background:var(--dsw-alias-interactive-bg-selected,rgba(18,102,171,.13));color:var(--${PREFIX}-accent);font:inherit;font-size:11.5px;font-weight:500;cursor:pointer;touch-action:manipulation}
@@ -669,27 +685,33 @@ window.__ModuleLoader__.load({
 .${PREFIX}-daily-empty{padding:30px 12px;text-align:center;font-size:13px;color:var(--dsw-alias-label-secondary,#6b6b70);display:flex;flex-direction:column;align-items:center;gap:6px}
 .${PREFIX}-daily-sec{padding-top:1px}
 .${PREFIX}-daily-sec + .${PREFIX}-daily-sec{margin-top:4px;padding-top:3px;border-top:.5px solid var(--dsw-alias-border-l3,rgba(128,128,128,.18))}
-.${PREFIX}-daily-sec-btn{display:flex;align-items:center;justify-content:flex-start;gap:5px;width:100%;min-height:28px;padding:0 8px;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary,#8e8e93);font:inherit;font-size:11px;font-weight:500;text-align:left;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.${PREFIX}-daily-sec-btn{display:flex;align-items:center;justify-content:flex-start;gap:6px;width:100%;min-height:28px;padding:0 8px;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary,#8e8e93);font:inherit;font-size:11px;font-weight:500;text-align:left;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:background .12s ease,color .12s ease}
 .${PREFIX}-daily-sec-btn:disabled{opacity:1;cursor:default}
+.${PREFIX}-daily-sec-btn:active:not(:disabled){background:var(--dsw-alias-interactive-bg-active,var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.16)))}
 .${PREFIX}-daily-sec-num{font-weight:450;color:var(--dsw-alias-label-tertiary,#8e8e93);font-variant-numeric:tabular-nums}
 .${PREFIX}-daily-star{color:var(--dsw-alias-state-warn-primary,#d97706);fill:currentColor !important}
 .${PREFIX}-daily-arrow{margin-left:auto;transition:transform .14s ease}
 .${PREFIX}-daily-sec-btn[aria-expanded="false"] .${PREFIX}-daily-arrow{transform:rotate(-90deg)}
-.${PREFIX}-daily-list{display:flex;flex-direction:column;gap:0}
-.${PREFIX}-daily-row{display:flex;align-items:center;position:relative;border-radius:8px}
+.${PREFIX}-daily-list{display:flex;flex-direction:column;gap:2px}
+.${PREFIX}-daily-row{display:flex;align-items:center;position:relative;border-radius:8px;transition:background .12s ease,box-shadow .12s ease}
+.${PREFIX}-daily-row:active{background:var(--dsw-alias-interactive-bg-active,var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.16)))}
 .${PREFIX}-daily-row-active{background:var(--dsw-alias-interactive-bg-selected,rgba(18,102,171,.14))}
 .${PREFIX}-daily-row-active::before{content:"";width:3px;height:16px;position:absolute;left:0;top:50%;transform:translateY(-50%);background:var(--${PREFIX}-accent);border-radius:3px;pointer-events:none}
-.${PREFIX}-daily-open{display:flex;align-items:center;justify-content:flex-start;gap:7px;flex:1 1 auto;min-width:0;min-height:32px;padding:4px 2px 4px 10px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.${PREFIX}-daily-row-selected{background:var(--dsw-alias-bg-layer-1,rgba(128,128,128,.13));box-shadow:inset 0 0 0 1px var(--dsw-alias-border-l3,rgba(128,128,128,.22))}
+.${PREFIX}-daily-row-selected:active{background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.2))}
+.${PREFIX}-daily-open{display:flex;align-items:center;justify-content:flex-start;gap:8px;flex:1 1 auto;min-width:0;min-height:32px;padding:4px 6px 4px 10px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .${PREFIX}-daily-row-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px}
 .${PREFIX}-daily-row-top{display:flex;align-items:center;gap:6px;min-width:0}
 .${PREFIX}-daily-title{flex:1 1 auto;min-width:0;font-size:13px;font-weight:450;line-height:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-primary,inherit)}
 .${PREFIX}-daily-row-active .${PREFIX}-daily-title{font-weight:550;color:var(--dsw-alias-label-primary,inherit);white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.${PREFIX}-daily-row-selected .${PREFIX}-daily-title{font-weight:550;color:var(--dsw-alias-label-primary,inherit)}
 .${PREFIX}-daily-row-result .${PREFIX}-daily-title{font-weight:550;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .${PREFIX}-daily-time{flex:none;font-size:11px;line-height:15px;color:var(--dsw-alias-label-tertiary,#8e8e93);font-variant-numeric:tabular-nums}
-.${PREFIX}-daily-more-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary,#6b6b70);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-.${PREFIX}-daily-tick{flex:none;width:17px;height:17px;border:1.5px solid var(--dsw-alias-label-tertiary,#8e8e93);border-radius:5px;display:inline-grid;place-items:center;box-sizing:border-box;transition:background .1s ease,border-color .1s ease}
+.${PREFIX}-daily-more-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary,#6b6b70);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:background .12s ease,color .12s ease}
+.${PREFIX}-daily-tick{flex:none;width:16px;height:16px;border:1.5px solid var(--dsw-alias-label-tertiary,#8e8e93);border-radius:5px;display:inline-grid;place-items:center;box-sizing:border-box;transition:background .12s ease,border-color .12s ease,color .12s ease}
 .${PREFIX}-daily-tick-on{background:var(--dsw-alias-interactive-bg-primary,#1266ab);border-color:var(--dsw-alias-interactive-bg-primary,#1266ab);color:var(--dsw-alias-label-on-primary,#fff)}
-.${PREFIX}-daily-tick svg{stroke-width:2.4}
+.${PREFIX}-daily-tick-mixed{border-color:var(--dsw-alias-label-primary,currentColor);color:var(--dsw-alias-label-primary,currentColor)}
+.${PREFIX}-daily-tick svg{stroke-width:2.5}
 @keyframes ${PREFIX}-pulse{0%,100%{opacity:1}50%{opacity:.4}}
 .${PREFIX}-daily-dot{flex:none;width:7px;height:7px;border-radius:50%;background:var(--dsw-alias-status-success-fg,#4ade80)}
 .${PREFIX}-daily-dot-pending{background:var(--dsw-alias-state-warn-primary,#f59e0b)}
@@ -744,17 +766,23 @@ window.__ModuleLoader__.load({
 .${PREFIX}-sheet-commit:disabled{opacity:.45;cursor:default}
 .${PREFIX}-sheet-commit-danger{background:var(--dsw-alias-state-error-primary,var(--dsw-alias-status-danger-fg,#d92d20))}
 @media (hover: hover){
+.${PREFIX}-daily-master-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.12))}
+.${PREFIX}-daily-action-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.12))}
+.${PREFIX}-daily-action-danger:hover:not(:disabled){background:var(--dsw-alias-status-danger-bg,rgba(217,45,32,.14))}
 .${PREFIX}-daily-text-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.12))}
 .${PREFIX}-daily-icon-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.12));color:var(--dsw-alias-label-primary,inherit)}
 .${PREFIX}-daily-mode-chip:hover{opacity:.88}
 .${PREFIX}-daily-sec-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.1));color:var(--dsw-alias-label-primary,inherit)}
 .${PREFIX}-daily-row:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.09))}
 .${PREFIX}-daily-row-active:hover{background:var(--dsw-alias-interactive-bg-selected,rgba(18,102,171,.18))}
+.${PREFIX}-daily-row-selected:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.18))}
 .${PREFIX}-daily-more-btn:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.14));color:var(--dsw-alias-label-primary,inherit)}
 .${PREFIX}-sheet-choice:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.12))}
 .${PREFIX}-sheet-commit:hover:not(:disabled){opacity:.9}
 }
 @media (pointer: coarse){
+.${PREFIX}-daily-master-btn{min-height:32px;padding:0 5px}
+.${PREFIX}-daily-action-btn{width:32px;height:32px}
 .${PREFIX}-daily-text-btn{min-height:32px}
 .${PREFIX}-daily-top-select .${PREFIX}-daily-text-btn{padding:0 6px}
 .${PREFIX}-daily-search-input{height:36px;font-size:16px}
@@ -762,7 +790,7 @@ window.__ModuleLoader__.load({
 .${PREFIX}-sheet-hdr .${PREFIX}-daily-icon-btn{width:32px;height:32px}
 .${PREFIX}-daily-mode-chip{min-height:30px}
 .${PREFIX}-daily-sec-btn{min-height:30px}
-.${PREFIX}-daily-open{min-height:34px;padding:4px 2px 4px 10px}
+.${PREFIX}-daily-open{min-height:34px;padding:4px 6px 4px 10px}
 .${PREFIX}-daily-more-btn{width:34px;height:34px}
 .${PREFIX}-sheet-input,.${PREFIX}-sheet-textarea{font-size:16px}
 }
@@ -2002,6 +2030,8 @@ window.__ModuleLoader__.load({
             h('circle', { cx: '15', cy: '17', r: '2' }))
         case 'check':
           return h('svg', props, h('path', { d: 'm5 12 4 4L19 6' }))
+        case 'minus':
+          return h('svg', props, h('path', { d: 'M6 12h12' }))
         case 'select':
           return h('svg', props,
             h('rect', { x: '3', y: '3', width: '18', height: '18', rx: '5' }),
@@ -3067,10 +3097,22 @@ window.__ModuleLoader__.load({
         }
       }
 
-      const renderTick = (checked) => h('span', {
-        className: `${PREFIX}-daily-tick${checked ? ` ${PREFIX}-daily-tick-on` : ''}`,
-        'aria-hidden': true,
-      }, checked ? h(DailyIcon, { name: 'check', size: 14 }) : null)
+      const renderTick = (state) => {
+        const mode = state === true ? 'all' : state === false ? 'none' : state
+        const cls = mode === 'all'
+          ? `${PREFIX}-daily-tick ${PREFIX}-daily-tick-on`
+          : mode === 'some'
+            ? `${PREFIX}-daily-tick ${PREFIX}-daily-tick-mixed`
+            : `${PREFIX}-daily-tick`
+        return h('span', {
+          className: cls,
+          'aria-hidden': true,
+        }, mode === 'all'
+          ? h(DailyIcon, { name: 'check', size: 12 })
+          : mode === 'some'
+            ? h(DailyIcon, { name: 'minus', size: 12 })
+            : null)
+      }
 
       const renderLiveIndicator = (liveStatus) => {
         if (liveStatus === null) return null
@@ -3110,7 +3152,6 @@ window.__ModuleLoader__.load({
       const renderRow = (item, keyPrefix) => {
         const isCurrent = item.id === currentActiveId
         const isSelected = selectedIds.has(item.id)
-        const isHighlighted = selectMode ? isSelected : isCurrent
         const isSearchResult = trimmedQuery !== ''
         const match = activeContentMatches !== null ? activeContentMatches.get(item.id) : null
         const snippet = match?.snippet ?? null
@@ -3118,7 +3159,7 @@ window.__ModuleLoader__.load({
 
         return h('div', {
           key: `${keyPrefix}:${item.id}`,
-          className: `${PREFIX}-daily-row${isHighlighted ? ` ${PREFIX}-daily-row-active` : ''}${isSearchResult ? ` ${PREFIX}-daily-row-result` : ''}`,
+          className: `${PREFIX}-daily-row${selectMode ? (isSelected ? ` ${PREFIX}-daily-row-selected` : '') : (isCurrent ? ` ${PREFIX}-daily-row-active` : '')}${isSearchResult ? ` ${PREFIX}-daily-row-result` : ''}`,
         },
           h('button', {
             type: 'button',
@@ -3161,7 +3202,9 @@ window.__ModuleLoader__.load({
       const forcedOpen = trimmedQuery !== '' || filterMode !== 'all' || selectMode
       const hasActiveFilter = searchScope !== 'quick' || filterMode !== 'all'
       const hasAnyFilterOrQuery = hasActiveFilter || trimmedQuery !== ''
+      const selectedCount = selectedIds.size
       const allSelected = allVisibleIds.length > 0 && allVisibleIds.every((id) => selectedIds.has(id))
+      const masterTickState = allSelected ? 'all' : selectedCount > 0 ? 'some' : 'none'
       const scopeLabel = searchScope === 'all'
         ? t('daily.scope.all')
         : searchScope === 'messages'
@@ -3537,52 +3580,59 @@ window.__ModuleLoader__.load({
       const canBatchUnarchive = typeof uiWorkspace?.unarchiveSession === 'function' || typeof workspaces?.unarchiveSession === 'function'
 
       return h('div', { className: `${PREFIX}-daily` },
-        // Clean header: Sessions + Select, or All/Clear + Archive/Restore + Delete + Cancel in Select mode
+        // Clean header: Sessions + Select, or [tick] N selected + icon actions | Cancel in Select mode
         h('div', { className: `${PREFIX}-daily-top${selectMode ? ` ${PREFIX}-daily-top-select` : ''}` },
           selectMode
             ? [
                 h('button', {
-                  key: 'all',
+                  key: 'master',
                   type: 'button',
-                  className: `${PREFIX}-daily-text-btn`,
-                  disabled: allVisibleIds.length === 0 || deleting || archiving,
+                  role: 'checkbox',
+                  className: `${PREFIX}-daily-master-btn`,
+                  'aria-checked': masterTickState === 'all' ? 'true' : masterTickState === 'some' ? 'mixed' : 'false',
+                  'aria-label': selectedCount > 0 ? t('daily.deselectAll') : t('daily.selectAll'),
+                  title: selectedCount > 0 ? t('daily.deselectAll') : t('daily.selectAll'),
+                  disabled: (allVisibleIds.length === 0 && selectedCount === 0) || deleting || archiving,
                   onClick: () => {
                     lastSelectedIdRef.current = null
-                    setSelectedIds(allSelected ? new Set() : new Set(allVisibleIds))
+                    setSelectedIds(selectedCount > 0 ? new Set() : new Set(allVisibleIds))
                   },
-                }, allSelected ? t('daily.deselectAll') : t('daily.selectAllCount', { count: allVisibleIds.length })),
+                },
+                  renderTick(masterTickState),
+                  h('span', { className: `${PREFIX}-daily-master-label` }, t('daily.selectedCount', { count: selectedCount }))),
                 h('div', { key: 'actions', className: `${PREFIX}-daily-top-actions` },
                   filterMode === 'archived'
                     ? canBatchUnarchive && h('button', {
                       type: 'button',
-                      className: `${PREFIX}-daily-text-btn`,
-                      disabled: selectedIds.size === 0 || deleting || archiving,
+                      className: `${PREFIX}-daily-action-btn`,
+                      'aria-label': selectedCount > 0 ? `${t('daily.unarchiveShort')} (${selectedCount})` : t('daily.unarchiveShort'),
+                      title: selectedCount > 0 ? `${t('daily.unarchiveShort')} (${selectedCount})` : t('daily.unarchiveShort'),
+                      disabled: selectedCount === 0 || deleting || archiving,
                       onClick: () => { void runBatchUnarchive([...selectedIds]) },
-                    },
-                      h(DailyIcon, { name: 'unarchive', size: 14 }),
-                      t('daily.unarchiveShort'))
+                    }, h(DailyIcon, { name: 'unarchive', size: 16 }))
                     : canBatchArchive && h('button', {
                       type: 'button',
-                      className: `${PREFIX}-daily-text-btn`,
-                      disabled: selectedIds.size === 0 || deleting || archiving,
+                      className: `${PREFIX}-daily-action-btn`,
+                      'aria-label': selectedCount > 0 ? `${t('daily.archiveShort')} (${selectedCount})` : t('daily.archiveShort'),
+                      title: selectedCount > 0 ? `${t('daily.archiveShort')} (${selectedCount})` : t('daily.archiveShort'),
+                      disabled: selectedCount === 0 || deleting || archiving,
                       onClick: () => { void runBatchArchive([...selectedIds]) },
-                    },
-                      h(DailyIcon, { name: 'archive', size: 14 }),
-                      t('daily.archiveShort')),
+                    }, h(DailyIcon, { name: 'archive', size: 16 })),
                   h('button', {
                     type: 'button',
-                    className: `${PREFIX}-daily-text-btn ${PREFIX}-daily-text-danger`,
-                    disabled: selectedIds.size === 0 || deleting || archiving,
+                    className: `${PREFIX}-daily-action-btn ${PREFIX}-daily-action-danger`,
+                    'aria-label': selectedCount > 0 ? `${t('daily.delete')} (${selectedCount})` : t('daily.delete'),
+                    title: selectedCount > 0 ? `${t('daily.delete')} (${selectedCount})` : t('daily.delete'),
+                    disabled: selectedCount === 0 || deleting || archiving,
                     onClick: () => {
                       setStopBatchActive(false)
                       setSheet({ type: 'confirm-delete', ids: [...selectedIds] })
                     },
-                  },
-                    h(DailyIcon, { name: 'trash', size: 14 }),
-                    `${t('daily.delete')} (${selectedIds.size})`),
+                  }, h(DailyIcon, { name: 'trash', size: 16 })),
+                  h('span', { className: `${PREFIX}-daily-divider`, 'aria-hidden': true }),
                   h('button', {
                     type: 'button',
-                    className: `${PREFIX}-daily-text-btn`,
+                    className: `${PREFIX}-daily-text-btn ${PREFIX}-daily-text-neutral`,
                     disabled: deleting || archiving,
                     onClick: () => {
                       setSelectMode(false)
@@ -3668,20 +3718,21 @@ window.__ModuleLoader__.load({
           pinnedItems.length > 0 && (() => {
             const isOpen = forcedOpen || pinnedOpen
             const pinIds = pinnedItems.map((i) => i.id)
-            const allPinSelected = pinIds.every((id) => selectedIds.has(id))
+            const pinSelectedCount = pinIds.reduce((acc, id) => acc + (selectedIds.has(id) ? 1 : 0), 0)
+            const pinTickState = pinSelectedCount === 0 ? 'none' : pinSelectedCount === pinIds.length ? 'all' : 'some'
             return h('section', { className: `${PREFIX}-daily-sec` },
               h('button', {
                 type: 'button',
                 className: `${PREFIX}-daily-sec-btn`,
                 disabled: !selectMode && forcedOpen,
-                'aria-pressed': selectMode ? (allPinSelected ? 'true' : 'false') : undefined,
+                'aria-pressed': selectMode ? (pinTickState === 'all' ? 'true' : pinTickState === 'some' ? 'mixed' : 'false') : undefined,
                 'aria-expanded': !selectMode && !forcedOpen ? (isOpen ? 'true' : 'false') : undefined,
                 onClick: () => {
                   if (selectMode) toggleGroupSelect(pinIds)
                   else if (!forcedOpen) setPinnedOpen((v) => !v)
                 },
               },
-                selectMode ? renderTick(allPinSelected) : h(DailyIcon, { name: 'star', size: 13, className: `${PREFIX}-daily-star` }),
+                selectMode ? renderTick(pinTickState) : h(DailyIcon, { name: 'star', size: 13, className: `${PREFIX}-daily-star` }),
                 h('span', null, t('daily.pinned')),
                 h('span', { className: `${PREFIX}-daily-sec-num` }, `(${pinnedItems.length})`),
                 !selectMode && !forcedOpen && h(DailyIcon, { name: 'down', size: 13, className: `${PREFIX}-daily-arrow` })),
@@ -3701,20 +3752,25 @@ window.__ModuleLoader__.load({
             : dayGroups.map((group) => {
               const isOpen = forcedOpen || (toggledDays[group.dayKey] ?? group.isToday)
               const groupIds = group.items.map((i) => i.id)
-              const allGroupSelected = groupIds.length > 0 && groupIds.every((id) => selectedIds.has(id))
+              const groupSelectedCount = groupIds.reduce((acc, id) => acc + (selectedIds.has(id) ? 1 : 0), 0)
+              const groupTickState = groupIds.length > 0 && groupSelectedCount === groupIds.length
+                ? 'all'
+                : groupSelectedCount > 0
+                  ? 'some'
+                  : 'none'
               return h('section', { key: group.dayKey, className: `${PREFIX}-daily-sec` },
                 h('button', {
                   type: 'button',
                   className: `${PREFIX}-daily-sec-btn`,
                   disabled: !selectMode && forcedOpen,
-                  'aria-pressed': selectMode ? (allGroupSelected ? 'true' : 'false') : undefined,
+                  'aria-pressed': selectMode ? (groupTickState === 'all' ? 'true' : groupTickState === 'some' ? 'mixed' : 'false') : undefined,
                   'aria-expanded': !selectMode && !forcedOpen ? (isOpen ? 'true' : 'false') : undefined,
                   onClick: () => {
                     if (selectMode) toggleGroupSelect(groupIds)
                     else if (!forcedOpen) setToggledDays((prev) => ({ ...prev, [group.dayKey]: !isOpen }))
                   },
                 },
-                  selectMode && renderTick(allGroupSelected),
+                  selectMode && renderTick(groupTickState),
                   h('span', null, group.label),
                   h('span', { className: `${PREFIX}-daily-sec-num` }, `(${group.items.length})`),
                   !selectMode && !forcedOpen && h(DailyIcon, { name: 'down', size: 13, className: `${PREFIX}-daily-arrow` })),
