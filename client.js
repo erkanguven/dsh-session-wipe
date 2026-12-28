@@ -175,6 +175,14 @@ window.__ModuleLoader__.load({
         'daily.confirmArchiveTitle': 'Stop and archive this session?',
         'daily.confirmArchiveNote': '“{title}” still has work in progress. Archiving stops it first; you can restore it later from the Archived filter.',
         'daily.confirmArchiveAction': 'Stop and archive',
+        'daily.activeFilter': 'Active & unread',
+        'daily.undo': 'Undo',
+        'daily.archiveShort': 'Archive',
+        'daily.unarchiveShort': 'Restore',
+        'daily.batchArchived': '{count} session(s) archived',
+        'daily.batchArchivePartial': 'Archived {done} / {total} sessions ({failed} failed)',
+        'daily.batchUnarchived': '{count} session(s) restored',
+        'daily.batchUnarchivePartial': 'Restored {done} / {total} sessions ({failed} failed)',
       },
       zh: {
         'menu.delete': '彻底删除…',
@@ -323,6 +331,14 @@ window.__ModuleLoader__.load({
         'daily.confirmArchiveTitle': '停止并归档此会话？',
         'daily.confirmArchiveNote': '「{title}」仍有正在进行的工作。归档会先停止它，之后可从「已归档」筛选中恢复。',
         'daily.confirmArchiveAction': '停止并归档',
+        'daily.activeFilter': '运行中与未读',
+        'daily.undo': '撤销',
+        'daily.archiveShort': '归档',
+        'daily.unarchiveShort': '恢复',
+        'daily.batchArchived': '已归档 {count} 个会话',
+        'daily.batchArchivePartial': '已归档 {done} / {total} 个会话（{failed} 个失败）',
+        'daily.batchUnarchived': '已恢复 {count} 个会话',
+        'daily.batchUnarchivePartial': '已恢复 {done} / {total} 个会话（{failed} 个失败）',
       },
       tr: {
         'menu.delete': 'Kalıcı olarak sil…',
@@ -471,6 +487,14 @@ window.__ModuleLoader__.load({
         'daily.confirmArchiveTitle': 'Bu oturum durdurulup arşivlensin mi?',
         'daily.confirmArchiveNote': '“{title}” oturumunda hâlâ devam eden iş var. Arşivlemek önce işi durdurur; daha sonra Arşivlenenler filtresinden geri yükleyebilirsiniz.',
         'daily.confirmArchiveAction': 'Durdur ve arşivle',
+        'daily.activeFilter': 'Aktif ve okunmamış',
+        'daily.undo': 'Geri al',
+        'daily.archiveShort': 'Arşivle',
+        'daily.unarchiveShort': 'Çıkar',
+        'daily.batchArchived': '{count} oturum arşivlendi',
+        'daily.batchArchivePartial': '{done} / {total} oturum arşivlendi ({failed} başarısız)',
+        'daily.batchUnarchived': '{count} oturum arşivden çıkarıldı',
+        'daily.batchUnarchivePartial': '{done} / {total} oturum çıkarıldı ({failed} başarısız)',
       },
     }
 
@@ -591,6 +615,9 @@ window.__ModuleLoader__.load({
 .${PREFIX}-btn-ghost:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.14))}
 .${PREFIX}-btn-danger{background:var(--dsw-alias-state-error-primary,#e5484d);color:#fff}
 .${PREFIX}-toast{position:fixed;right:20px;bottom:20px;z-index:1001;max-width:360px;padding:10px 14px;border-radius:var(--dsw-radius-md,6px);background:var(--dsw-alias-bg-layer-3,#2a2a2e);color:var(--dsw-alias-label-primary,#fff);font-size:13px;line-height:20px;box-shadow:var(--dsw-elevation-prominent,0 12px 32px rgba(0,0,0,.3));pointer-events:none}
+.${PREFIX}-toast-actionable{display:flex;align-items:center;gap:10px;pointer-events:auto}
+.${PREFIX}-toast-btn{flex:none;padding:2px 8px;border:0;border-radius:6px;background:rgba(255,255,255,.14);color:inherit;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;touch-action:manipulation}
+.${PREFIX}-toast-btn:hover{background:rgba(255,255,255,.22)}
 .${PREFIX}-settings{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-layer-1,rgba(128,128,128,.08))}
 .${PREFIX}-settings-title{margin:0;font-size:13px;line-height:20px;font-weight:600;color:var(--dsw-alias-label-primary,inherit)}
 .${PREFIX}-settings-desc{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary,#6b6b70)}
@@ -736,7 +763,7 @@ window.__ModuleLoader__.load({
     let requestStore = createStore(null)
     let batchRequestStore = createStore(null)
     /** Persisted left-sidebar view mode: `'native' | 'daily'`. */
-    let sidebarModeStore = createStore('native')
+    let sidebarModeStore = createStore('daily')
     /** Live DSH session statuses (`Map<sessionId, SessionStatus>` or null when unavailable). */
     let sessionStatusStore = createStore(null)
     /** Live DSH session status service handle (for `mark(sessionId, unread)`). */
@@ -817,18 +844,39 @@ window.__ModuleLoader__.load({
       toasts.clear()
     }
 
-    /** Show a short-lived notice in the frame corner. */
-    function showToast(text) {
+    /** Show a short-lived notice in the frame corner, optionally with a clickable action button. */
+    function showToast(text, action = null) {
       if (typeof document === 'undefined') return
       const element = document.createElement('div')
-      element.className = `${PREFIX}-toast`
+      const hasAction = Boolean(action && typeof action.onClick === 'function' && action.label)
+      element.className = hasAction ? `${PREFIX}-toast ${PREFIX}-toast-actionable` : `${PREFIX}-toast`
       element.setAttribute('role', 'status')
-      element.textContent = text
-      document.body.appendChild(element)
-      const record = { element, timer: setTimeout(() => {
-        toasts.delete(record)
+      let record = null
+      const dismiss = () => {
+        if (record !== null) {
+          clearTimeout(record.timer)
+          toasts.delete(record)
+        }
         element.remove()
-      }, 4000) }
+      }
+      if (hasAction && typeof element.appendChild === 'function') {
+        const msg = document.createElement('span')
+        msg.textContent = text
+        const btn = document.createElement('button')
+        btn.type = 'button'
+        btn.className = `${PREFIX}-toast-btn`
+        btn.textContent = action.label
+        btn.addEventListener?.('click', () => {
+          dismiss()
+          action.onClick()
+        })
+        element.appendChild(msg)
+        element.appendChild(btn)
+      } else {
+        element.textContent = text
+      }
+      document.body.appendChild(element)
+      record = { element, timer: setTimeout(dismiss, hasAction ? 6000 : 4000) }
       toasts.add(record)
     }
 
@@ -1114,6 +1162,7 @@ window.__ModuleLoader__.load({
       const uniqueIds = [...new Set((ids ?? []).filter((id) => typeof id === 'string' && id !== ''))]
       const total = uniqueIds.length
       const removedIds = new Set()
+      const failedIds = []
       let done = 0
       let failed = 0
       let lastError = null
@@ -1138,11 +1187,13 @@ window.__ModuleLoader__.load({
             done += 1
           } else {
             failed += 1
+            failedIds.push(id)
             const firstFail = failedList[0]
             lastError = firstFail?.message ?? firstFail?.code ?? 'Partial delete failure'
           }
         } catch (reason) {
           failed += 1
+          failedIds.push(id)
           lastError = reason?.message ?? String(reason)
         }
         onProgress?.({ done, failed, total })
@@ -1156,7 +1207,7 @@ window.__ModuleLoader__.load({
           // Best-effort refresh after host commit.
         }
       }
-      return { done, failed, total, removedIds, lastError }
+      return { done, failed, total, removedIds, failedIds, lastError }
     }
 
     /** Frame-wide batch confirmation dialog for deleting all sessions in a workspace. */
@@ -1398,7 +1449,7 @@ window.__ModuleLoader__.load({
       requestStore = createStore(null)
       batchRequestStore = createStore(null)
       languageStore = createStore('auto')
-      sidebarModeStore = createStore('native')
+      sidebarModeStore = createStore('daily')
       sessionStatusStore = createStore(null)
       sessionStatusSvc = null
       readingReadyStore = createStore(true)
@@ -1988,6 +2039,8 @@ window.__ModuleLoader__.load({
           return h('svg', props,
             h('rect', { x: '3', y: '4', width: '18', height: '4', rx: '1' }),
             h('path', { d: 'M5 8v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8M12 17v-6m-3 3 3-3 3 3' }))
+        case 'activity':
+          return h('svg', props, h('path', { d: 'M3 12h4l2.5-6 5 12 2.5-6H21' }))
         case 'save':
           return h('svg', props, h('path', { d: 'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5' }))
         case 'list':
@@ -2461,6 +2514,11 @@ window.__ModuleLoader__.load({
         [allItems],
       )
 
+      const activeCount = React.useMemo(
+        () => allItems.reduce((acc, item) => acc + (!item.archived && item.liveStatus !== null ? 1 : 0), 0),
+        [allItems],
+      )
+
       // Collect all unique tags for the filter sheet and quick tag picker.
       const allTags = React.useMemo(() => {
         const counts = new Map()
@@ -2484,6 +2542,7 @@ window.__ModuleLoader__.load({
           } else {
             if (item.archived) return false
             if (filterMode === 'pinned' && !item.pinned) return false
+            if (filterMode === 'active' && item.liveStatus === null) return false
             if (filterMode.startsWith('tag:')) {
               const wantTag = foldForSearch(filterMode.slice(4))
               if (!item.tags.some((tg) => foldForSearch(tg) === wantTag)) return false
@@ -2498,6 +2557,7 @@ window.__ModuleLoader__.load({
             return true
           }
           return foldForSearch(item.title).includes(needle)
+            || foldForSearch(item.id).includes(needle)
             || foldForSearch(item.note).includes(needle)
             || item.tags.some((tg) => foldForSearch(tg).includes(needle))
         })
@@ -2718,7 +2778,11 @@ window.__ModuleLoader__.load({
         try {
           await runner(item.id, stopActivity ? { stopActivity: true } : undefined)
           if (stopActivity) setSheet(null)
-          showToast(t('daily.archived'))
+          const canUndo = typeof uiWorkspace?.unarchiveSession === 'function' || typeof workspaces?.unarchiveSession === 'function'
+          showToast(
+            t('daily.archived'),
+            canUndo ? { label: t('daily.undo'), onClick: () => { void unarchiveSession(item) } } : null,
+          )
         } catch (err) {
           const code = err?.rpcError?.code ?? err?.code
           if (!stopActivity && code === 'workspace/session-active') {
@@ -2745,6 +2809,75 @@ window.__ModuleLoader__.load({
           showToast(t('daily.unarchived'))
         } catch (err) {
           showToast(t('daily.archiveFailed', { message: err?.message ?? String(err) }))
+        }
+      }
+
+      const runBatchUnarchive = async (ids) => {
+        const runner = typeof uiWorkspace?.unarchiveSession === 'function'
+          ? (id) => uiWorkspace.unarchiveSession(id)
+          : typeof workspaces?.unarchiveSession === 'function'
+            ? (id) => workspaces.unarchiveSession(id)
+            : null
+        if (runner === null || !ids.length) return
+        setArchiving(true)
+        setErrorMsg(null)
+        const doneIds = []
+        const failedIds = []
+        for (const id of ids) {
+          try {
+            await runner(id)
+            doneIds.push(id)
+          } catch {
+            failedIds.push(id)
+          }
+        }
+        setArchiving(false)
+        lastSelectedIdRef.current = null
+        if (failedIds.length > 0) {
+          setSelectedIds(new Set(failedIds))
+          showToast(t('daily.batchUnarchivePartial', { done: doneIds.length, total: ids.length, failed: failedIds.length }))
+        } else {
+          setSelectedIds(new Set())
+          setSelectMode(false)
+          showToast(t('daily.batchUnarchived', { count: doneIds.length }))
+        }
+      }
+
+      const runBatchArchive = async (ids) => {
+        const runner = typeof uiWorkspace?.archiveSession === 'function'
+          ? (id, opts) => uiWorkspace.archiveSession(id, opts)
+          : typeof workspaces?.archiveSession === 'function'
+            ? (id, opts) => workspaces.archiveSession(id, opts)
+            : null
+        if (runner === null || !ids.length) return
+        setArchiving(true)
+        setErrorMsg(null)
+        const doneIds = []
+        const failedIds = []
+        for (const id of ids) {
+          try {
+            await runner(id)
+            doneIds.push(id)
+          } catch {
+            failedIds.push(id)
+          }
+        }
+        setArchiving(false)
+        lastSelectedIdRef.current = null
+        const canUndo = typeof uiWorkspace?.unarchiveSession === 'function' || typeof workspaces?.unarchiveSession === 'function'
+        const undoAction = doneIds.length > 0 && canUndo
+          ? { label: t('daily.undo'), onClick: () => { void runBatchUnarchive(doneIds) } }
+          : null
+        if (failedIds.length > 0) {
+          setSelectedIds(new Set(failedIds))
+          showToast(
+            t('daily.batchArchivePartial', { done: doneIds.length, total: ids.length, failed: failedIds.length }),
+            undoAction,
+          )
+        } else {
+          setSelectedIds(new Set())
+          setSelectMode(false)
+          showToast(t('daily.batchArchived', { count: doneIds.length }), undoAction)
         }
       }
 
@@ -2861,12 +2994,15 @@ window.__ModuleLoader__.load({
         setDeleting(false)
         setSheet(null)
         setStopBatchActive(false)
-        setSelectedIds(new Set())
         lastSelectedIdRef.current = null
-        setSelectMode(false)
         if (result.failed > 0) {
+          const retryIds = Array.isArray(result.failedIds) ? result.failedIds : []
+          setSelectedIds(new Set(retryIds))
+          if (retryIds.length === 0) setSelectMode(false)
           showToast(t('batch.toastPartial', { done: result.done, total: result.total, failed: result.failed }))
         } else {
+          setSelectedIds(new Set())
+          setSelectMode(false)
           showToast(t('batch.toastDeleted', { count: result.done }))
         }
       }
@@ -2984,6 +3120,9 @@ window.__ModuleLoader__.load({
           const filterOptions = [
             ['all', t('daily.filterAll'), 'list'],
             ['pinned', t('daily.pinned'), 'star'],
+            ...(activeCount > 0 || filterMode === 'active'
+              ? [['active', activeCount > 0 ? `${t('daily.activeFilter')} (${activeCount})` : t('daily.activeFilter'), 'activity']]
+              : []),
             ...(archivedCount > 0 || filterMode === 'archived'
               ? [['archived', archivedCount > 0 ? `${t('daily.archivedFilter')} (${archivedCount})` : t('daily.archivedFilter'), 'archive']]
               : []),
@@ -3321,9 +3460,11 @@ window.__ModuleLoader__.load({
       }
 
       const isEmpty = pinnedItems.length === 0 && dayGroups.length === 0 && !searchingContent
+      const canBatchArchive = typeof uiWorkspace?.archiveSession === 'function' || typeof workspaces?.archiveSession === 'function'
+      const canBatchUnarchive = typeof uiWorkspace?.unarchiveSession === 'function' || typeof workspaces?.unarchiveSession === 'function'
 
       return h('div', { className: `${PREFIX}-daily` },
-        // Clean header: Sessions + Select, or All/Clear + Delete + Cancel in Select mode
+        // Clean header: Sessions + Select, or All/Clear + Archive/Restore + Delete + Cancel in Select mode
         h('div', { className: `${PREFIX}-daily-top${selectMode ? ` ${PREFIX}-daily-top-select` : ''}` },
           selectMode
             ? [
@@ -3331,17 +3472,34 @@ window.__ModuleLoader__.load({
                   key: 'all',
                   type: 'button',
                   className: `${PREFIX}-daily-text-btn`,
-                  disabled: allVisibleIds.length === 0 || deleting,
+                  disabled: allVisibleIds.length === 0 || deleting || archiving,
                   onClick: () => {
                     lastSelectedIdRef.current = null
                     setSelectedIds(allSelected ? new Set() : new Set(allVisibleIds))
                   },
                 }, allSelected ? t('daily.deselectAll') : t('daily.selectAllCount', { count: allVisibleIds.length })),
                 h('div', { key: 'actions', className: `${PREFIX}-daily-top-actions` },
+                  filterMode === 'archived'
+                    ? canBatchUnarchive && h('button', {
+                      type: 'button',
+                      className: `${PREFIX}-daily-text-btn`,
+                      disabled: selectedIds.size === 0 || deleting || archiving,
+                      onClick: () => { void runBatchUnarchive([...selectedIds]) },
+                    },
+                      h(DailyIcon, { name: 'unarchive', size: 14 }),
+                      t('daily.unarchiveShort'))
+                    : canBatchArchive && h('button', {
+                      type: 'button',
+                      className: `${PREFIX}-daily-text-btn`,
+                      disabled: selectedIds.size === 0 || deleting || archiving,
+                      onClick: () => { void runBatchArchive([...selectedIds]) },
+                    },
+                      h(DailyIcon, { name: 'archive', size: 14 }),
+                      t('daily.archiveShort')),
                   h('button', {
                     type: 'button',
                     className: `${PREFIX}-daily-text-btn ${PREFIX}-daily-text-danger`,
-                    disabled: selectedIds.size === 0 || deleting,
+                    disabled: selectedIds.size === 0 || deleting || archiving,
                     onClick: () => {
                       setStopBatchActive(false)
                       setSheet({ type: 'confirm-delete', ids: [...selectedIds] })
@@ -3352,6 +3510,7 @@ window.__ModuleLoader__.load({
                   h('button', {
                     type: 'button',
                     className: `${PREFIX}-daily-text-btn`,
+                    disabled: deleting || archiving,
                     onClick: () => {
                       setSelectMode(false)
                       setSelectedIds(new Set())
@@ -3413,9 +3572,11 @@ window.__ModuleLoader__.load({
           },
             filterMode === 'pinned'
               ? t('daily.pinned')
-              : filterMode === 'archived'
-                ? t('daily.archivedFilter')
-                : `#${filterMode.slice(4)}`,
+              : filterMode === 'active'
+                ? t('daily.activeFilter')
+                : filterMode === 'archived'
+                  ? t('daily.archivedFilter')
+                  : `#${filterMode.slice(4)}`,
             h(DailyIcon, { name: 'x', size: 12 }))),
 
         // Scrollable single-column list

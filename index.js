@@ -983,10 +983,10 @@ export async function readSettings() {
       : 'auto'
     const sidebarMode = typeof parsed?.sidebarMode === 'string' && SIDEBAR_MODES.has(parsed.sidebarMode)
       ? /** @type {'native' | 'daily'} */ (parsed.sidebarMode)
-      : 'native'
+      : 'daily'
     return { language, sidebarMode }
   } catch {
-    return { language: 'auto', sidebarMode: 'native' }
+    return { language: 'auto', sidebarMode: 'daily' }
   }
 }
 

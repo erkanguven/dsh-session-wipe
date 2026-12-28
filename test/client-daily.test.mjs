@@ -118,26 +118,40 @@ const deleteCalls = []
 const clearedSets = []
 const toasts = []
 
+const toastElements = []
 const fakeHead = { children: [], appendChild(el) { this.children.push(el) } }
 const fakeBody = {
   appendChild(el) {
-    if (el?.className === 'dspurge-toast') toasts.push(el.textContent)
+    if (String(el?.className || '').includes('dspurge-toast')) {
+      toastElements.push(el)
+      const txt = el.children?.length
+        ? el.children.map((c) => c.textContent).join(' ')
+        : el.textContent
+      toasts.push(txt)
+    }
   },
 }
 const fakeDocument = {
   head: fakeHead,
   body: fakeBody,
   getElementById: () => null,
-  createElement: (tag) => ({
-    tag,
-    className: '',
-    textContent: '',
-    style: {},
-    dataset: {},
-    setAttribute() {},
-    remove() {},
-    click() {},
-  }),
+  createElement: (tag) => {
+    const listeners = {}
+    return {
+      tag,
+      className: '',
+      textContent: '',
+      children: [],
+      style: {},
+      dataset: {},
+      appendChild(child) { this.children.push(child) },
+      addEventListener(type, fn) { (listeners[type] ||= []).push(fn) },
+      dispatch(type) { for (const fn of listeners[type] || []) fn() },
+      setAttribute() {},
+      remove() {},
+      click() { this.dispatch('click') },
+    }
+  },
   addEventListener() {},
   removeEventListener() {},
 }
@@ -773,6 +787,100 @@ is(
   ch.deliver({ type: 'meta-delete', ids: ['s-idle-1'] })
   const tAfter = p.render(panelProps)
   is('BroadcastChannel meta-delete clears removed tag', !textOf(tAfter).includes('#synced'))
+}
+
+// 14. Search input matches Session ID directly
+{
+  const p = createComponentInstance(DailyPanel)
+  let t = p.render(panelProps)
+  const searchInput = findAll(t, (n) => n.type === 'input' && n.props.type === 'search')[0]
+  searchInput.props.onChange({ target: { value: 's-idle-1' } })
+  t = p.render(panelProps)
+  const rows = findAll(t, (n) => n.type === 'button' && n.props.className === 'dspurge-daily-open').map(textOf)
+  eq('Session ID query matches single target row', rows.length, 1)
+  is('Session ID query returns Idle One', rows[0]?.includes('Idle One'))
+}
+
+// 15. Active & unread filter shows only active/unread sessions
+{
+  const p = createComponentInstance(DailyPanel)
+  let t = p.render(panelProps)
+  const filterBtn = findAll(t, (n) => n.type === 'button' && n.props['aria-label'] === 'Search & filters')[0]
+  filterBtn.props.onClick({ currentTarget: { getBoundingClientRect: () => ({ top: 40, bottom: 72, left: 200, right: 232, width: 32, height: 32 }) } })
+  t = p.render(panelProps)
+  const activeOpt = findAll(t, (n) => n.type === 'button' && n.props.role === 'menuitemradio' && textOf(n).includes('Active & unread'))[0]
+  is('Filters popover includes Active & unread option', Boolean(activeOpt))
+  activeOpt.props.onClick()
+  t = p.render(panelProps)
+  const closeBtn = findAll(t, (n) => n.type === 'button' && n.props.className === 'dspurge-sheet-commit')[0]
+  closeBtn.props.onClick()
+  t = p.render(panelProps)
+  const rows = findAll(t, (n) => n.type === 'button' && n.props.className === 'dspurge-daily-open').map(textOf)
+  eq('Active & unread filter keeps only running session', rows.length, 1)
+  is('Active & unread filter displays Active Agent', rows[0]?.includes('Active Agent'))
+}
+
+// 16. Batch Archive in Select mode + 6s Undo button in toast restores archived sessions
+{
+  const unarchiveCountBefore = unarchiveCalls.length
+  const p = createComponentInstance(DailyPanel)
+  let t = p.render(panelProps)
+  const selBtn = findAll(t, (n) => n.type === 'button' && textOf(n).includes('Select'))[0]
+  selBtn.props.onClick()
+  t = p.render(panelProps)
+  const idleRow = findAll(t, (n) => n.type === 'button' && n.props.className === 'dspurge-daily-open' && textOf(n).includes('Idle One'))[0]
+  idleRow.props.onClick({ shiftKey: false })
+  t = p.render(panelProps)
+  const batchArchiveBtn = findAll(t, (n) => n.type === 'button' && textOf(n).trim() === 'Archive')[0]
+  is('Select header shows batch Archive button', Boolean(batchArchiveBtn))
+  batchArchiveBtn.props.onClick()
+  await new Promise((r) => setTimeout(r, 15))
+  is('batch Archive archived s-idle-1', archivedSessionIds.includes('s-idle-1'))
+  const lastToast = toastElements.at(-1)
+  const undoBtn = lastToast?.children?.find((c) => c.tag === 'button' && c.textContent === 'Undo')
+  is('Archive toast exposes clickable Undo button', Boolean(undoBtn))
+  undoBtn.click()
+  await new Promise((r) => setTimeout(r, 15))
+  is('Clicking Undo in archive toast calls unarchiveSession', unarchiveCalls.length === unarchiveCountBefore + 1 && unarchiveCalls.at(-1) === 's-idle-1')
+  is('Undo restores s-idle-1 out of archivedSessionIds', !archivedSessionIds.includes('s-idle-1'))
+}
+
+// 17. Partial batch delete failure keeps only failed sessions selected in Select mode
+{
+  const prevHandler = apiHandler
+  apiHandler = async (body) => {
+    if (body.action === 'delete' && body.sessionId === 's-run') {
+      return { status: 409, body: { ok: false, error: { code: 'SESSION_ACTIVE', message: 'active' } } }
+    }
+    if (body.action === 'delete') {
+      return { data: { deleted: [body.sessionId], cleaned: [], failed: [], partial: false } }
+    }
+    return prevHandler(body)
+  }
+  const p = createComponentInstance(DailyPanel)
+  let t = p.render(panelProps)
+  const selBtn = findAll(t, (n) => n.type === 'button' && textOf(n).includes('Select'))[0]
+  selBtn.props.onClick()
+  t = p.render(panelProps)
+  const rows = findAll(t, (n) => n.type === 'button' && n.props.className === 'dspurge-daily-open')
+  rows.find((r) => textOf(r).includes('Idle One')).props.onClick({ shiftKey: false })
+  t = p.render(panelProps)
+  findAll(t, (n) => n.type === 'button' && n.props.className === 'dspurge-daily-open').find((r) => textOf(r).includes('Active Agent')).props.onClick({ shiftKey: false })
+  t = p.render(panelProps)
+  const delBtn = findAll(t, (n) => n.type === 'button' && textOf(n).includes('Delete (2)'))[0]
+  delBtn.props.onClick()
+  t = p.render(panelProps)
+  // Tick stop checkbox so confirm button unlocks, then confirm (mock still rejects s-run with 409)
+  const stopChk = findAll(t, (n) => n.type === 'input' && n.props.type === 'checkbox')[0]
+  stopChk.props.onChange({ target: { checked: true } })
+  t = p.render(panelProps)
+  const confirmDelBtn = findAll(t, (n) => n.type === 'button' && n.props.className?.includes('dspurge-sheet-commit-danger'))[0]
+  confirmDelBtn.props.onClick()
+  await new Promise((r) => setTimeout(r, 20))
+  t = p.render(panelProps)
+  const retryDelBtn = findAll(t, (n) => n.type === 'button' && textOf(n).includes('Delete (1)'))[0]
+  is('partial batch delete keeps failed session selected in Select mode', Boolean(retryDelBtn))
+  apiHandler = prevHandler
 }
 
 if (fail.length) {

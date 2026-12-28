@@ -216,19 +216,19 @@ process.env.DSH_HOME = join(base, 'home')
 {
   const { status, payload } = await post(route, { action: 'get-settings' })
   eq('settings default status', status, 200)
-  eq('settings default', payload.data, { language: 'auto', sidebarMode: 'native' })
+  eq('settings default', payload.data, { language: 'auto', sidebarMode: 'daily' })
 }
 
 {
   const { status, payload } = await post(route, { action: 'set-settings', language: 'tr' })
   eq('settings write status', status, 200)
-  eq('settings write', payload.data, { language: 'tr', sidebarMode: 'native' })
+  eq('settings write', payload.data, { language: 'tr', sidebarMode: 'daily' })
 }
 
 {
-  const { status, payload } = await post(route, { action: 'set-settings', sidebarMode: 'daily' })
+  const { status, payload } = await post(route, { action: 'set-settings', sidebarMode: 'native' })
   eq('settings sidebarMode write status', status, 200)
-  eq('settings sidebarMode write', payload.data, { language: 'tr', sidebarMode: 'daily' })
+  eq('settings sidebarMode write', payload.data, { language: 'tr', sidebarMode: 'native' })
 }
 
 {
@@ -245,7 +245,7 @@ process.env.DSH_HOME = join(base, 'home')
 
 {
   const { payload } = await post(route, { action: 'get-settings' })
-  eq('settings persisted', payload.data, { language: 'tr', sidebarMode: 'daily' })
+  eq('settings persisted', payload.data, { language: 'tr', sidebarMode: 'native' })
 }
 
 if (prevHome === undefined) delete process.env.DSH_HOME
