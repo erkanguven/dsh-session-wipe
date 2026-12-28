@@ -183,6 +183,9 @@ window.__ModuleLoader__.load({
         'daily.batchArchivePartial': 'Archived {done} / {total} sessions ({failed} failed)',
         'daily.batchUnarchived': '{count} session(s) restored',
         'daily.batchUnarchivePartial': 'Restored {done} / {total} sessions ({failed} failed)',
+        'daily.previewLoading': 'Checking linked sub-sessions…',
+        'daily.previewFailed': 'Could not inspect selected sessions: {message}',
+        'daily.retry': 'Retry',
       },
       zh: {
         'menu.delete': '彻底删除…',
@@ -339,6 +342,9 @@ window.__ModuleLoader__.load({
         'daily.batchArchivePartial': '已归档 {done} / {total} 个会话（{failed} 个失败）',
         'daily.batchUnarchived': '已恢复 {count} 个会话',
         'daily.batchUnarchivePartial': '已恢复 {done} / {total} 个会话（{failed} 个失败）',
+        'daily.previewLoading': '正在检查关联子会话…',
+        'daily.previewFailed': '无法检查所选会话：{message}',
+        'daily.retry': '重试',
       },
       tr: {
         'menu.delete': 'Kalıcı olarak sil…',
@@ -495,6 +501,9 @@ window.__ModuleLoader__.load({
         'daily.batchArchivePartial': '{done} / {total} oturum arşivlendi ({failed} başarısız)',
         'daily.batchUnarchived': '{count} oturum arşivden çıkarıldı',
         'daily.batchUnarchivePartial': '{done} / {total} oturum çıkarıldı ({failed} başarısız)',
+        'daily.previewLoading': 'Bağlı alt oturumlar kontrol ediliyor…',
+        'daily.previewFailed': 'Seçili oturumlar incelenemedi: {message}',
+        'daily.retry': 'Tekrar dene',
       },
     }
 
@@ -2222,6 +2231,10 @@ window.__ModuleLoader__.load({
         () => new Set(Array.isArray(wsSnap?.archivedSessionIds) ? wsSnap.archivedSessionIds : []),
         [wsSnap],
       )
+      const pinnedSet = React.useMemo(
+        () => (Array.isArray(wsSnap?.pinnedSessionIds) ? new Set(wsSnap.pinnedSessionIds) : null),
+        [wsSnap],
+      )
       const uiWorkspace = ctx.get?.('uiWorkspace')
       const workspaceActiveId = React.useSyncExternalStore(
         (notify) => (typeof uiWorkspace?.selection?.subscribe === 'function' ? uiWorkspace.selection.subscribe(notify) : () => {}),
@@ -2252,7 +2265,7 @@ window.__ModuleLoader__.load({
         incomplete: false,
       })
       const [searchingContent, setSearchingContent] = React.useState(false)
-      const [filterMode, setFilterMode] = React.useState('all') // 'all' | 'pinned' | 'archived' | 'tag:<name>'
+      const [filterMode, setFilterMode] = React.useState('all') // 'all' | 'pinned' | 'active' | 'archived' | 'tag:<name>'
       const [toggledDays, setToggledDays] = React.useState({})
       const [pinnedOpen, setPinnedOpen] = React.useState(true)
       const [selectMode, setSelectMode] = React.useState(false)
@@ -2261,6 +2274,7 @@ window.__ModuleLoader__.load({
       // Active modal/popover: null | { type: 'filters' | 'more' | 'edit' | 'rename' | 'confirm-archive' | 'confirm-delete', ... }
       const [sheet, setSheet] = React.useState(null)
       const [batchPreview, setBatchPreview] = React.useState(null)
+      const [batchPreviewAttempt, setBatchPreviewAttempt] = React.useState(0)
       const [stopBatchActive, setStopBatchActive] = React.useState(false)
       const [todayKey, setTodayKey] = React.useState(() => localDayKey(new Date()))
       const [deleting, setDeleting] = React.useState(false)
@@ -2336,21 +2350,42 @@ window.__ModuleLoader__.load({
           return undefined
         }
         let cancelled = false
-        setBatchPreview(null)
-        call({ action: 'preview-batch', sessionIds: ids })
-          .then((data) => {
-            if (cancelled || !data || typeof data !== 'object') return
-            setBatchPreview({
-              key: batchPreviewKey,
-              descendantsCount: typeof data.descendantsCount === 'number' ? data.descendantsCount : 0,
-              activeIds: Array.isArray(data.activeIds) ? data.activeIds : [],
-            })
+        setBatchPreview({ key: batchPreviewKey, status: 'loading', descendantsCount: 0, activeIds: [], error: null })
+        const loadPreview = async () => {
+          const descendants = new Set()
+          const activeIds = new Set()
+          let fallbackDescCount = 0
+          for (let i = 0; i < ids.length; i += 500) {
+            const data = await call({ action: 'preview-batch', sessionIds: ids.slice(i, i + 500) })
+            if (cancelled) return
+            if (Array.isArray(data?.descendants)) {
+              for (const d of data.descendants) descendants.add(d)
+            } else if (typeof data?.descendantsCount === 'number') {
+              fallbackDescCount += data.descendantsCount
+            }
+            for (const a of Array.isArray(data?.activeIds) ? data.activeIds : []) activeIds.add(a)
+          }
+          if (cancelled) return
+          setBatchPreview({
+            key: batchPreviewKey,
+            status: 'ready',
+            descendantsCount: descendants.size + fallbackDescCount,
+            activeIds: [...activeIds],
+            error: null,
           })
-          .catch(() => {
-            // Host still enforces safety refusals on delete if batch preview fails.
+        }
+        loadPreview().catch((err) => {
+          if (cancelled) return
+          setBatchPreview({
+            key: batchPreviewKey,
+            status: 'error',
+            descendantsCount: 0,
+            activeIds: [],
+            error: err?.message ?? String(err),
           })
+        })
         return () => { cancelled = true }
-      }, [batchPreviewKey])
+      }, [batchPreviewKey, batchPreviewAttempt])
 
       const contentEnabled = searchScope !== 'quick'
 
@@ -2502,12 +2537,12 @@ window.__ModuleLoader__.load({
               unread: st?.completionUnread === true,
               archived: archivedSet.has(s.id),
               liveStatus,
-              pinned: meta?.pinned === true,
+              pinned: pinnedSet !== null ? pinnedSet.has(s.id) : meta?.pinned === true,
               tags: Array.isArray(meta?.tags) ? meta.tags : [],
               note: typeof meta?.note === 'string' ? meta.note : '',
             }
           })
-      }, [listSnap, metaMap, statusMap, archivedSet, effectiveLocale, langOverride])
+      }, [listSnap, metaMap, statusMap, archivedSet, pinnedSet, effectiveLocale, langOverride])
 
       const archivedCount = React.useMemo(
         () => allItems.reduce((acc, item) => acc + (item.archived ? 1 : 0), 0),
@@ -2766,6 +2801,23 @@ window.__ModuleLoader__.load({
         showToast(ok ? t('daily.idCopied') : t('daily.idCopyFailed'))
       }
 
+      const restorePins = async (pinIds) => {
+        if (!pinIds.length) return
+        const pinRunner = typeof uiWorkspace?.pinSession === 'function'
+          ? (id) => uiWorkspace.pinSession(id)
+          : typeof workspaces?.pinSession === 'function'
+            ? (id) => workspaces.pinSession(id)
+            : null
+        for (const id of pinIds) {
+          try {
+            if (pinRunner !== null) await pinRunner(id)
+            else await call({ action: 'set-meta', sessionId: id, pinned: true })
+          } catch {
+            // Best-effort pin restoration after unarchive.
+          }
+        }
+      }
+
       const archiveSession = async (item, stopActivity = false) => {
         const runner = typeof uiWorkspace?.archiveSession === 'function'
           ? (id, opts) => uiWorkspace.archiveSession(id, opts)
@@ -2773,6 +2825,7 @@ window.__ModuleLoader__.load({
             ? (id, opts) => workspaces.archiveSession(id, opts)
             : null
         if (runner === null) return
+        const wasPinned = item.pinned === true
         if (stopActivity) setArchiving(true)
         else setSheet(null)
         try {
@@ -2781,7 +2834,7 @@ window.__ModuleLoader__.load({
           const canUndo = typeof uiWorkspace?.unarchiveSession === 'function' || typeof workspaces?.unarchiveSession === 'function'
           showToast(
             t('daily.archived'),
-            canUndo ? { label: t('daily.undo'), onClick: () => { void unarchiveSession(item) } } : null,
+            canUndo ? { label: t('daily.undo'), onClick: () => { void unarchiveSession(item, wasPinned) } } : null,
           )
         } catch (err) {
           const code = err?.rpcError?.code ?? err?.code
@@ -2796,7 +2849,7 @@ window.__ModuleLoader__.load({
         }
       }
 
-      const unarchiveSession = async (item) => {
+      const unarchiveSession = async (item, restorePin = false) => {
         setSheet(null)
         const runner = typeof uiWorkspace?.unarchiveSession === 'function'
           ? (id) => uiWorkspace.unarchiveSession(id)
@@ -2806,13 +2859,14 @@ window.__ModuleLoader__.load({
         if (runner === null) return
         try {
           await runner(item.id)
+          if (restorePin) await restorePins([item.id])
           showToast(t('daily.unarchived'))
         } catch (err) {
           showToast(t('daily.archiveFailed', { message: err?.message ?? String(err) }))
         }
       }
 
-      const runBatchUnarchive = async (ids) => {
+      const runBatchUnarchive = async (ids, restorePinIds = []) => {
         const runner = typeof uiWorkspace?.unarchiveSession === 'function'
           ? (id) => uiWorkspace.unarchiveSession(id)
           : typeof workspaces?.unarchiveSession === 'function'
@@ -2830,6 +2884,10 @@ window.__ModuleLoader__.load({
           } catch {
             failedIds.push(id)
           }
+        }
+        if (restorePinIds.length > 0 && doneIds.length > 0) {
+          const doneSet = new Set(doneIds)
+          await restorePins(restorePinIds.filter((id) => doneSet.has(id)))
         }
         setArchiving(false)
         lastSelectedIdRef.current = null
@@ -2850,6 +2908,7 @@ window.__ModuleLoader__.load({
             ? (id, opts) => workspaces.archiveSession(id, opts)
             : null
         if (runner === null || !ids.length) return
+        const pinnedBefore = new Set(allItems.filter((i) => i.pinned).map((i) => i.id))
         setArchiving(true)
         setErrorMsg(null)
         const doneIds = []
@@ -2864,9 +2923,10 @@ window.__ModuleLoader__.load({
         }
         setArchiving(false)
         lastSelectedIdRef.current = null
+        const pinnedDoneIds = doneIds.filter((id) => pinnedBefore.has(id))
         const canUndo = typeof uiWorkspace?.unarchiveSession === 'function' || typeof workspaces?.unarchiveSession === 'function'
         const undoAction = doneIds.length > 0 && canUndo
-          ? { label: t('daily.undo'), onClick: () => { void runBatchUnarchive(doneIds) } }
+          ? { label: t('daily.undo'), onClick: () => { void runBatchUnarchive(doneIds, pinnedDoneIds) } }
           : null
         if (failedIds.length > 0) {
           setSelectedIds(new Set(failedIds))
@@ -3406,14 +3466,17 @@ window.__ModuleLoader__.load({
           const count = confirmedIds.length
           const previewChanged = count !== idSet.size
           const previewMatch = batchPreview !== null && batchPreview.key === batchPreviewKey
-          const descendantsCount = previewMatch ? batchPreview.descendantsCount : 0
-          const hostActiveSet = new Set(previewMatch ? batchPreview.activeIds : [])
+          const previewReady = previewMatch && batchPreview.status === 'ready'
+          const previewError = previewMatch && batchPreview.status === 'error' ? batchPreview.error : null
+          const previewLoading = count > 0 && (!previewMatch || batchPreview.status === 'loading')
+          const descendantsCount = previewReady ? batchPreview.descendantsCount : 0
+          const hostActiveSet = new Set(previewReady ? batchPreview.activeIds : [])
           const activeTargetIds = targetItems
             .filter((i) => i.running || i.liveStatus?.state === 'pending' || hostActiveSet.has(i.id))
             .map((i) => i.id)
           const activeTargetCount = activeTargetIds.length
           const hasActiveTargets = activeTargetCount > 0
-          const blocked = hasActiveTargets && !stopBatchActive
+          const blocked = !previewReady || (hasActiveTargets && !stopBatchActive)
           return h(DailySheet, {
             title: t('daily.confirmDeleteTitle', { count }),
             closeLabel: t('daily.close'),
@@ -3421,9 +3484,19 @@ window.__ModuleLoader__.load({
             onClose: closeSheet,
           },
             h('p', { className: `${PREFIX}-sheet-p` },
-              descendantsCount > 0
-                ? t('daily.confirmDescendants', { count, descendants: descendantsCount })
-                : t('daily.confirmDeleteNote')),
+              previewLoading
+                ? t('daily.previewLoading')
+                : descendantsCount > 0
+                  ? t('daily.confirmDescendants', { count, descendants: descendantsCount })
+                  : t('daily.confirmDeleteNote')),
+            previewError !== null && h('div', { className: `${PREFIX}-daily-conflict`, role: 'alert' },
+              h('span', null, t('daily.previewFailed', { message: previewError })),
+              h('button', {
+                type: 'button',
+                className: `${PREFIX}-daily-text-btn`,
+                disabled: deleting,
+                onClick: () => setBatchPreviewAttempt((n) => n + 1),
+              }, t('daily.retry'))),
             previewChanged && h('div', { className: `${PREFIX}-sheet-warn`, role: 'status' }, t('daily.confirmListChanged')),
             hasActiveTargets && h('div', { className: `${PREFIX}-sheet-warn`, role: 'alert' }, t('daily.confirmActiveWarn', { count: activeTargetCount })),
             targetItems.length > 0 && h('ul', { className: `${PREFIX}-sheet-list` },

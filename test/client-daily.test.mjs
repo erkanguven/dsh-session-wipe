@@ -253,11 +253,13 @@ let batchProps = null
 let openSessionCalls = []
 let sidebarModeOverride = 'daily'
 let archivedSessionIds = []
+let pinnedSessionIdsOverride = null
 const renameCalls = []
 const markCalls = []
 const forkCalls = []
 const archiveCalls = []
 const unarchiveCalls = []
+const pinCalls = []
 let archiveRefuseActiveOnce = false
 
 apiHandler = async (body) => {
@@ -303,6 +305,7 @@ const workspacesSvc = {
     getSnapshot: () => ({
       items: [{ workspaceId: 'ws-1', title: 'Main', sessionIds: ['s-ws-1', 's-ws-2'] }],
       archivedSessionIds,
+      ...(pinnedSessionIdsOverride !== null ? { pinnedSessionIds: pinnedSessionIdsOverride } : {}),
     }),
   },
 }
@@ -310,6 +313,12 @@ const uiWorkspaceSvc = {
   selection: { subscribe: () => () => {}, getSnapshot: () => ({ sessionId: 's-idle-1' }) },
   clearMain: () => clearedSets.push('cleared-main'),
   forkSession: async (sessionId, _onCreated, opts) => { forkCalls.push({ sessionId, opts }) },
+  pinSession: async (sessionId) => {
+    pinCalls.push(sessionId)
+    if (pinnedSessionIdsOverride !== null && !pinnedSessionIdsOverride.includes(sessionId)) {
+      pinnedSessionIdsOverride = [...pinnedSessionIdsOverride, sessionId]
+    }
+  },
   archiveSession: async (sessionId, opts) => {
     archiveCalls.push({ sessionId, opts })
     if (archiveRefuseActiveOnce && !opts?.stopActivity) {
@@ -320,6 +329,9 @@ const uiWorkspaceSvc = {
       throw err
     }
     if (!archivedSessionIds.includes(sessionId)) archivedSessionIds = [...archivedSessionIds, sessionId]
+    if (pinnedSessionIdsOverride !== null) {
+      pinnedSessionIdsOverride = pinnedSessionIdsOverride.filter((id) => id !== sessionId)
+    }
   },
   unarchiveSession: async (sessionId) => {
     unarchiveCalls.push(sessionId)
@@ -459,6 +471,9 @@ const listItems = findAll(tree, (n) => n.type === 'li')
 eq('confirm preview shrinks to 1 visible session', listItems.length, 1)
 is('drift warning displayed', findAll(tree, (n) => textOf(n).includes('no longer in the list')).length > 0)
 
+await new Promise((r) => setTimeout(r, 15))
+tree = panel.render(panelProps)
+
 deleteCalls.length = 0
 toasts.length = 0
 apiHandler = async (body) => {
@@ -483,6 +498,8 @@ clickRowByTitle(tree, 'Pinned Session')
 tree = panel.render(panelProps)
 const openDelBtn2 = findAll(tree, (n) => n.type === 'button' && textOf(n).includes('Delete (2)'))[0]
 openDelBtn2.props.onClick()
+tree = panel.render(panelProps)
+await new Promise((r) => setTimeout(r, 15))
 tree = panel.render(panelProps)
 
 const activeWarn = findAll(tree, (n) => textOf(n).includes('have active work'))
@@ -881,6 +898,70 @@ is(
   const retryDelBtn = findAll(t, (n) => n.type === 'button' && textOf(n).includes('Delete (1)'))[0]
   is('partial batch delete keeps failed session selected in Select mode', Boolean(retryDelBtn))
   apiHandler = prevHandler
+}
+
+// 18. P1: Batch delete stays blocked while preview-batch is loading or failed, and Retry unlocks once ready
+{
+  const prevHandler = apiHandler
+  let failOnce = true
+  apiHandler = async (body) => {
+    if (body.action === 'preview-batch') {
+      if (failOnce) {
+        failOnce = false
+        return { status: 500, body: { ok: false, error: { code: 'INTERNAL_ERROR', message: 'boom' } } }
+      }
+      return { data: { sessionIds: body.sessionIds, descendants: ['sub-1'], descendantsCount: 1, activeIds: [], totalCount: 2 } }
+    }
+    return prevHandler(body)
+  }
+  const p = createComponentInstance(DailyPanel)
+  let t = p.render(panelProps)
+  findAll(t, (n) => n.type === 'button' && textOf(n).includes('Select'))[0].props.onClick()
+  t = p.render(panelProps)
+  findAll(t, (n) => n.type === 'button' && n.props.className === 'dspurge-daily-open' && textOf(n).includes('Idle One'))[0].props.onClick({ shiftKey: false })
+  t = p.render(panelProps)
+  findAll(t, (n) => n.type === 'button' && textOf(n).includes('Delete (1)'))[0].props.onClick()
+  t = p.render(panelProps)
+  const loadingDelBtn = findAll(t, (n) => n.type === 'button' && n.props.className?.includes('dspurge-sheet-commit-danger'))[0]
+  eq('delete button stays disabled while preview-batch is loading', loadingDelBtn?.props.disabled, true)
+  await new Promise((r) => setTimeout(r, 20))
+  t = p.render(panelProps)
+  const errDelBtn = findAll(t, (n) => n.type === 'button' && n.props.className?.includes('dspurge-sheet-commit-danger'))[0]
+  eq('delete button stays disabled when preview-batch fails', errDelBtn?.props.disabled, true)
+  const retryBtn = findAll(t, (n) => n.type === 'button' && textOf(n).trim() === 'Retry')[0]
+  is('preview-batch failure renders Retry button', Boolean(retryBtn))
+  retryBtn.props.onClick()
+  t = p.render(panelProps)
+  await new Promise((r) => setTimeout(r, 20))
+  t = p.render(panelProps)
+  const readyDelBtn = findAll(t, (n) => n.type === 'button' && n.props.className?.includes('dspurge-sheet-commit-danger'))[0]
+  eq('Retry unlocks delete button once preview succeeds', readyDelBtn?.props.disabled, false)
+  apiHandler = prevHandler
+}
+
+// 19. P2: Live workspaces.list.pinnedSessionIds drives pin display & Archive Undo restores previous pin
+{
+  pinnedSessionIdsOverride = ['s-pin']
+  const pinCountBefore = pinCalls.length
+  const p = createComponentInstance(DailyPanel)
+  let t = p.render(panelProps)
+  const morePinBtn = findAll(t, (n) => n.type === 'button' && n.props.className === 'dspurge-daily-more-btn' && String(n.props['aria-label'] || '').startsWith('Pinned Session'))[0]
+  morePinBtn.props.onClick({
+    stopPropagation() {},
+    currentTarget: { getBoundingClientRect: () => ({ top: 100, bottom: 132, left: 100, right: 132, width: 32, height: 32 }) },
+  })
+  t = p.render(panelProps)
+  const archiveBtn = findAll(t, (n) => n.type === 'button' && n.props.role === 'menuitem' && textOf(n).includes('Archive session'))[0]
+  archiveBtn.props.onClick()
+  await new Promise((r) => setTimeout(r, 15))
+  eq('archiving pinned session drops native pin immediately', pinnedSessionIdsOverride, [])
+  const undoBtn = toastElements.at(-1)?.children?.find((c) => c.tag === 'button' && c.textContent === 'Undo')
+  is('Archive Undo button present for pinned session', Boolean(undoBtn))
+  undoBtn.click()
+  await new Promise((r) => setTimeout(r, 15))
+  is('Archive Undo restores native pin via uiWorkspace.pinSession', pinCalls.length === pinCountBefore + 1 && pinCalls.at(-1) === 's-pin')
+  eq('pinnedSessionIds contains s-pin again after Undo', pinnedSessionIdsOverride, ['s-pin'])
+  pinnedSessionIdsOverride = null
 }
 
 if (fail.length) {
