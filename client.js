@@ -150,6 +150,31 @@ window.__ModuleLoader__.load({
         'daily.status.running': 'Running',
         'daily.status.subagents': '+{count}',
         'daily.status.completed': 'Done',
+        'daily.rename': 'Rename',
+        'daily.renameTitle': 'Rename session',
+        'daily.renamePlaceholder': 'Session name…',
+        'daily.renamed': 'Session renamed',
+        'daily.markUnread': 'Mark as unread',
+        'daily.markRead': 'Mark as read',
+        'daily.markFailed': 'Could not update read state. Try again.',
+        'daily.fork': 'Fork session',
+        'daily.forked': 'Session forked',
+        'daily.forkRequiresOpen': 'Open this session once before forking.',
+        'daily.forkUnavailable': 'Fork is unavailable for this session.',
+        'daily.forkFailed': 'Fork failed: {message}',
+        'daily.copyId': 'Copy Session ID',
+        'daily.idCopied': 'Session ID copied',
+        'daily.idCopyFailed': 'Could not copy Session ID',
+        'daily.archive': 'Archive session',
+        'daily.unarchive': 'Unarchive session',
+        'daily.archived': 'Session archived',
+        'daily.unarchived': 'Session restored from archive',
+        'daily.archiveFailed': 'Archive failed: {message}',
+        'daily.archivedFilter': 'Archived',
+        'daily.archivedNotOpenable': 'Archived sessions cannot be opened. Unarchive it first.',
+        'daily.confirmArchiveTitle': 'Stop and archive this session?',
+        'daily.confirmArchiveNote': '“{title}” still has work in progress. Archiving stops it first; you can restore it later from the Archived filter.',
+        'daily.confirmArchiveAction': 'Stop and archive',
       },
       zh: {
         'menu.delete': '彻底删除…',
@@ -273,6 +298,31 @@ window.__ModuleLoader__.load({
         'daily.status.running': '运行中',
         'daily.status.subagents': '+{count}',
         'daily.status.completed': '已完成',
+        'daily.rename': '重命名',
+        'daily.renameTitle': '重命名会话',
+        'daily.renamePlaceholder': '会话名称…',
+        'daily.renamed': '已重命名会话',
+        'daily.markUnread': '标为未读',
+        'daily.markRead': '标为已读',
+        'daily.markFailed': '未能更新阅读状态，请重试。',
+        'daily.fork': '分支会话',
+        'daily.forked': '已创建分支会话',
+        'daily.forkRequiresOpen': '请先打开一次该会话后再分支。',
+        'daily.forkUnavailable': '该会话当前无法分支。',
+        'daily.forkFailed': '分支失败：{message}',
+        'daily.copyId': '复制会话 ID',
+        'daily.idCopied': '已复制会话 ID',
+        'daily.idCopyFailed': '复制会话 ID 失败',
+        'daily.archive': '归档会话',
+        'daily.unarchive': '取消归档',
+        'daily.archived': '已归档会话',
+        'daily.unarchived': '已从归档恢复会话',
+        'daily.archiveFailed': '归档失败：{message}',
+        'daily.archivedFilter': '已归档',
+        'daily.archivedNotOpenable': '已归档会话无法打开，请先取消归档。',
+        'daily.confirmArchiveTitle': '停止并归档此会话？',
+        'daily.confirmArchiveNote': '「{title}」仍有正在进行的工作。归档会先停止它，之后可从「已归档」筛选中恢复。',
+        'daily.confirmArchiveAction': '停止并归档',
       },
       tr: {
         'menu.delete': 'Kalıcı olarak sil…',
@@ -396,6 +446,31 @@ window.__ModuleLoader__.load({
         'daily.status.running': 'Çalışıyor',
         'daily.status.subagents': '+{count}',
         'daily.status.completed': 'Bitti',
+        'daily.rename': 'Yeniden adlandır',
+        'daily.renameTitle': 'Oturumu yeniden adlandır',
+        'daily.renamePlaceholder': 'Oturum adı…',
+        'daily.renamed': 'Oturum yeniden adlandırıldı',
+        'daily.markUnread': 'Okunmadı olarak işaretle',
+        'daily.markRead': 'Okundu olarak işaretle',
+        'daily.markFailed': 'Okunma durumu güncellenemedi. Tekrar deneyin.',
+        'daily.fork': 'Oturumu çatalla',
+        'daily.forked': 'Oturum çatallandı',
+        'daily.forkRequiresOpen': 'Çatallamadan önce bu oturumu bir kez açın.',
+        'daily.forkUnavailable': 'Bu oturum şu anda çatallanamıyor.',
+        'daily.forkFailed': 'Çatallama başarısız: {message}',
+        'daily.copyId': 'Oturum kimliğini kopyala',
+        'daily.idCopied': 'Oturum kimliği kopyalandı',
+        'daily.idCopyFailed': 'Oturum kimliği kopyalanamadı',
+        'daily.archive': 'Oturumu arşivle',
+        'daily.unarchive': 'Arşivden çıkar',
+        'daily.archived': 'Oturum arşivlendi',
+        'daily.unarchived': 'Oturum arşivden çıkarıldı',
+        'daily.archiveFailed': 'Arşivleme başarısız: {message}',
+        'daily.archivedFilter': 'Arşivlenenler',
+        'daily.archivedNotOpenable': 'Arşivlenmiş oturumlar açılamaz. Önce arşivden çıkarın.',
+        'daily.confirmArchiveTitle': 'Bu oturum durdurulup arşivlensin mi?',
+        'daily.confirmArchiveNote': '“{title}” oturumunda hâlâ devam eden iş var. Arşivlemek önce işi durdurur; daha sonra Arşivlenenler filtresinden geri yükleyebilirsiniz.',
+        'daily.confirmArchiveAction': 'Durdur ve arşivle',
       },
     }
 
@@ -595,11 +670,11 @@ window.__ModuleLoader__.load({
 .${PREFIX}-sheet{padding:0;margin:auto;border:.5px solid var(--dsw-alias-border-l3,rgba(128,128,128,.28));border-radius:12px;background:var(--dsw-alias-bg-layer-2,#fff);color:var(--dsw-alias-label-primary,inherit);box-shadow:var(--dsw-elevation-prominent,0 14px 36px rgba(0,0,0,.28));width:min(272px,calc(100vw - 48px));max-height:85dvh;overflow:hidden}
 .${PREFIX}-sheet::backdrop{background:var(--dsw-alias-bg-mask-1,rgba(11,29,53,.38));backdrop-filter:var(--dsw-mask-blur,blur(2px))}
 .${PREFIX}-sheet svg{flex:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;fill:none}
-.${PREFIX}-popover{position:fixed;inset:auto;margin:0;padding:0;border:.5px solid var(--dsw-alias-border-l3,rgba(128,128,128,.22));border-radius:12px;background:var(--dsw-alias-bg-layer-2,#fff);color:var(--dsw-alias-label-primary,inherit);box-shadow:var(--dsw-elevation-prominent,0 8px 28px rgba(0,0,0,.16));width:min(220px,calc(100vw - 16px));max-height:min(360px,calc(100dvh - 16px));overflow:hidden}
+.${PREFIX}-popover{position:fixed;inset:auto;margin:0;padding:0;border:.5px solid var(--dsw-alias-border-l3,rgba(128,128,128,.22));border-radius:12px;background:var(--dsw-alias-bg-layer-2,#fff);color:var(--dsw-alias-label-primary,inherit);box-shadow:var(--dsw-elevation-prominent,0 8px 28px rgba(0,0,0,.16));width:min(220px,calc(100vw - 16px));max-height:min(420px,calc(100dvh - 16px));overflow:hidden}
 .${PREFIX}-popover-wide{width:min(248px,calc(100vw - 16px))}
 .${PREFIX}-popover::backdrop{background:transparent;backdrop-filter:none}
 .${PREFIX}-popover svg{flex:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;fill:none}
-.${PREFIX}-popover-inner{display:flex;flex-direction:column;max-height:min(360px,calc(100dvh - 16px));overflow-y:auto;-webkit-overflow-scrolling:touch;padding:5px}
+.${PREFIX}-popover-inner{display:flex;flex-direction:column;max-height:min(420px,calc(100dvh - 16px));overflow-y:auto;-webkit-overflow-scrolling:touch;padding:5px}
 .${PREFIX}-popover-sep{height:0;margin:4px 6px;border:0;border-top:.5px solid var(--dsw-alias-border-l3,rgba(128,128,128,.18))}
 .${PREFIX}-popover .${PREFIX}-sheet-choice{min-height:34px;padding:0 10px;gap:10px;border-radius:8px;font-size:13px}
 .${PREFIX}-popover .${PREFIX}-sheet-sec{margin:4px 8px 2px}
@@ -664,9 +739,25 @@ window.__ModuleLoader__.load({
     let sidebarModeStore = createStore('native')
     /** Live DSH session statuses (`Map<sessionId, SessionStatus>` or null when unavailable). */
     let sessionStatusStore = createStore(null)
+    /** Live DSH session status service handle (for `mark(sessionId, unread)`). */
+    let sessionStatusSvc = null
+    /** Whether DSH session read/unread state is ready to accept mutations. */
+    let readingReadyStore = createStore(true)
     /** Shared session metadata store (`{ [sessionId]: { pinned, tags, note, updatedAt? } }`). */
     let metaStore = createStore({})
     let metaLoaded = false
+    const META_CHANNEL_NAME = 'dsh-session-wipe:meta'
+    let metaChannel = null
+
+    /** Broadcast a metadata mutation to other open browser tabs (zero-dep BroadcastChannel). */
+    function postMetaBroadcast(payload) {
+      if (metaChannel === null) return
+      try {
+        metaChannel.postMessage(payload)
+      } catch {
+        // Channel closed or unsupported in this browsing context.
+      }
+    }
 
     /** Persist left-sidebar view mode optimistically with rollback on error. */
     async function saveSidebarMode(next) {
@@ -686,7 +777,7 @@ window.__ModuleLoader__.load({
     }
 
     /** Drop deleted session ids from the client metadata store. */
-    function pruneLocalMeta(removedIds) {
+    function pruneLocalMeta(removedIds, options = {}) {
       if (!removedIds || removedIds.size === 0) return
       const current = metaStore.getSnapshot()
       let changed = false
@@ -697,7 +788,12 @@ window.__ModuleLoader__.load({
           changed = true
         }
       }
-      if (changed) metaStore.set(next)
+      if (changed) {
+        metaStore.set(next)
+        if (options.broadcast !== false) {
+          postMetaBroadcast({ type: 'meta-delete', ids: [...removedIds] })
+        }
+      }
     }
 
     /** Case-fold for search so Turkish dotted capital `İ` matches plain `i`. */
@@ -1304,9 +1400,46 @@ window.__ModuleLoader__.load({
       languageStore = createStore('auto')
       sidebarModeStore = createStore('native')
       sessionStatusStore = createStore(null)
+      sessionStatusSvc = null
+      readingReadyStore = createStore(true)
       metaStore = createStore({})
       metaLoaded = false
+      metaChannel = null
       let active = true
+
+      // Cross-tab sync for tags, notes, pins, and deleted session metadata.
+      ctx.effect(() => {
+        if (typeof BroadcastChannel !== 'function') return () => {}
+        let ch = null
+        try {
+          ch = new BroadcastChannel(META_CHANNEL_NAME)
+        } catch {
+          return () => {}
+        }
+        metaChannel = ch
+        const onMessage = (event) => {
+          const msg = event?.data
+          if (!msg || typeof msg !== 'object') return
+          if (msg.type === 'meta-update' && typeof msg.sessionId === 'string') {
+            const next = { ...metaStore.getSnapshot() }
+            if (msg.meta === null || msg.meta === undefined) delete next[msg.sessionId]
+            else next[msg.sessionId] = msg.meta
+            metaStore.set(next)
+          } else if (msg.type === 'meta-delete' && Array.isArray(msg.ids)) {
+            pruneLocalMeta(new Set(msg.ids), { broadcast: false })
+          }
+        }
+        if (typeof ch.addEventListener === 'function') {
+          ch.addEventListener('message', onMessage)
+        } else {
+          ch.onmessage = onMessage
+        }
+        return () => {
+          if (metaChannel === ch) metaChannel = null
+          try { ch.removeEventListener?.('message', onMessage) } catch { /* ignore */ }
+          try { ch.close?.() } catch { /* ignore */ }
+        }
+      }, `${NS}: meta-broadcast`)
 
       // Load persisted display settings once on startup.
       call({ action: 'get-settings' })
@@ -1397,6 +1530,7 @@ window.__ModuleLoader__.load({
         } catch {
           svc = null
         }
+        sessionStatusSvc = svc
         const obs = typeof svc?.getSnapshot === 'function'
           ? svc
           : typeof svc?.observable?.getSnapshot === 'function'
@@ -1404,7 +1538,30 @@ window.__ModuleLoader__.load({
             : typeof svc?.statuses?.getSnapshot === 'function'
               ? svc.statuses
               : null
-        if (obs === null) return
+        const readyObs = typeof svc?.readingReady?.getSnapshot === 'function' ? svc.readingReady : null
+        const syncReady = () => {
+          try {
+            readingReadyStore.set(readyObs === null ? true : readyObs.getSnapshot() !== false)
+          } catch {
+            readingReadyStore.set(true)
+          }
+        }
+        syncReady()
+        if (readyObs !== null && typeof readyObs.subscribe === 'function') {
+          inner.effect(() => {
+            const unsubReady = readyObs.subscribe(syncReady)
+            return () => {
+              try { unsubReady?.() } catch { /* ignore */ }
+              readingReadyStore.set(true)
+            }
+          }, `${NS}: session-reading-ready`)
+        }
+        if (obs === null) {
+          inner.effect(() => () => {
+            if (sessionStatusSvc === svc) sessionStatusSvc = null
+          }, `${NS}: session-status-svc`)
+          return
+        }
         const syncStatus = () => {
           try {
             const snap = obs.getSnapshot()
@@ -1425,9 +1582,14 @@ window.__ModuleLoader__.load({
             const unsub = obs.subscribe(syncStatus)
             return () => {
               try { unsub?.() } catch { /* ignore */ }
+              if (sessionStatusSvc === svc) sessionStatusSvc = null
               sessionStatusStore.set(null)
             }
           }, `${NS}: session-status`)
+        } else {
+          inner.effect(() => () => {
+            if (sessionStatusSvc === svc) sessionStatusSvc = null
+          }, `${NS}: session-status-svc`)
         }
       })
 
@@ -1728,6 +1890,35 @@ window.__ModuleLoader__.load({
       return 'downloaded'
     }
 
+    async function copyTextToClipboard(text) {
+      const value = String(text ?? '')
+      if (typeof navigator !== 'undefined' && typeof navigator.clipboard?.writeText === 'function') {
+        try {
+          await navigator.clipboard.writeText(value)
+          return true
+        } catch {
+          // Fall through to execCommand fallback (non-secure context or iOS Safari quirk).
+        }
+      }
+      if (typeof document === 'undefined' || typeof document.execCommand !== 'function') return false
+      try {
+        const ta = document.createElement('textarea')
+        ta.value = value
+        ta.setAttribute('readonly', '')
+        ta.style.position = 'fixed'
+        ta.style.top = '-9999px'
+        ta.style.opacity = '0'
+        document.body.appendChild(ta)
+        ta.select?.()
+        ta.setSelectionRange?.(0, value.length)
+        const ok = document.execCommand('copy') === true
+        ta.remove()
+        return ok
+      } catch {
+        return false
+      }
+    }
+
     /** Extract DSH pending interaction kind (`approval` | `question` | `plan-review`). */
     function pendingInteractionKind(raw) {
       if (!raw) return null
@@ -1767,6 +1958,36 @@ window.__ModuleLoader__.load({
           return h('svg', props, h('path', { d: 'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7' }))
         case 'edit':
           return h('svg', props, h('path', { d: 'M3 21l5-1L21 7l-4-4L4 16zM14 6l4 4' }))
+        case 'tag':
+          return h('svg', props,
+            h('path', { d: 'M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8Z' }),
+            h('circle', { cx: '7', cy: '7', r: '1.2' }))
+        case 'mail':
+          return h('svg', props,
+            h('rect', { x: '3', y: '5', width: '18', height: '14', rx: '2' }),
+            h('path', { d: 'm3 7 9 6 9-6' }))
+        case 'mailOpen':
+          return h('svg', props,
+            h('path', { d: 'M3 10.5V19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8.5' }),
+            h('path', { d: 'm3 10.5 9-6.5 9 6.5-9 5.5-9-5.5Z' }))
+        case 'fork':
+          return h('svg', props,
+            h('circle', { cx: '6', cy: '6', r: '2.5' }),
+            h('circle', { cx: '18', cy: '6', r: '2.5' }),
+            h('circle', { cx: '12', cy: '18', r: '2.5' }),
+            h('path', { d: 'M6 8.5V11a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3V8.5M12 14v1.5' }))
+        case 'copy':
+          return h('svg', props,
+            h('rect', { x: '9', y: '9', width: '11', height: '11', rx: '2' }),
+            h('path', { d: 'M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1' }))
+        case 'archive':
+          return h('svg', props,
+            h('rect', { x: '3', y: '4', width: '18', height: '4', rx: '1' }),
+            h('path', { d: 'M5 8v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8M10 13h4' }))
+        case 'unarchive':
+          return h('svg', props,
+            h('rect', { x: '3', y: '4', width: '18', height: '4', rx: '1' }),
+            h('path', { d: 'M5 8v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8M12 17v-6m-3 3 3-3 3 3' }))
         case 'save':
           return h('svg', props, h('path', { d: 'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5' }))
         case 'list':
@@ -1930,9 +2151,23 @@ window.__ModuleLoader__.load({
         (notify) => sessionStatusStore.subscribe(notify),
         () => sessionStatusStore.getSnapshot(),
       )
+      const readingReady = React.useSyncExternalStore(
+        (notify) => readingReadyStore.subscribe(notify),
+        () => readingReadyStore.getSnapshot(),
+      )
       const listSnap = React.useSyncExternalStore(
         (notify) => sessions.list.subscribe(notify),
         () => sessions.list.getSnapshot(),
+      )
+      const workspaces = ctx.get?.('workspaces')
+      const wsSnap = React.useSyncExternalStore(
+        (notify) => (typeof workspaces?.list?.subscribe === 'function' ? workspaces.list.subscribe(notify) : () => {}),
+        () => workspaces?.list?.getSnapshot?.() ?? null,
+        () => null,
+      )
+      const archivedSet = React.useMemo(
+        () => new Set(Array.isArray(wsSnap?.archivedSessionIds) ? wsSnap.archivedSessionIds : []),
+        [wsSnap],
       )
       const uiWorkspace = ctx.get?.('uiWorkspace')
       const workspaceActiveId = React.useSyncExternalStore(
@@ -1964,12 +2199,13 @@ window.__ModuleLoader__.load({
         incomplete: false,
       })
       const [searchingContent, setSearchingContent] = React.useState(false)
-      const [filterMode, setFilterMode] = React.useState('all') // 'all' | 'pinned' | 'tag:<name>'
+      const [filterMode, setFilterMode] = React.useState('all') // 'all' | 'pinned' | 'archived' | 'tag:<name>'
       const [toggledDays, setToggledDays] = React.useState({})
       const [pinnedOpen, setPinnedOpen] = React.useState(true)
       const [selectMode, setSelectMode] = React.useState(false)
       const [selectedIds, setSelectedIds] = React.useState(() => new Set())
-      // Active modal sheet: null | { type: 'filters' } | { type: 'more', sessionId } | { type: 'edit', sessionId } | { type: 'confirm-delete', ids }
+      const lastSelectedIdRef = React.useRef(null)
+      // Active modal/popover: null | { type: 'filters' | 'more' | 'edit' | 'rename' | 'confirm-archive' | 'confirm-delete', ... }
       const [sheet, setSheet] = React.useState(null)
       const [batchPreview, setBatchPreview] = React.useState(null)
       const [stopBatchActive, setStopBatchActive] = React.useState(false)
@@ -1982,6 +2218,10 @@ window.__ModuleLoader__.load({
       const [editConflict, setEditConflict] = React.useState(null)
       const [savingMeta, setSavingMeta] = React.useState(false)
       const [exportingId, setExportingId] = React.useState(null)
+      const [renameDraft, setRenameDraft] = React.useState('')
+      const [renaming, setRenaming] = React.useState(false)
+      const [renameError, setRenameError] = React.useState(null)
+      const [archiving, setArchiving] = React.useState(false)
 
       // Keep Today/Yesterday groupings fresh if the app stays open across midnight.
       React.useEffect(() => {
@@ -2181,11 +2421,12 @@ window.__ModuleLoader__.load({
             const isFallbackDisplay = rawDisplay === ''
               || rawDisplay === s.id
               || (cwdBase !== '' && rawDisplay === cwdBase)
-            const resolvedTitle = durableTitle !== ''
+            const rawTitle = durableTitle !== ''
               ? durableTitle
               : !isFallbackDisplay
                 ? rawDisplay
-                : `${untitled} · ${timeLabel}`
+                : ''
+            const resolvedTitle = rawTitle !== '' ? rawTitle : `${untitled} · ${timeLabel}`
             const meta = metaMap[s.id]
             const st = statusMap instanceof Map ? statusMap.get(s.id) : undefined
             const subagents = runningSubagents.get(s.id) ?? 0
@@ -2201,21 +2442,30 @@ window.__ModuleLoader__.load({
             return {
               id: s.id,
               title: resolvedTitle,
+              rawTitle,
               updatedAt: s.updatedAt,
               timeLabel,
               running: liveStatus?.state === 'running',
+              unread: st?.completionUnread === true,
+              archived: archivedSet.has(s.id),
               liveStatus,
               pinned: meta?.pinned === true,
               tags: Array.isArray(meta?.tags) ? meta.tags : [],
               note: typeof meta?.note === 'string' ? meta.note : '',
             }
           })
-      }, [listSnap, metaMap, statusMap, effectiveLocale, langOverride])
+      }, [listSnap, metaMap, statusMap, archivedSet, effectiveLocale, langOverride])
+
+      const archivedCount = React.useMemo(
+        () => allItems.reduce((acc, item) => acc + (item.archived ? 1 : 0), 0),
+        [allItems],
+      )
 
       // Collect all unique tags for the filter sheet and quick tag picker.
       const allTags = React.useMemo(() => {
         const counts = new Map()
         for (const item of allItems) {
+          if (item.archived) continue
           for (const tag of item.tags) {
             counts.set(tag, (counts.get(tag) ?? 0) + 1)
           }
@@ -2229,10 +2479,15 @@ window.__ModuleLoader__.load({
       const filteredItems = React.useMemo(() => {
         const needle = foldForSearch(trimmedQuery)
         return allItems.filter((item) => {
-          if (filterMode === 'pinned' && !item.pinned) return false
-          if (filterMode.startsWith('tag:')) {
-            const wantTag = foldForSearch(filterMode.slice(4))
-            if (!item.tags.some((tg) => foldForSearch(tg) === wantTag)) return false
+          if (filterMode === 'archived') {
+            if (!item.archived) return false
+          } else {
+            if (item.archived) return false
+            if (filterMode === 'pinned' && !item.pinned) return false
+            if (filterMode.startsWith('tag:')) {
+              const wantTag = foldForSearch(filterMode.slice(4))
+              if (!item.tags.some((tg) => foldForSearch(tg) === wantTag)) return false
+            }
           }
           if (needle === '') return true
           const matchedContent = activeContentMatches !== null && activeContentMatches.has(item.id)
@@ -2250,8 +2505,8 @@ window.__ModuleLoader__.load({
 
       // Deduplicate pinned items: show them ONLY in the top Pinned section, never again in date groups.
       const pinnedItems = React.useMemo(
-        () => filteredItems.filter((i) => i.pinned),
-        [filteredItems],
+        () => (filterMode === 'archived' ? [] : filteredItems.filter((i) => i.pinned)),
+        [filteredItems, filterMode],
       )
 
       const dayLabels = React.useMemo(() => ({
@@ -2261,26 +2516,34 @@ window.__ModuleLoader__.load({
       }), [effectiveLocale, langOverride])
 
       const dayGroups = React.useMemo(() => {
-        const unpinned = filteredItems.filter((i) => !i.pinned)
+        const unpinned = filterMode === 'archived' ? filteredItems : filteredItems.filter((i) => !i.pinned)
         return groupSessionsByDay(unpinned, Date.now(), effectiveLocale, dayLabels)
-      }, [filteredItems, effectiveLocale, dayLabels, todayKey])
+      }, [filteredItems, filterMode, effectiveLocale, dayLabels, todayKey])
+
+      const allVisibleIds = React.useMemo(
+        () => [...pinnedItems.map((i) => i.id), ...dayGroups.flatMap((g) => g.items.map((i) => i.id))],
+        [pinnedItems, dayGroups],
+      )
 
       const updateQuery = (next) => {
         if (next === query) return
         setQuery(next)
         setSelectedIds(new Set())
+        lastSelectedIdRef.current = null
       }
 
       const updateSearchScope = (next) => {
         if (next === searchScope) return
         setSearchScope(next)
         setSelectedIds(new Set())
+        lastSelectedIdRef.current = null
       }
 
       const updateFilterMode = (next) => {
         if (next === filterMode) return
         setFilterMode(next)
         setSelectedIds(new Set())
+        lastSelectedIdRef.current = null
       }
 
       const clearAllFilters = () => {
@@ -2288,16 +2551,23 @@ window.__ModuleLoader__.load({
         setSearchScope('quick')
         setFilterMode('all')
         setSelectedIds(new Set())
+        lastSelectedIdRef.current = null
       }
 
       const closeSheet = () => {
-        if (deleting) return
+        if (deleting || renaming || archiving) return
         setSheet(null)
         setStopBatchActive(false)
         setEditConflict(null)
+        setRenameError(null)
       }
 
-      const openSession = (sessionId) => {
+      const openSession = (item) => {
+        if (item.archived) {
+          showToast(t('daily.archivedNotOpenable'))
+          return
+        }
+        const sessionId = item.id
         if (typeof uiWorkspace?.openSession === 'function') {
           uiWorkspace.openSession(sessionId)
         } else {
@@ -2309,7 +2579,27 @@ window.__ModuleLoader__.load({
         }
       }
 
-      const toggleSelect = (id) => {
+      const toggleSelect = (id, event) => {
+        if (event?.shiftKey === true && lastSelectedIdRef.current !== null) {
+          const fromIdx = allVisibleIds.indexOf(lastSelectedIdRef.current)
+          const toIdx = allVisibleIds.indexOf(id)
+          if (fromIdx >= 0 && toIdx >= 0) {
+            const lo = Math.min(fromIdx, toIdx)
+            const hi = Math.max(fromIdx, toIdx)
+            setSelectedIds((prev) => {
+              const next = new Set(prev)
+              const selectRange = !prev.has(id)
+              for (let i = lo; i <= hi; i += 1) {
+                if (selectRange) next.add(allVisibleIds[i])
+                else next.delete(allVisibleIds[i])
+              }
+              return next
+            })
+            lastSelectedIdRef.current = id
+            return
+          }
+        }
+        lastSelectedIdRef.current = id
         setSelectedIds((prev) => {
           const next = new Set(prev)
           if (next.has(id)) next.delete(id)
@@ -2319,6 +2609,7 @@ window.__ModuleLoader__.load({
       }
 
       const toggleGroupSelect = (groupIds) => {
+        lastSelectedIdRef.current = null
         setSelectedIds((prev) => {
           const next = new Set(prev)
           const allIn = groupIds.every((id) => next.has(id))
@@ -2338,11 +2629,122 @@ window.__ModuleLoader__.load({
           if (res.meta === null) delete next[item.id]
           else next[item.id] = res.meta
           metaStore.set(next)
+          postMetaBroadcast({ type: 'meta-update', sessionId: item.id, meta: res.meta ?? null })
           if (!item.pinned) setPinnedOpen(true)
-          try { ctx.get?.('workspaces')?.refresh?.() } catch { /* ignore */ }
+          try { workspaces?.refresh?.() } catch { /* ignore */ }
           try { sessions.refresh?.() } catch { /* ignore */ }
         } catch (err) {
           setErrorMsg(err?.message ?? String(err))
+        }
+      }
+
+      const startRename = (item) => {
+        setRenameDraft(item.rawTitle)
+        setRenameError(null)
+        setSheet({ type: 'rename', sessionId: item.id })
+      }
+
+      const submitRename = async (sessionId) => {
+        const trimmed = renameDraft.trim()
+        if (trimmed === '' || renaming || typeof sessions?.using !== 'function') return
+        setRenaming(true)
+        setRenameError(null)
+        try {
+          const result = await sessions.using(
+            sessionId,
+            { source: 'workspaceOperation' },
+            (reference) => reference.binding.session.rename(trimmed),
+          )
+          if (result && result.ok === false) {
+            throw new Error(result.error?.message || 'Rename failed')
+          }
+          setSheet(null)
+          showToast(t('daily.renamed'))
+        } catch (err) {
+          setRenameError(err?.message ?? String(err))
+        } finally {
+          setRenaming(false)
+        }
+      }
+
+      const toggleUnread = async (item) => {
+        setSheet(null)
+        if (typeof sessionStatusSvc?.mark !== 'function') return
+        try {
+          await sessionStatusSvc.mark(item.id, !item.unread)
+        } catch {
+          showToast(t('daily.markFailed'))
+        }
+      }
+
+      const forkSession = async (item) => {
+        setSheet(null)
+        try {
+          if (typeof uiWorkspace?.forkSession === 'function') {
+            await uiWorkspace.forkSession(item.id, undefined, { allowMigration: false })
+          } else if (typeof sessions?.fork === 'function') {
+            await sessions.fork({ sessionId: item.id, increaseTitle: true, allowMigration: false })
+          } else {
+            return
+          }
+          showToast(t('daily.forked'))
+        } catch (err) {
+          const code = err?.rpcError?.code ?? err?.code
+          if (code === 'session/migration-required') {
+            showToast(t('daily.forkRequiresOpen'))
+          } else if (code === 'session/fork-unavailable') {
+            showToast(t('daily.forkUnavailable'))
+          } else {
+            showToast(t('daily.forkFailed', { message: err?.message ?? String(err) }))
+          }
+        }
+      }
+
+      const copySessionId = async (item) => {
+        setSheet(null)
+        const ok = await copyTextToClipboard(item.id)
+        showToast(ok ? t('daily.idCopied') : t('daily.idCopyFailed'))
+      }
+
+      const archiveSession = async (item, stopActivity = false) => {
+        const runner = typeof uiWorkspace?.archiveSession === 'function'
+          ? (id, opts) => uiWorkspace.archiveSession(id, opts)
+          : typeof workspaces?.archiveSession === 'function'
+            ? (id, opts) => workspaces.archiveSession(id, opts)
+            : null
+        if (runner === null) return
+        if (stopActivity) setArchiving(true)
+        else setSheet(null)
+        try {
+          await runner(item.id, stopActivity ? { stopActivity: true } : undefined)
+          if (stopActivity) setSheet(null)
+          showToast(t('daily.archived'))
+        } catch (err) {
+          const code = err?.rpcError?.code ?? err?.code
+          if (!stopActivity && code === 'workspace/session-active') {
+            setSheet({ type: 'confirm-archive', sessionId: item.id, title: item.title })
+          } else {
+            if (stopActivity) setSheet(null)
+            showToast(t('daily.archiveFailed', { message: err?.message ?? String(err) }))
+          }
+        } finally {
+          if (stopActivity) setArchiving(false)
+        }
+      }
+
+      const unarchiveSession = async (item) => {
+        setSheet(null)
+        const runner = typeof uiWorkspace?.unarchiveSession === 'function'
+          ? (id) => uiWorkspace.unarchiveSession(id)
+          : typeof workspaces?.unarchiveSession === 'function'
+            ? (id) => workspaces.unarchiveSession(id)
+            : null
+        if (runner === null) return
+        try {
+          await runner(item.id)
+          showToast(t('daily.unarchived'))
+        } catch (err) {
+          showToast(t('daily.archiveFailed', { message: err?.message ?? String(err) }))
         }
       }
 
@@ -2407,6 +2809,7 @@ window.__ModuleLoader__.load({
           if (res.meta === null) delete next[sessionId]
           else next[sessionId] = res.meta
           metaStore.set(next)
+          postMetaBroadcast({ type: 'meta-update', sessionId, meta: res.meta ?? null })
           setSheet(null)
           setEditConflict(null)
           showToast(t('daily.metaSaved'))
@@ -2459,6 +2862,7 @@ window.__ModuleLoader__.load({
         setSheet(null)
         setStopBatchActive(false)
         setSelectedIds(new Set())
+        lastSelectedIdRef.current = null
         setSelectMode(false)
         if (result.failed > 0) {
           showToast(t('batch.toastPartial', { done: result.done, total: result.total, failed: result.failed }))
@@ -2526,9 +2930,9 @@ window.__ModuleLoader__.load({
             'aria-pressed': selectMode ? (isSelected ? 'true' : 'false') : undefined,
             'aria-current': !selectMode && isCurrent ? 'true' : undefined,
             title: item.title,
-            onClick: () => {
-              if (selectMode) toggleSelect(item.id)
-              else openSession(item.id)
+            onClick: (e) => {
+              if (selectMode) toggleSelect(item.id, e)
+              else openSession(item)
             },
           },
             selectMode && renderTick(isSelected),
@@ -2561,7 +2965,6 @@ window.__ModuleLoader__.load({
       const forcedOpen = trimmedQuery !== '' || filterMode !== 'all' || selectMode
       const hasActiveFilter = searchScope !== 'quick' || filterMode !== 'all'
       const hasAnyFilterOrQuery = hasActiveFilter || trimmedQuery !== ''
-      const allVisibleIds = filteredItems.map((i) => i.id)
       const allSelected = allVisibleIds.length > 0 && allVisibleIds.every((id) => selectedIds.has(id))
       const scopeLabel = searchScope === 'all'
         ? t('daily.scope.all')
@@ -2581,7 +2984,10 @@ window.__ModuleLoader__.load({
           const filterOptions = [
             ['all', t('daily.filterAll'), 'list'],
             ['pinned', t('daily.pinned'), 'star'],
-            ...allTags.map((tag) => [`tag:${tag}`, `#${tag}`, 'list']),
+            ...(archivedCount > 0 || filterMode === 'archived'
+              ? [['archived', archivedCount > 0 ? `${t('daily.archivedFilter')} (${archivedCount})` : t('daily.archivedFilter'), 'archive']]
+              : []),
+            ...allTags.map((tag) => [`tag:${tag}`, `#${tag}`, 'tag']),
           ]
           return h(DailyPopover, {
             anchor: sheet.anchor,
@@ -2632,13 +3038,18 @@ window.__ModuleLoader__.load({
         if (sheet.type === 'more') {
           const item = allItems.find((i) => i.id === sheet.sessionId)
           if (!item) return null
+          const canRename = typeof sessions?.using === 'function'
+          const canMarkUnread = typeof sessionStatusSvc?.mark === 'function'
+          const canFork = typeof uiWorkspace?.forkSession === 'function' || typeof sessions?.fork === 'function'
+          const canArchive = typeof uiWorkspace?.archiveSession === 'function' || typeof workspaces?.archiveSession === 'function'
+          const canUnarchive = typeof uiWorkspace?.unarchiveSession === 'function' || typeof workspaces?.unarchiveSession === 'function'
 
           return h(DailyPopover, {
             anchor: sheet.anchor,
             ariaLabel: item.title,
             onClose: closeSheet,
           },
-            h('button', {
+            !item.archived && h('button', {
               type: 'button',
               role: 'menuitem',
               className: `${PREFIX}-sheet-choice`,
@@ -2646,13 +3057,39 @@ window.__ModuleLoader__.load({
             },
               h(DailyIcon, { name: 'star', size: 16, className: item.pinned ? `${PREFIX}-daily-star` : undefined }),
               h('span', null, item.pinned ? t('daily.unpin') : t('daily.pin'))),
-            h('button', {
+            !item.archived && canRename && h('button', {
+              type: 'button',
+              role: 'menuitem',
+              className: `${PREFIX}-sheet-choice`,
+              onClick: () => startRename(item),
+            },
+              h(DailyIcon, { name: 'edit', size: 16 }),
+              h('span', null, t('daily.rename'))),
+            !item.archived && canMarkUnread && h('button', {
+              type: 'button',
+              role: 'menuitem',
+              className: `${PREFIX}-sheet-choice`,
+              disabled: !readingReady,
+              onClick: () => { void toggleUnread(item) },
+            },
+              h(DailyIcon, { name: item.unread ? 'mailOpen' : 'mail', size: 16 }),
+              h('span', null, item.unread ? t('daily.markRead') : t('daily.markUnread'))),
+            !item.archived && canFork && h('button', {
+              type: 'button',
+              role: 'menuitem',
+              className: `${PREFIX}-sheet-choice`,
+              onClick: () => { void forkSession(item) },
+            },
+              h(DailyIcon, { name: 'fork', size: 16 }),
+              h('span', null, t('daily.fork'))),
+            !item.archived && h('hr', { className: `${PREFIX}-popover-sep` }),
+            !item.archived && h('button', {
               type: 'button',
               role: 'menuitem',
               className: `${PREFIX}-sheet-choice`,
               onClick: () => startEditMeta(item),
             },
-              h(DailyIcon, { name: 'edit', size: 16 }),
+              h(DailyIcon, { name: 'tag', size: 16 }),
               h('span', null, t('daily.editMeta'))),
             h('button', {
               type: 'button',
@@ -2663,7 +3100,32 @@ window.__ModuleLoader__.load({
             },
               h(DailyIcon, { name: 'save', size: 16 }),
               h('span', null, t('daily.exportMd'))),
+            h('button', {
+              type: 'button',
+              role: 'menuitem',
+              className: `${PREFIX}-sheet-choice`,
+              onClick: () => { void copySessionId(item) },
+            },
+              h(DailyIcon, { name: 'copy', size: 16 }),
+              h('span', null, t('daily.copyId'))),
             h('hr', { className: `${PREFIX}-popover-sep` }),
+            item.archived
+              ? canUnarchive && h('button', {
+                type: 'button',
+                role: 'menuitem',
+                className: `${PREFIX}-sheet-choice`,
+                onClick: () => { void unarchiveSession(item) },
+              },
+                h(DailyIcon, { name: 'unarchive', size: 16 }),
+                h('span', null, t('daily.unarchive')))
+              : canArchive && h('button', {
+                type: 'button',
+                role: 'menuitem',
+                className: `${PREFIX}-sheet-choice`,
+                onClick: () => { void archiveSession(item, false) },
+              },
+                h(DailyIcon, { name: 'archive', size: 16 }),
+                h('span', null, t('daily.archive'))),
             h('button', {
               type: 'button',
               role: 'menuitem',
@@ -2675,6 +3137,61 @@ window.__ModuleLoader__.load({
             },
               h(DailyIcon, { name: 'trash', size: 16 }),
               h('span', null, `${t('daily.delete')}…`)))
+        }
+
+        if (sheet.type === 'rename') {
+          const sessionId = sheet.sessionId
+          return h(DailySheet, {
+            title: t('daily.renameTitle'),
+            closeLabel: t('daily.close'),
+            disabled: renaming,
+            onClose: closeSheet,
+          },
+            renameError !== null && h('div', { className: `${PREFIX}-daily-err`, role: 'alert' }, renameError),
+            h('label', { className: `${PREFIX}-sheet-field` },
+              h('input', {
+                type: 'text',
+                className: `${PREFIX}-sheet-input`,
+                value: renameDraft,
+                placeholder: t('daily.renamePlaceholder'),
+                disabled: renaming,
+                onChange: (e) => setRenameDraft(e.target.value),
+                onKeyDown: (e) => {
+                  if (e.key === 'Enter' && !renaming && renameDraft.trim() !== '') {
+                    e.preventDefault()
+                    void submitRename(sessionId)
+                  }
+                },
+              })),
+            h('button', {
+              type: 'button',
+              className: `${PREFIX}-sheet-commit`,
+              disabled: renaming || renameDraft.trim() === '',
+              onClick: () => { void submitRename(sessionId) },
+            }, t('daily.save')))
+        }
+
+        if (sheet.type === 'confirm-archive') {
+          const targetItem = allItems.find((i) => i.id === sheet.sessionId) ?? { id: sheet.sessionId, title: sheet.title }
+          return h(DailySheet, {
+            title: t('daily.confirmArchiveTitle'),
+            closeLabel: t('daily.close'),
+            disabled: archiving,
+            onClose: closeSheet,
+          },
+            h('p', { className: `${PREFIX}-sheet-p` }, t('daily.confirmArchiveNote', { title: sheet.title })),
+            h('button', {
+              type: 'button',
+              className: `${PREFIX}-sheet-choice`,
+              disabled: archiving,
+              onClick: closeSheet,
+            }, t('daily.cancel')),
+            h('button', {
+              type: 'button',
+              className: `${PREFIX}-sheet-commit`,
+              disabled: archiving,
+              onClick: () => { void archiveSession(targetItem, true) },
+            }, t('daily.confirmArchiveAction')))
         }
 
         if (sheet.type === 'edit') {
@@ -2815,7 +3332,10 @@ window.__ModuleLoader__.load({
                   type: 'button',
                   className: `${PREFIX}-daily-text-btn`,
                   disabled: allVisibleIds.length === 0 || deleting,
-                  onClick: () => setSelectedIds(allSelected ? new Set() : new Set(allVisibleIds)),
+                  onClick: () => {
+                    lastSelectedIdRef.current = null
+                    setSelectedIds(allSelected ? new Set() : new Set(allVisibleIds))
+                  },
                 }, allSelected ? t('daily.deselectAll') : t('daily.selectAllCount', { count: allVisibleIds.length })),
                 h('div', { key: 'actions', className: `${PREFIX}-daily-top-actions` },
                   h('button', {
@@ -2835,6 +3355,7 @@ window.__ModuleLoader__.load({
                     onClick: () => {
                       setSelectMode(false)
                       setSelectedIds(new Set())
+                      lastSelectedIdRef.current = null
                       setSheet(null)
                       setEditConflict(null)
                     },
@@ -2849,6 +3370,7 @@ window.__ModuleLoader__.load({
                   onClick: () => {
                     setSelectMode(true)
                     setSelectedIds(new Set())
+                    lastSelectedIdRef.current = null
                     setSheet(null)
                     setEditConflict(null)
                   },
@@ -2889,7 +3411,11 @@ window.__ModuleLoader__.load({
             className: `${PREFIX}-daily-mode-chip`,
             onClick: () => updateFilterMode('all'),
           },
-            filterMode === 'pinned' ? t('daily.pinned') : `#${filterMode.slice(4)}`,
+            filterMode === 'pinned'
+              ? t('daily.pinned')
+              : filterMode === 'archived'
+                ? t('daily.archivedFilter')
+                : `#${filterMode.slice(4)}`,
             h(DailyIcon, { name: 'x', size: 12 }))),
 
         // Scrollable single-column list

@@ -142,6 +142,33 @@ const fakeDocument = {
   removeEventListener() {},
 }
 
+const broadcastChannels = []
+class MockBroadcastChannel {
+  constructor(name) {
+    this.name = name
+    this.listeners = new Set()
+    this.posted = []
+    this.closed = false
+    broadcastChannels.push(this)
+  }
+  addEventListener(type, fn) {
+    if (type === 'message') this.listeners.add(fn)
+  }
+  removeEventListener(type, fn) {
+    if (type === 'message') this.listeners.delete(fn)
+  }
+  postMessage(data) {
+    this.posted.push(data)
+  }
+  deliver(data) {
+    for (const fn of this.listeners) fn({ data })
+  }
+  close() {
+    this.closed = true
+  }
+}
+const copiedTexts = []
+
 let loadedFactory = null
 const sandbox = {
   window: {
@@ -151,6 +178,12 @@ const sandbox = {
     addEventListener() {},
     removeEventListener() {},
   },
+  navigator: {
+    clipboard: {
+      writeText: async (text) => { copiedTexts.push(text) },
+    },
+  },
+  BroadcastChannel: MockBroadcastChannel,
   document: fakeDocument,
   fetch: async (_url, opts) => {
     const body = JSON.parse(opts.body)
@@ -205,6 +238,13 @@ let registeredBatchDialog = null
 let batchProps = null
 let openSessionCalls = []
 let sidebarModeOverride = 'daily'
+let archivedSessionIds = []
+const renameCalls = []
+const markCalls = []
+const forkCalls = []
+const archiveCalls = []
+const unarchiveCalls = []
+let archiveRefuseActiveOnce = false
 
 apiHandler = async (body) => {
   if (body.action === 'get-settings') return { data: { language: 'auto', sidebarMode: sidebarModeOverride } }
@@ -219,6 +259,16 @@ const sessionsSvc = {
   },
   refresh: async () => {},
   open: (id) => openSessionCalls.push(id),
+  using: async (sessionId, _opts, fn) => {
+    await fn({
+      binding: {
+        session: {
+          rename: async (title) => { renameCalls.push({ sessionId, title }) },
+        },
+      },
+    })
+    return { ok: true }
+  },
 }
 
 let workspaceDeleteAction = null
@@ -226,12 +276,40 @@ const betterSidebarSvc = {
   registerTab(def) { registeredDailyComp = def.component; return () => {} },
 }
 const uiSessionSvc = {
-  sessionStatus: { subscribe: () => () => {}, getSnapshot: () => statusMap },
+  sessionStatus: {
+    subscribe: () => () => {},
+    getSnapshot: () => statusMap,
+    readingReady: { subscribe: () => () => {}, getSnapshot: () => true },
+    mark: async (sessionId, unread) => { markCalls.push({ sessionId, unread }) },
+  },
 }
 const workspacesSvc = {
   list: {
     subscribe: () => () => {},
-    getSnapshot: () => ({ items: [{ workspaceId: 'ws-1', title: 'Main', sessionIds: ['s-ws-1', 's-ws-2'] }] }),
+    getSnapshot: () => ({
+      items: [{ workspaceId: 'ws-1', title: 'Main', sessionIds: ['s-ws-1', 's-ws-2'] }],
+      archivedSessionIds,
+    }),
+  },
+}
+const uiWorkspaceSvc = {
+  selection: { subscribe: () => () => {}, getSnapshot: () => ({ sessionId: 's-idle-1' }) },
+  clearMain: () => clearedSets.push('cleared-main'),
+  forkSession: async (sessionId, _onCreated, opts) => { forkCalls.push({ sessionId, opts }) },
+  archiveSession: async (sessionId, opts) => {
+    archiveCalls.push({ sessionId, opts })
+    if (archiveRefuseActiveOnce && !opts?.stopActivity) {
+      archiveRefuseActiveOnce = false
+      const err = new Error('active')
+      err.name = 'WorkspaceArchiveError'
+      err.rpcError = { code: 'workspace/session-active', details: { activity: { running: true } } }
+      throw err
+    }
+    if (!archivedSessionIds.includes(sessionId)) archivedSessionIds = [...archivedSessionIds, sessionId]
+  },
+  unarchiveSession: async (sessionId) => {
+    unarchiveCalls.push(sessionId)
+    archivedSessionIds = archivedSessionIds.filter((id) => id !== sessionId)
   },
 }
 const contextMenusSvc = {
@@ -245,10 +323,7 @@ const ctx = {
   contextMenus: contextMenusSvc,
   get(name) {
     if (name === 'uiSession') return uiSessionSvc
-    if (name === 'uiWorkspace') return {
-      selection: { subscribe: () => () => {}, getSnapshot: () => ({ sessionId: 's-idle-1' }) },
-      clearMain: () => clearedSets.push('cleared-main'),
-    }
+    if (name === 'uiWorkspace') return uiWorkspaceSvc
     if (name === 'locale') return {
       subscribe: () => () => {},
       getSnapshot: () => ({ active: 'en' }),
@@ -544,7 +619,7 @@ is(
     eq('desktop popover anchors directly beneath trigger button', pop?.props.style?.top, '296px')
     eq('desktop popover aligns left edge with trigger button', pop?.props.style?.left, '210px')
     const sep = findAll(t, (n) => n.type === 'hr' && n.props.className === 'dspurge-popover-sep')
-    eq('row action popover includes divider before Delete', sep.length, 1)
+    eq('row action popover includes section dividers', sep.length, 2)
 
     // Near bottom-right on mobile viewport -> flips upward and clamps horizontally
     sandbox.window.innerWidth = 390
@@ -566,6 +641,138 @@ is(
     sandbox.window.innerWidth = prevInnerW
     sandbox.window.innerHeight = prevInnerH
   }
+}
+
+// 11. Native row menu parity: Rename, Mark as unread, Fork session, Copy Session ID, Archive (+ active confirm) & Archived filter + Unarchive
+{
+  const p = createComponentInstance(DailyPanel)
+  let t = p.render(panelProps)
+  const openMenuFor = (title) => {
+    const btn = findAll(t, (n) => n.type === 'button' && n.props.className === 'dspurge-daily-more-btn' && String(n.props['aria-label'] || '').startsWith(title))[0]
+    is(`found more button for ${title}`, Boolean(btn))
+    btn.props.onClick({
+      stopPropagation() {},
+      currentTarget: { getBoundingClientRect: () => ({ top: 100, bottom: 132, left: 100, right: 132, width: 32, height: 32 }) },
+    })
+    t = p.render(panelProps)
+    return findAll(t, (n) => n.type === 'button' && n.props.role === 'menuitem')
+  }
+
+  // Copy Session ID
+  let items = openMenuFor('Idle One')
+  const copyBtn = items.find((b) => textOf(b).includes('Copy Session ID'))
+  is('menu shows Copy Session ID', Boolean(copyBtn))
+  copyBtn.props.onClick()
+  await new Promise((r) => setTimeout(r, 10))
+  eq('Copy Session ID writes id to clipboard', copiedTexts.at(-1), 's-idle-1')
+  t = p.render(panelProps)
+
+  // Mark as unread
+  items = openMenuFor('Idle One')
+  const markBtn = items.find((b) => textOf(b).includes('Mark as unread'))
+  is('menu shows Mark as unread', Boolean(markBtn))
+  markBtn.props.onClick()
+  await new Promise((r) => setTimeout(r, 10))
+  eq('Mark as unread calls sessionStatus.mark(id, true)', markCalls.at(-1), { sessionId: 's-idle-1', unread: true })
+  t = p.render(panelProps)
+
+  // Fork session
+  items = openMenuFor('Idle One')
+  const forkBtn = items.find((b) => textOf(b).includes('Fork session'))
+  is('menu shows Fork session', Boolean(forkBtn))
+  forkBtn.props.onClick()
+  await new Promise((r) => setTimeout(r, 10))
+  eq('Fork session calls uiWorkspace.forkSession', forkCalls.at(-1), { sessionId: 's-idle-1', opts: { allowMigration: false } })
+  t = p.render(panelProps)
+
+  // Rename session via compact modal sheet
+  items = openMenuFor('Idle One')
+  const renameBtn = items.find((b) => textOf(b).includes('Rename'))
+  is('menu shows Rename', Boolean(renameBtn))
+  renameBtn.props.onClick()
+  t = p.render(panelProps)
+  const renameInput = findAll(t, (n) => n.type === 'input' && n.props.className === 'dspurge-sheet-input')[0]
+  eq('Rename input prefilled with current title', renameInput?.props.value, 'Idle One')
+  renameInput.props.onChange({ target: { value: 'Renamed One' } })
+  t = p.render(panelProps)
+  const saveRenameBtn = findAll(t, (n) => n.type === 'button' && n.props.className === 'dspurge-sheet-commit')[0]
+  saveRenameBtn.props.onClick()
+  await new Promise((r) => setTimeout(r, 10))
+  eq('Rename calls sessions.using -> session.rename', renameCalls.at(-1), { sessionId: 's-idle-1', title: 'Renamed One' })
+  t = p.render(panelProps)
+
+  // Archive active session triggers confirmation sheet, then retries with { stopActivity: true }
+  archiveRefuseActiveOnce = true
+  items = openMenuFor('Active Agent')
+  const archiveBtn = items.find((b) => textOf(b).includes('Archive session'))
+  is('menu shows Archive session', Boolean(archiveBtn))
+  archiveBtn.props.onClick()
+  await new Promise((r) => setTimeout(r, 10))
+  t = p.render(panelProps)
+  const confirmArchiveBtn = findAll(t, (n) => n.type === 'button' && textOf(n).includes('Stop and archive'))[0]
+  is('active archive refusal opens Stop and archive confirm sheet', Boolean(confirmArchiveBtn))
+  confirmArchiveBtn.props.onClick()
+  await new Promise((r) => setTimeout(r, 10))
+  eq('Stop and archive retries with stopActivity: true', archiveCalls.at(-1), { sessionId: 's-run', opts: { stopActivity: true } })
+  t = p.render(panelProps)
+
+  // Archived session is hidden from default Daily list and visible under Archived filter with Unarchive action
+  const visibleDefault = findAll(t, (n) => n.type === 'button' && n.props.className === 'dspurge-daily-open').map(textOf)
+  is('archived session is hidden from default Daily list', !visibleDefault.some((x) => x.includes('Active Agent')))
+  const filterBtn = findAll(t, (n) => n.type === 'button' && n.props['aria-label'] === 'Search & filters')[0]
+  filterBtn.props.onClick({ currentTarget: { getBoundingClientRect: () => ({ top: 40, bottom: 72, left: 200, right: 232, width: 32, height: 32 }) } })
+  t = p.render(panelProps)
+  const archivedFilterOpt = findAll(t, (n) => n.type === 'button' && n.props.role === 'menuitemradio' && textOf(n).includes('Archived (1)'))[0]
+  is('Filters popover includes Archived (1) option', Boolean(archivedFilterOpt))
+  archivedFilterOpt.props.onClick()
+  t = p.render(panelProps)
+  const closeFilterBtn = findAll(t, (n) => n.type === 'button' && n.props.className === 'dspurge-sheet-commit')[0]
+  closeFilterBtn.props.onClick()
+  t = p.render(panelProps)
+  const visibleArchived = findAll(t, (n) => n.type === 'button' && n.props.className === 'dspurge-daily-open').map(textOf)
+  is('Archived filter displays archived session', visibleArchived.some((x) => x.includes('Active Agent')))
+  const archivedItems = openMenuFor('Active Agent')
+  const unarchiveBtn = archivedItems.find((b) => textOf(b).includes('Unarchive session'))
+  is('archived row menu shows Unarchive session', Boolean(unarchiveBtn))
+  is('archived row menu hides Pin', !archivedItems.some((b) => textOf(b).includes('Pin')))
+  unarchiveBtn.props.onClick()
+  await new Promise((r) => setTimeout(r, 10))
+  eq('Unarchive calls uiWorkspace.unarchiveSession', unarchiveCalls.at(-1), 's-run')
+  archivedSessionIds = []
+}
+
+// 12. Shift+click selects contiguous visible range in Select mode
+{
+  const p = createComponentInstance(DailyPanel)
+  let t = p.render(panelProps)
+  const selBtn = findAll(t, (n) => n.type === 'button' && textOf(n).includes('Select'))[0]
+  selBtn.props.onClick()
+  t = p.render(panelProps)
+  const rows = () => findAll(t, (n) => n.type === 'button' && n.props.className === 'dspurge-daily-open')
+  const r0 = rows()
+  eq('select mode shows 3 rows in visual order', r0.length, 3)
+  // Click first row (Pinned Session), then Shift+click 3rd row (Active Agent) -> selects all 3
+  r0[0].props.onClick({ shiftKey: false })
+  t = p.render(panelProps)
+  rows()[2].props.onClick({ shiftKey: true })
+  t = p.render(panelProps)
+  const delBtn = findAll(t, (n) => n.type === 'button' && textOf(n).includes('Delete (3)'))[0]
+  is('Shift+click selects full range across 3 rows', Boolean(delBtn))
+}
+
+// 13. BroadcastChannel syncs tag/note updates across open tabs
+{
+  is('plugin opens dsh-session-wipe:meta BroadcastChannel', broadcastChannels.some((c) => c.name === 'dsh-session-wipe:meta'))
+  const ch = broadcastChannels.find((c) => c.name === 'dsh-session-wipe:meta')
+  ch.deliver({ type: 'meta-update', sessionId: 's-idle-1', meta: { pinned: false, tags: ['synced'], note: 'from tab B' } })
+  const p = createComponentInstance(DailyPanel)
+  const t = p.render(panelProps)
+  const allText = textOf(t)
+  is('BroadcastChannel meta-update renders synced tag in Daily list', allText.includes('#synced'))
+  is('BroadcastChannel meta-update renders synced note in Daily list', allText.includes('from tab B'))
+  ch.deliver({ type: 'meta-delete', ids: ['s-idle-1'] })
+  const tAfter = p.render(panelProps)
+  is('BroadcastChannel meta-delete clears removed tag', !textOf(tAfter).includes('#synced'))
 }
 
 if (fail.length) {
