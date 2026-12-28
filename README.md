@@ -11,8 +11,6 @@ and `GET /api/session.markdown`), cutting ~1,500 lines of custom filesystem,
 Zstandard, and indexing code from the host while preserving `.dsh-session-meta.json`
 tags, notes, native pins, and post-delete cleanup for upstream `#16727` gaps.
 
-> For DeepSeek Harness `0.2.x` / `0.3.x`, pin tag `v1.1.0-dsh0.3`.
-
 See [`docs/DETAIL.md`](docs/DETAIL.md) for the exact scope, safety sequence,
 refusal codes, and limitations.
 [Türkçe](docs/DETAIL.tr.md) · [中文](docs/DETAIL.zh.md) · Part of the [`erkanguven/deepseek-harness-docker`](https://github.com/erkanguven/deepseek-harness-docker) ecosystem.
@@ -21,7 +19,7 @@ refusal codes, and limitations.
 
 | Component | Tested / Supported |
 | --- | --- |
-| **DeepSeek Harness** | `v0.4.0-rc.1+` (`engines.dsh: ^0.4.0-rc.1`) — for `0.3.x` use tag `v1.1.0-dsh0.3` |
+| **DeepSeek Harness** | `v0.4.0-rc.1+` (`engines.dsh: ^0.4.0-rc.1`) |
 | **Node.js** | `^24.22.3 \|\| >=26.13.1` |
 | **Platform** | Linux (Docker arm64), Windows, macOS |
 | **Dependencies** | Zero runtime npm dependencies |
