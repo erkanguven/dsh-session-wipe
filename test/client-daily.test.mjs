@@ -522,6 +522,52 @@ is(
   apiHandler = prevHandler
 }
 
+// 8. Row action ("...") menu opens as an anchored popover near its trigger button,
+//    flips upward near the bottom of the viewport, and clamps horizontally on mobile.
+{
+  const prevInnerW = sandbox.window.innerWidth
+  const prevInnerH = sandbox.window.innerHeight
+  try {
+    sandbox.window.innerWidth = 1440
+    sandbox.window.innerHeight = 900
+    const p = createComponentInstance(DailyPanel)
+    let t = p.render(panelProps)
+    const moreBtn = findAll(t, (n) => n.type === 'button' && n.props.className === 'dspurge-daily-more-btn')[0]
+    is('row more button has aria-haspopup="menu"', moreBtn?.props['aria-haspopup'] === 'menu')
+    moreBtn.props.onClick({
+      stopPropagation() {},
+      currentTarget: { getBoundingClientRect: () => ({ top: 260, bottom: 292, left: 210, right: 242, width: 32, height: 32 }) },
+    })
+    t = p.render(panelProps)
+    const pop = findAll(t, (n) => n.type === 'dialog' && n.props.className?.includes('dspurge-popover'))[0]
+    is('row action menu renders as dspurge-popover dialog', Boolean(pop))
+    eq('desktop popover anchors directly beneath trigger button', pop?.props.style?.top, '296px')
+    eq('desktop popover aligns left edge with trigger button', pop?.props.style?.left, '210px')
+    const sep = findAll(t, (n) => n.type === 'hr' && n.props.className === 'dspurge-popover-sep')
+    eq('row action popover includes divider before Delete', sep.length, 1)
+
+    // Near bottom-right on mobile viewport -> flips upward and clamps horizontally
+    sandbox.window.innerWidth = 390
+    sandbox.window.innerHeight = 700
+    const pMob = createComponentInstance(DailyPanel)
+    let tm = pMob.render(panelProps)
+    const moreMob = findAll(tm, (n) => n.type === 'button' && n.props.className === 'dspurge-daily-more-btn')[0]
+    moreMob.props.onClick({
+      stopPropagation() {},
+      currentTarget: { getBoundingClientRect: () => ({ top: 640, bottom: 674, left: 344, right: 378, width: 34, height: 34 }) },
+    })
+    tm = pMob.render(panelProps)
+    const popMob = findAll(tm, (n) => n.type === 'dialog' && n.props.className?.includes('dspurge-popover'))[0]
+    const mobTop = Number.parseInt(popMob?.props.style?.top || '0', 10)
+    const mobLeft = Number.parseInt(popMob?.props.style?.left || '0', 10)
+    is('mobile popover near bottom flips above trigger', mobTop > 0 && mobTop < 640)
+    is('mobile popover clamps inside narrow viewport', mobLeft >= 8 && mobLeft + 220 <= 390 - 8)
+  } finally {
+    sandbox.window.innerWidth = prevInnerW
+    sandbox.window.innerHeight = prevInnerH
+  }
+}
+
 if (fail.length) {
   console.error('FAIL')
   for (const f of fail) console.error(' - ' + f)

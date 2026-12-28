@@ -530,7 +530,7 @@ window.__ModuleLoader__.load({
 .${PREFIX}-about-row b{font-weight:600;color:var(--dsw-alias-label-primary,inherit)}
 .${PREFIX}-row-date{display:none;flex:0 0 auto;font-size:11px;line-height:14px;color:var(--dsw-alias-label-tertiary,#8e8e93);font-variant-numeric:tabular-nums;white-space:nowrap;padding-left:4px;pointer-events:none}
 @media (hover: none), (pointer: coarse){.${PREFIX}-row-date{display:inline}}
-.${PREFIX}-daily,.${PREFIX}-sheet{--${PREFIX}-accent:var(--dsw-alias-brand-primary,var(--dsw-alias-interactive-bg-primary,#3b82f6))}
+.${PREFIX}-daily,.${PREFIX}-sheet,.${PREFIX}-popover{--${PREFIX}-accent:var(--dsw-alias-brand-primary,var(--dsw-alias-interactive-bg-primary,#3b82f6))}
 .${PREFIX}-daily{display:flex;flex-direction:column;height:100%;min-height:0;overflow:hidden;color:var(--dsw-alias-label-primary,inherit);background:var(--dsw-alias-bg-page,transparent)}
 .${PREFIX}-daily svg{flex:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;fill:none}
 .${PREFIX}-daily-top{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 6px 2px 12px;flex:0 0 auto}
@@ -595,6 +595,15 @@ window.__ModuleLoader__.load({
 .${PREFIX}-sheet{padding:0;margin:auto;border:.5px solid var(--dsw-alias-border-l3,rgba(128,128,128,.28));border-radius:12px;background:var(--dsw-alias-bg-layer-2,#fff);color:var(--dsw-alias-label-primary,inherit);box-shadow:var(--dsw-elevation-prominent,0 14px 36px rgba(0,0,0,.28));width:min(272px,calc(100vw - 48px));max-height:85dvh;overflow:hidden}
 .${PREFIX}-sheet::backdrop{background:var(--dsw-alias-bg-mask-1,rgba(11,29,53,.38));backdrop-filter:var(--dsw-mask-blur,blur(2px))}
 .${PREFIX}-sheet svg{flex:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.${PREFIX}-popover{position:fixed;inset:auto;margin:0;padding:0;border:.5px solid var(--dsw-alias-border-l3,rgba(128,128,128,.22));border-radius:12px;background:var(--dsw-alias-bg-layer-2,#fff);color:var(--dsw-alias-label-primary,inherit);box-shadow:var(--dsw-elevation-prominent,0 8px 28px rgba(0,0,0,.16));width:min(220px,calc(100vw - 16px));max-height:min(360px,calc(100dvh - 16px));overflow:hidden}
+.${PREFIX}-popover-wide{width:min(248px,calc(100vw - 16px))}
+.${PREFIX}-popover::backdrop{background:transparent;backdrop-filter:none}
+.${PREFIX}-popover svg{flex:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.${PREFIX}-popover-inner{display:flex;flex-direction:column;max-height:min(360px,calc(100dvh - 16px));overflow-y:auto;-webkit-overflow-scrolling:touch;padding:5px}
+.${PREFIX}-popover-sep{height:0;margin:4px 6px;border:0;border-top:.5px solid var(--dsw-alias-border-l3,rgba(128,128,128,.18))}
+.${PREFIX}-popover .${PREFIX}-sheet-choice{min-height:34px;padding:0 10px;gap:10px;border-radius:8px;font-size:13px}
+.${PREFIX}-popover .${PREFIX}-sheet-sec{margin:4px 8px 2px}
+.${PREFIX}-popover .${PREFIX}-sheet-commit{margin:6px 4px 2px;width:auto;min-height:32px;font-size:12.5px}
 .${PREFIX}-sheet-inner{display:flex;flex-direction:column;max-height:85dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px}
 .${PREFIX}-sheet-hdr{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-bottom:2px}
 .${PREFIX}-sheet-hdr .${PREFIX}-daily-icon-btn{width:28px;height:28px}
@@ -1812,6 +1821,101 @@ window.__ModuleLoader__.load({
           children))
     }
 
+    function readAnchorRect(e) {
+      const rect = e?.currentTarget?.getBoundingClientRect?.()
+      if (!rect || (rect.width === 0 && rect.height === 0)) return null
+      return {
+        top: rect.top,
+        bottom: rect.bottom,
+        left: rect.left,
+        right: rect.right,
+        width: rect.width,
+        height: rect.height,
+      }
+    }
+
+    function computePopoverPosition(anchor, menuWidth, menuHeight, viewportWidth, viewportHeight, margin = 8, gap = 4) {
+      if (!anchor) return null
+      const vw = Math.max(viewportWidth || 0, menuWidth + margin * 2)
+      const vh = Math.max(viewportHeight || 0, menuHeight + margin * 2)
+      let left = Math.round(anchor.left)
+      if (left + menuWidth > vw - margin) {
+        left = Math.round(anchor.right - menuWidth)
+      }
+      left = Math.max(margin, Math.min(left, vw - menuWidth - margin))
+
+      let top = Math.round(anchor.bottom + gap)
+      if (top + menuHeight > vh - margin) {
+        const above = Math.round(anchor.top - menuHeight - gap)
+        top = above >= margin ? above : Math.max(margin, vh - menuHeight - margin)
+      }
+      return { top, left }
+    }
+
+    function DailyPopover({ anchor, wide = false, ariaLabel, disabled = false, onClose, children }) {
+      const ref = React.useRef(null)
+      const estWidth = wide ? 248 : 220
+      const estHeight = wide ? 260 : 180
+      const [pos, setPos] = React.useState(() => {
+        if (!anchor) return null
+        const vw = typeof window !== 'undefined' ? window.innerWidth : 1024
+        const vh = typeof window !== 'undefined' ? window.innerHeight : 768
+        return computePopoverPosition(anchor, estWidth, estHeight, vw, vh)
+      })
+
+      React.useEffect(() => {
+        const el = ref.current
+        if (!el) return undefined
+        if (!el.open && typeof el.showModal === 'function') {
+          try { el.showModal() } catch { /* ignore if already open or unsupported */ }
+        }
+        if (anchor && typeof el.getBoundingClientRect === 'function' && typeof window !== 'undefined') {
+          const rect = el.getBoundingClientRect()
+          if (rect.width > 0 && rect.height > 0) {
+            const next = computePopoverPosition(anchor, rect.width, rect.height, window.innerWidth, window.innerHeight)
+            if (next) setPos(next)
+          }
+        }
+        const onResize = () => {
+          if (!disabled) onClose()
+        }
+        if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+          window.addEventListener('resize', onResize)
+        }
+        return () => {
+          if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+            window.removeEventListener('resize', onResize)
+          }
+          if (el.open && typeof el.close === 'function') {
+            try { el.close() } catch { /* ignore */ }
+          }
+        }
+      }, [anchor, disabled])
+
+      const requestClose = () => {
+        if (!disabled) onClose()
+      }
+
+      const style = pos
+        ? { top: `${pos.top}px`, left: `${pos.left}px` }
+        : { margin: 'auto' }
+
+      return h('dialog', {
+        ref,
+        className: `${PREFIX}-popover${wide ? ` ${PREFIX}-popover-wide` : ''}`,
+        style,
+        'aria-label': ariaLabel,
+        onCancel: (e) => {
+          e.preventDefault()
+          requestClose()
+        },
+        onClick: (e) => {
+          if (e.target === e.currentTarget) requestClose()
+        },
+      },
+        h('div', { className: `${PREFIX}-popover-inner`, role: 'menu' }, children))
+    }
+
     /** Clean mobile-first Sessions panel with live statuses, search & filter sheet, deduplicated pins, and multi-select delete preview. */
     function DailySessionsPanel({ ctx, sessions, activeSessionId, clearIfOpen, inLeftSidebar = false }) {
       const langOverride = React.useSyncExternalStore(
@@ -2444,10 +2548,12 @@ window.__ModuleLoader__.load({
             type: 'button',
             className: `${PREFIX}-daily-more-btn`,
             'aria-label': `${item.title} ${t('daily.more')}`,
+            'aria-haspopup': 'menu',
+            'aria-expanded': sheet?.type === 'more' && sheet.sessionId === item.id ? 'true' : 'false',
             title: t('daily.more'),
             onClick: (e) => {
-              e.stopPropagation()
-              setSheet({ type: 'more', sessionId: item.id })
+              e?.stopPropagation?.()
+              setSheet({ type: 'more', sessionId: item.id, anchor: readAnchorRect(e) })
             },
           }, h(DailyIcon, { name: 'dots', size: 14 })))
       }
@@ -2477,9 +2583,10 @@ window.__ModuleLoader__.load({
             ['pinned', t('daily.pinned'), 'star'],
             ...allTags.map((tag) => [`tag:${tag}`, `#${tag}`, 'list']),
           ]
-          return h(DailySheet, {
-            title: t('daily.filtersTitle'),
-            closeLabel: t('daily.close'),
+          return h(DailyPopover, {
+            anchor: sheet.anchor,
+            wide: true,
+            ariaLabel: t('daily.filtersTitle'),
             onClose: closeSheet,
           },
             h('h3', { className: `${PREFIX}-sheet-sec` }, t('daily.scopeHeading')),
@@ -2488,27 +2595,32 @@ window.__ModuleLoader__.load({
               return h('button', {
                 key,
                 type: 'button',
+                role: 'menuitemradio',
                 className: `${PREFIX}-sheet-choice${active ? ` ${PREFIX}-sheet-choice-active` : ''}`,
                 'aria-pressed': active ? 'true' : 'false',
+                'aria-checked': active ? 'true' : 'false',
                 onClick: () => updateSearchScope(key),
               },
-                h(DailyIcon, { name: 'search', size: 17 }),
+                h(DailyIcon, { name: 'search', size: 16 }),
                 h('span', null, label),
-                active && h(DailyIcon, { name: 'check', size: 17, className: `${PREFIX}-sheet-check-ico` }))
+                active && h(DailyIcon, { name: 'check', size: 16, className: `${PREFIX}-sheet-check-ico` }))
             }),
+            h('hr', { className: `${PREFIX}-popover-sep` }),
             h('h3', { className: `${PREFIX}-sheet-sec` }, t('daily.filterHeading')),
             ...filterOptions.map(([key, label, iconName]) => {
               const active = filterMode === key
               return h('button', {
                 key,
                 type: 'button',
+                role: 'menuitemradio',
                 className: `${PREFIX}-sheet-choice${active ? ` ${PREFIX}-sheet-choice-active` : ''}`,
                 'aria-pressed': active ? 'true' : 'false',
+                'aria-checked': active ? 'true' : 'false',
                 onClick: () => updateFilterMode(key),
               },
-                h(DailyIcon, { name: iconName, size: 17, className: iconName === 'star' ? `${PREFIX}-daily-star` : undefined }),
+                h(DailyIcon, { name: iconName, size: 16, className: iconName === 'star' ? `${PREFIX}-daily-star` : undefined }),
                 h('span', null, label),
-                active && h(DailyIcon, { name: 'check', size: 17, className: `${PREFIX}-sheet-check-ico` }))
+                active && h(DailyIcon, { name: 'check', size: 16, className: `${PREFIX}-sheet-check-ico` }))
             }),
             h('button', {
               type: 'button',
@@ -2520,51 +2632,48 @@ window.__ModuleLoader__.load({
         if (sheet.type === 'more') {
           const item = allItems.find((i) => i.id === sheet.sessionId)
           if (!item) return null
-          const itemDayLabel = groupSessionsByDay([item], Date.now(), effectiveLocale, dayLabels)[0]?.label ?? ''
-          const metaParts = [
-            itemDayLabel,
-            item.timeLabel,
-            ...item.tags.map((tag) => `#${tag}`),
-            item.note !== '' ? item.note : null,
-          ].filter(Boolean)
 
-          return h(DailySheet, {
-            title: item.title,
-            closeLabel: t('daily.close'),
+          return h(DailyPopover, {
+            anchor: sheet.anchor,
+            ariaLabel: item.title,
             onClose: closeSheet,
           },
-            metaParts.length > 0 && h('p', { className: `${PREFIX}-sheet-p` }, metaParts.join(' · ')),
             h('button', {
               type: 'button',
+              role: 'menuitem',
               className: `${PREFIX}-sheet-choice`,
               onClick: () => togglePin(item),
             },
-              h(DailyIcon, { name: 'star', size: 18, className: item.pinned ? `${PREFIX}-daily-star` : undefined }),
+              h(DailyIcon, { name: 'star', size: 16, className: item.pinned ? `${PREFIX}-daily-star` : undefined }),
               h('span', null, item.pinned ? t('daily.unpin') : t('daily.pin'))),
             h('button', {
               type: 'button',
+              role: 'menuitem',
               className: `${PREFIX}-sheet-choice`,
               onClick: () => startEditMeta(item),
             },
-              h(DailyIcon, { name: 'edit', size: 18 }),
+              h(DailyIcon, { name: 'edit', size: 16 }),
               h('span', null, t('daily.editMeta'))),
             h('button', {
               type: 'button',
+              role: 'menuitem',
               className: `${PREFIX}-sheet-choice`,
               disabled: exportingId === item.id,
               onClick: () => exportMarkdown(item),
             },
-              h(DailyIcon, { name: 'save', size: 18 }),
+              h(DailyIcon, { name: 'save', size: 16 }),
               h('span', null, t('daily.exportMd'))),
+            h('hr', { className: `${PREFIX}-popover-sep` }),
             h('button', {
               type: 'button',
+              role: 'menuitem',
               className: `${PREFIX}-sheet-choice ${PREFIX}-sheet-choice-danger`,
               onClick: () => {
                 setSheet(null)
                 requestStore.set({ sessionId: item.id, displayTitle: item.title, seq: Date.now() })
               },
             },
-              h(DailyIcon, { name: 'trash', size: 18 }),
+              h(DailyIcon, { name: 'trash', size: 16 }),
               h('span', null, `${t('daily.delete')}…`)))
         }
 
@@ -2762,8 +2871,10 @@ window.__ModuleLoader__.load({
             type: 'button',
             className: `${PREFIX}-daily-icon-btn${hasActiveFilter ? ` ${PREFIX}-daily-icon-active` : ''}`,
             'aria-label': t('daily.filtersTitle'),
+            'aria-haspopup': 'menu',
+            'aria-expanded': sheet?.type === 'filters' ? 'true' : 'false',
             title: t('daily.filtersTitle'),
-            onClick: () => setSheet({ type: 'filters' }),
+            onClick: (e) => setSheet({ type: 'filters', anchor: readAnchorRect(e) }),
           }, h(DailyIcon, { name: 'sliders', size: 15 }))),
 
         // Removable active scope / filter chips (only shown when non-default)
