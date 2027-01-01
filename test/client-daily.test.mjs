@@ -986,8 +986,17 @@ is(
   apiHandler = prevHandler
 }
 
-// 19. P2: Live workspaces.list.pinnedSessionIds drives pin display & Archive Undo restores previous pin
+// 19. P2: Live workspaces.list.pinnedSessionIds drives pin display & Archive/Undo syncs both native and disk metadata pins
 {
+  const prevHandler = apiHandler
+  const setMetaCalls = []
+  apiHandler = async (body) => {
+    if (body.action === 'set-meta') {
+      setMetaCalls.push(body)
+      return { data: { sessionId: body.sessionId, meta: { pinned: body.pinned === true, tags: ['ops'], note: 'keep' } } }
+    }
+    return prevHandler(body)
+  }
   pinnedSessionIdsOverride = ['s-pin']
   const pinCountBefore = pinCalls.length
   const p = createComponentInstance(DailyPanel)
@@ -1000,15 +1009,18 @@ is(
   t = p.render(panelProps)
   const archiveBtn = findAll(t, (n) => n.type === 'button' && n.props.role === 'menuitem' && textOf(n).includes('Archive session'))[0]
   archiveBtn.props.onClick()
-  await new Promise((r) => setTimeout(r, 15))
+  await new Promise((r) => setTimeout(r, 20))
   eq('archiving pinned session drops native pin immediately', pinnedSessionIdsOverride, [])
+  eq('archiving pinned session clears disk metadata pin', setMetaCalls.at(-1), { action: 'set-meta', sessionId: 's-pin', pinned: false })
   const undoBtn = toastElements.at(-1)?.children?.find((c) => c.tag === 'button' && c.textContent === 'Undo')
   is('Archive Undo button present for pinned session', Boolean(undoBtn))
   undoBtn.click()
-  await new Promise((r) => setTimeout(r, 15))
+  await new Promise((r) => setTimeout(r, 20))
   is('Archive Undo restores native pin via uiWorkspace.pinSession', pinCalls.length === pinCountBefore + 1 && pinCalls.at(-1) === 's-pin')
+  eq('Archive Undo restores disk metadata pin', setMetaCalls.at(-1), { action: 'set-meta', sessionId: 's-pin', pinned: true })
   eq('pinnedSessionIds contains s-pin again after Undo', pinnedSessionIdsOverride, ['s-pin'])
   pinnedSessionIdsOverride = null
+  apiHandler = prevHandler
 }
 
 // 20. Unified 2-tap inline delete (Daily popover + Native PurgeMenuItem): normal, active+descendants, cooldown, cancel, pending, SESSION_ACTIVE race

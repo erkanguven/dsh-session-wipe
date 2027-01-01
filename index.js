@@ -1,5 +1,5 @@
 /**
- * dsh-better-sessions — Host half (v2.1.0 for DSH 0.4+).
+ * dsh-better-sessions — Host half (v2.1.1 for DSH 0.4+).
  *
  * One authenticated route, `POST /api/better-sessions`, registered on the
  * Connection service's owner-only Fetch channel so the same signed browser
@@ -1119,27 +1119,51 @@ function normalizeMetaEntry(raw) {
 
 /**
  * Read the raw on-disk metadata file without merging native DSH pins.
+ * Returns `{}` only when the file does not exist (`ENOENT`); throws
+ * `META_READ_FAILED` on I/O or JSON parse errors so subsequent writes never
+ * overwrite an unreadable or corrupt metadata file with an empty map.
  * @param {object} [ctx]
  * @returns {Promise<Record<string, { pinned: boolean, tags: string[], note: string, updatedAt?: string }>>}
  */
 async function readSessionMetaFile(ctx) {
+  let raw
   try {
-    const raw = await readFile(sessionMetaPath(ctx), 'utf8')
-    const parsed = JSON.parse(raw)
-    const source = parsed?.sessions
-    /** @type {Record<string, { pinned: boolean, tags: string[], note: string, updatedAt?: string }>} */
-    const sessions = Object.create(null)
-    if (source !== null && typeof source === 'object' && !Array.isArray(source)) {
-      for (const [id, value] of Object.entries(source)) {
-        if (!isValidSessionId(id)) continue
-        const normalized = normalizeMetaEntry(value)
-        if (normalized !== null) sessions[id] = normalized
-      }
-    }
-    return { ...sessions }
-  } catch {
-    return {}
+    raw = await readFile(sessionMetaPath(ctx), 'utf8')
+  } catch (error) {
+    if (isMissing(error)) return {}
+    throw new SessionPurgeError(
+      'META_READ_FAILED',
+      `Could not read session metadata: ${messageOf(error)}`,
+      500,
+    )
   }
+  let parsed
+  try {
+    parsed = JSON.parse(raw)
+  } catch (error) {
+    throw new SessionPurgeError(
+      'META_READ_FAILED',
+      `Session metadata file is corrupted: ${messageOf(error)}`,
+      500,
+    )
+  }
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new SessionPurgeError('META_READ_FAILED', 'Session metadata file has an invalid root value.', 500)
+  }
+  const source = parsed.sessions
+  /** @type {Record<string, { pinned: boolean, tags: string[], note: string, updatedAt?: string }>} */
+  const sessions = Object.create(null)
+  if (source !== undefined) {
+    if (source === null || typeof source !== 'object' || Array.isArray(source)) {
+      throw new SessionPurgeError('META_READ_FAILED', 'Session metadata sessions map is invalid.', 500)
+    }
+    for (const [id, value] of Object.entries(source)) {
+      if (!isValidSessionId(id)) continue
+      const normalized = normalizeMetaEntry(value)
+      if (normalized !== null) sessions[id] = normalized
+    }
+  }
+  return { ...sessions }
 }
 
 /** Per-file serialization chain so concurrent metadata writes never interleave. */
@@ -1181,10 +1205,13 @@ function readNativePinnedState(ctx) {
 }
 
 /**
- * Best-effort sync of a pin toggle to DSH's native workspace pin state.
+ * Sync a pin toggle to DSH's native workspace pin state.
+ * Returns `true` when synced (or when no native pin service exists), `false`
+ * if DSH declined or threw.
  * @param {object} ctx
  * @param {string} sessionId
  * @param {boolean} pinned
+ * @returns {Promise<boolean>}
  */
 async function syncNativePin(ctx, sessionId, pinned) {
   const controller = service(ctx, 'workspaceController')
@@ -1193,22 +1220,29 @@ async function syncNativePin(ctx, sessionId, pinned) {
     if (pinned) {
       if (typeof controller?.pinSession === 'function') {
         await controller.pinSession({ sessionId })
-        return
+        return true
       }
-      if (typeof registry?.pinSession === 'function' && !includes(registry, 'pinnedSessionIds', sessionId)) {
-        await registry.pinSession(sessionId)
+      if (typeof registry?.pinSession === 'function') {
+        if (!includes(registry, 'pinnedSessionIds', sessionId)) {
+          await registry.pinSession(sessionId)
+        }
+        return true
       }
     } else {
       if (typeof controller?.unpinSession === 'function') {
         await controller.unpinSession({ sessionId })
-        return
+        return true
       }
-      if (typeof registry?.unpinSession === 'function' && includes(registry, 'pinnedSessionIds', sessionId)) {
-        await registry.unpinSession(sessionId)
+      if (typeof registry?.unpinSession === 'function') {
+        if (includes(registry, 'pinnedSessionIds', sessionId)) {
+          await registry.unpinSession(sessionId)
+        }
+        return true
       }
     }
+    return true
   } catch {
-    // Native pin may decline (e.g. archived session); Daily meta stays authoritative on disk.
+    return false
   }
 }
 
@@ -1250,7 +1284,8 @@ async function saveSessionMetaMap(ctx, sessions) {
 }
 
 /**
- * Update pin, tags, or note for one session, syncing pins natively.
+ * Update pin, tags, or note for one session, syncing pins natively before
+ * persisting so metadata on disk never diverges from DSH's native pin state.
  * @param {object} ctx
  * @param {string} sessionId
  * @param {{ pinned?: unknown, tags?: unknown, note?: unknown, expectedUpdatedAt?: string | null }} patch
@@ -1290,6 +1325,16 @@ export async function writeSessionMeta(ctx, sessionId, patch) {
 
     const prev = currentEffective ?? { pinned: false, tags: [], note: '' }
     const nextPinned = patch?.pinned !== undefined ? patch.pinned === true : prev.pinned
+    if (patch?.pinned !== undefined) {
+      const synced = await syncNativePin(ctx, sessionId, nextPinned)
+      if (!synced && native.available) {
+        throw new SessionPurgeError(
+          'PIN_SYNC_FAILED',
+          'DSH declined updating the pin state for this session.',
+          409,
+        )
+      }
+    }
     let nextStamp = new Date().toISOString()
     if (diskPrev?.updatedAt !== undefined && nextStamp <= diskPrev.updatedAt) {
       const prevMs = Date.parse(diskPrev.updatedAt)
@@ -1308,9 +1353,6 @@ export async function writeSessionMeta(ctx, sessionId, patch) {
       diskSessions[sessionId] = normalized
     }
     await saveSessionMetaMap(ctx, diskSessions)
-    if (patch?.pinned !== undefined) {
-      await syncNativePin(ctx, sessionId, nextPinned)
-    }
     return { sessionId, meta: normalized }
   })
 }

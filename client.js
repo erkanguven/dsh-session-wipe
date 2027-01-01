@@ -56,6 +56,8 @@ window.__ModuleLoader__.load({
         'error.SESSION_LIST_FAILED': 'The stored session list could not be read. Nothing was changed.',
         'error.HTTP_404': 'The Better Sessions host service is not loaded yet. Restart DSH once to finish activating this plugin.',
         'error.META_CONFLICT': 'Session metadata was updated on another device.',
+        'error.META_READ_FAILED': 'Could not read session metadata file; write aborted to prevent data loss.',
+        'error.PIN_SYNC_FAILED': 'DSH declined updating the pin state for this session.',
         'toast.deleted': 'Session permanently deleted',
         'toast.cleaned': 'Leftover session records cleared',
         'toast.partial': 'Deleted, but some session data could not be removed. See the host log.',
@@ -210,6 +212,8 @@ window.__ModuleLoader__.load({
         'error.SESSION_LIST_FAILED': '无法读取已存储的会话列表，未做任何更改。',
         'error.HTTP_404': 'Better Sessions 的宿主服务尚未加载。请重启一次 DSH 以完成启用。',
         'error.META_CONFLICT': '该会话的元数据已在其他设备上更新。',
+        'error.META_READ_FAILED': '无法读取会话元数据文件；已中止写入以防数据丢失。',
+        'error.PIN_SYNC_FAILED': 'DSH 拒绝更新该会话的固定状态。',
         'toast.deleted': '已彻底删除会话',
         'toast.cleaned': '已清理残留的会话记录',
         'toast.partial': '已删除，但部分会话数据未能移除，详情见宿主日志。',
@@ -364,6 +368,8 @@ window.__ModuleLoader__.load({
         'error.SESSION_LIST_FAILED': 'Saklanan oturum listesi okunamadı. Hiçbir şey değiştirilmedi.',
         'error.HTTP_404': 'Better Sessions eklentisinin host tarafı henüz yüklenmedi. Kurulumu tamamlamak için DSH’yi bir kez yeniden başlat.',
         'error.META_CONFLICT': 'Oturum bilgileri başka bir cihazda güncellendi.',
+        'error.META_READ_FAILED': 'Oturum metadata dosyası okunamadı; veri kaybını önlemek için yazma iptal edildi.',
+        'error.PIN_SYNC_FAILED': 'DSH bu oturumun sabitleme durumunu güncellemeyi reddetti.',
         'toast.deleted': 'Oturum kalıcı olarak silindi',
         'toast.cleaned': 'Kalan oturum kayıtları temizlendi',
         'toast.partial': 'Silindi, ancak bazı oturum verileri kaldırılamadı. Host log’una bak.',
@@ -821,7 +827,6 @@ window.__ModuleLoader__.load({
     let readingReadyStore = createStore(true)
     /** Shared session metadata store (`{ [sessionId]: { pinned, tags, note, updatedAt? } }`). */
     let metaStore = createStore({})
-    let metaLoaded = false
     const META_CHANNEL_NAME = 'dsh-better-sessions:meta'
     let metaChannel = null
 
@@ -1532,7 +1537,6 @@ window.__ModuleLoader__.load({
       sessionStatusSvc = null
       readingReadyStore = createStore(true)
       metaStore = createStore({})
-      metaLoaded = false
       metaChannel = null
       let active = true
 
@@ -2388,13 +2392,15 @@ window.__ModuleLoader__.load({
         call({ action: 'get-meta' })
           .then((data) => {
             if (cancelled) return
-            metaLoaded = true
             if (data?.sessions && typeof data.sessions === 'object') {
               metaStore.set(data.sessions)
             }
           })
-          .catch(() => {
-            if (!metaLoaded) metaLoaded = false
+          .catch((err) => {
+            if (cancelled) return
+            if (err?.code === 'META_READ_FAILED') {
+              setErrorMsg(t('error.META_READ_FAILED'))
+            }
           })
         return () => { cancelled = true }
       }, [])
@@ -2793,7 +2799,9 @@ window.__ModuleLoader__.load({
           try { workspaces?.refresh?.() } catch { /* ignore */ }
           try { sessions.refresh?.() } catch { /* ignore */ }
         } catch (err) {
-          setErrorMsg(err?.message ?? String(err))
+          const code = err?.code
+          const known = typeof code === 'string' && MESSAGES.en[`error.${code}`] !== undefined
+          setErrorMsg(known ? t(`error.${code}`) : (err?.message ?? String(err)))
         }
       }
 
@@ -2865,6 +2873,19 @@ window.__ModuleLoader__.load({
         showToast(ok ? t('daily.idCopied') : t('daily.idCopyFailed'))
       }
 
+      const syncDiskPin = async (id, pinned) => {
+        try {
+          const res = await call({ action: 'set-meta', sessionId: id, pinned })
+          const next = { ...metaStore.getSnapshot() }
+          if (res?.meta === null || res?.meta === undefined) delete next[id]
+          else next[id] = res.meta
+          metaStore.set(next)
+          postMetaBroadcast({ type: 'meta-update', sessionId: id, meta: res?.meta ?? null })
+        } catch {
+          // Best-effort disk metadata pin sync after native archive/unarchive.
+        }
+      }
+
       const restorePins = async (pinIds) => {
         if (!pinIds.length) return
         const pinRunner = typeof uiWorkspace?.pinSession === 'function'
@@ -2875,7 +2896,7 @@ window.__ModuleLoader__.load({
         for (const id of pinIds) {
           try {
             if (pinRunner !== null) await pinRunner(id)
-            else await call({ action: 'set-meta', sessionId: id, pinned: true })
+            await syncDiskPin(id, true)
           } catch {
             // Best-effort pin restoration after unarchive.
           }
@@ -2894,6 +2915,7 @@ window.__ModuleLoader__.load({
         else setSheet(null)
         try {
           await runner(item.id, stopActivity ? { stopActivity: true } : undefined)
+          if (wasPinned) await syncDiskPin(item.id, false)
           if (stopActivity) setSheet(null)
           const canUndo = typeof uiWorkspace?.unarchiveSession === 'function' || typeof workspaces?.unarchiveSession === 'function'
           showToast(
@@ -2985,9 +3007,12 @@ window.__ModuleLoader__.load({
             failedIds.push(id)
           }
         }
+        const pinnedDoneIds = doneIds.filter((id) => pinnedBefore.has(id))
+        for (const id of pinnedDoneIds) {
+          await syncDiskPin(id, false)
+        }
         setArchiving(false)
         lastSelectedIdRef.current = null
-        const pinnedDoneIds = doneIds.filter((id) => pinnedBefore.has(id))
         const canUndo = typeof uiWorkspace?.unarchiveSession === 'function' || typeof workspaces?.unarchiveSession === 'function'
         const undoAction = doneIds.length > 0 && canUndo
           ? { label: t('daily.undo'), onClick: () => { void runBatchUnarchive(doneIds, pinnedDoneIds) } }

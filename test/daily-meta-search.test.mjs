@@ -3,7 +3,7 @@
  * detection) and DSH 0.4 native `ctx.sessionSearch` delegation tests.
  */
 
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -28,10 +28,14 @@ eq('foldForSearch length invariant', foldForSearch('İ').length, 1)
 const base = await mkdtemp(join(tmpdir(), 'dsh-meta-search-'))
 const root = join(base, 'sessions')
 const nativePinned = new Set(['s-native'])
+let rejectNativePin = false
 const persistence = { root }
 const registry = {
   get pinnedSessionIds() { return [...nativePinned] },
-  pinSession: async (id) => { nativePinned.add(id) },
+  pinSession: async (id) => {
+    if (rejectNativePin) throw new Error('archived session cannot be pinned')
+    nativePinned.add(id)
+  },
   unpinSession: async (id) => { nativePinned.delete(id) },
 }
 
@@ -77,6 +81,41 @@ eq('meta path under sessionsRoot', sessionMetaPath(ctx), join(root, '.dsh-sessio
   const readAfterUnpin = await readSessionMeta(ctx)
   eq('native unpin reflected in readSessionMeta', readAfterUnpin.sessions['s-1'].pinned, false)
   eq('tags preserved after native unpin', readAfterUnpin.sessions['s-1'].tags, ['Docker', 'Bug'])
+
+  // Native pin refusal throws PIN_SYNC_FAILED and does NOT write pinned:true to disk
+  rejectNativePin = true
+  let pinErrCode = ''
+  try {
+    await writeSessionMeta(ctx, 's-archived', { pinned: true })
+  } catch (err) {
+    pinErrCode = err.code
+  }
+  rejectNativePin = false
+  eq('native pin refusal throws PIN_SYNC_FAILED', pinErrCode, 'PIN_SYNC_FAILED')
+  const onDiskAfterRefusal = JSON.parse(await readFile(sessionMetaPath(ctx), 'utf8'))
+  eq('refused pin is not persisted to metadata file', onDiskAfterRefusal.sessions['s-archived'], undefined)
+}
+
+// 2b. Corrupt .dsh-session-meta.json refuses reads and writes with META_READ_FAILED without overwriting disk data.
+{
+  const corruptRaw = '{corrupt-json-do-not-wipe'
+  await writeFile(sessionMetaPath(ctx), corruptRaw, 'utf8')
+  let readCode = ''
+  try {
+    await readSessionMeta(ctx)
+  } catch (err) {
+    readCode = err.code
+  }
+  eq('corrupt meta file throws META_READ_FAILED on read', readCode, 'META_READ_FAILED')
+
+  let writeCode = ''
+  try {
+    await writeSessionMeta(ctx, 's-2', { note: 'should abort' })
+  } catch (err) {
+    writeCode = err.code
+  }
+  eq('corrupt meta file throws META_READ_FAILED on write', writeCode, 'META_READ_FAILED')
+  eq('corrupt meta file is preserved intact on disk', await readFile(sessionMetaPath(ctx), 'utf8'), corruptRaw)
 }
 
 // 3. Native ctx.sessionSearch: unavailable / disabled degrades cleanly.
