@@ -1,57 +1,51 @@
 /**
- * dsh-session-wipe — browser half.
+ * dsh-better-sessions — browser half.
  *
- * One destructive row in every sidebar session "..." menu and the frame-wide
- * confirmation dialog that row requests.
+ * Mobile-first session manager for DSH 0.4: daily grouping, pins, tags, notes,
+ * native full-text search, Markdown export, batch archive/delete, and fast
+ * two-tap inline permanent deletion.
  *
  * Design notes:
  *  - No `@deepseek-ai/dsh-client-ui-primitives` import. The whole surface is
  *    plain React plus one package-owned <style> element, so a renamed or
  *    removed primitive export cannot break this entry.
- *  - The menu row only raises a request; the dialog lives in `shell.overlay`,
- *    which survives the menu unmounting on select.
- *  - The dialog asks the host for a preview first, so the user sees exactly
- *    what will be removed (path, size, sub-sessions, running work) before
- *    anything is written.
+ *  - Single-session delete previews on the first tap and arms inline inside
+ *    the action menu with a short anti-double-tap cooldown and auto-disarm
+ *    timer, unifying normal, sub-session, and active-work flows without a modal.
+ *  - Batch deletion keeps an explicit preview-backed confirmation sheet.
  *
- * @module dsh-session-wipe/client
+ * @module dsh-better-sessions/client
  */
 
 window.__ModuleLoader__.load({
-  id: 'dsh-session-wipe',
+  id: 'dsh-better-sessions',
   factory(require) {
     const React = require('react')
     const h = React.createElement
 
-    const NS = 'session-wipe'
-    const ROUTE = '/api/session-wipe'
-    const PREFIX = 'dspurge'
+    const NS = 'better-sessions'
+    const ROUTE = '/api/better-sessions'
+    const PREFIX = 'dsbs'
 
     const MESSAGES = {
       en: {
-        'menu.delete': 'Delete permanently…',
-        'dialog.title': 'Delete session permanently?',
-        'dialog.loading': 'Inspecting the session…',
-        'dialog.loadFailed': 'Could not inspect this session: {message}',
-        'dialog.session': 'Session',
-        'dialog.path': 'Log directory',
-        'dialog.size': 'Size on disk',
-        'dialog.subagents': 'Sub-sessions deleted with it',
-        'dialog.noLog': 'No log directory on disk (leftover accounting only)',
-        'dialog.activity': 'Running work',
-        'dialog.resident': 'Still loaded in this DSH process',
+        'menu.delete': 'Delete',
         'dialog.removes': 'Removes: the conversation log, its subagent and side-chat descendants, projection cache, workspace membership, pin/archive state, scheduled reminders bound to this session, and its spill files. Files created in your workspace, shared attachments, and independent forked sessions are kept.',
         'dialog.ack': 'I understand this cannot be undone',
-        'dialog.force': 'Release it from memory first (needed while DSH still holds the session)',
         'dialog.stop': 'Stop its running work, then delete',
         'dialog.cancel': 'Cancel',
-        'dialog.confirm': 'Delete permanently',
-        'dialog.busy': 'Deleting…',
-        'error.SESSION_LOADED': 'DSH still holds this session. Tick “Release it from memory first” and try again.',
+        'inline.checking': 'Checking…',
+        'inline.tapAgain': 'Tap again to delete',
+        'inline.stopAndDelete': 'Stop & delete',
+        'inline.stopsActive': 'Stops running work',
+        'inline.includesDescendants': '+{count} sub-session(s)',
+        'inline.stopsActiveAndDescendants': 'Stops running work · +{count} sub-session(s)',
+        'inline.deleting': 'Deleting…',
+        'error.SESSION_LOADED': 'DSH still holds this session. Retry to release and delete it.',
         'error.SESSION_RELEASE_FAILED': 'The session could not be released. Close its tab and retry, or restart DSH.',
         'error.SESSION_RELEASE_TIMEOUT': 'The session did not release its live holders in time. Retry once it settles.',
         'error.SESSION_BUSY': 'This session is open in another writer. Close it and retry.',
-        'error.SESSION_ACTIVE': 'This session is still running work. Tick “Stop its running work” and try again.',
+        'error.SESSION_ACTIVE': 'This session has work in progress. Tap “Stop & delete” to stop and remove it.',
         'error.SESSION_STILL_ACTIVE': 'Work did not stop in time. Retry once it settles.',
         'error.ACTIVITY_CHECK_FAILED': 'Could not verify whether this session has running work. Nothing was changed.',
         'error.SESSION_PENDING': 'This session still has unmaterialized content. Retry shortly.',
@@ -60,13 +54,13 @@ window.__ModuleLoader__.load({
         'error.DELETE_UNSUPPORTED': 'This DSH storage backend does not support permanent session deletion.',
         'error.DELETE_IN_PROGRESS': 'This session is already being deleted.',
         'error.SESSION_LIST_FAILED': 'The stored session list could not be read. Nothing was changed.',
-        'error.HTTP_404': 'The Session wipe host service is not loaded yet. Restart DSH once to finish activating this plugin.',
+        'error.HTTP_404': 'The Better Sessions host service is not loaded yet. Restart DSH once to finish activating this plugin.',
         'error.META_CONFLICT': 'Session metadata was updated on another device.',
         'toast.deleted': 'Session permanently deleted',
         'toast.cleaned': 'Leftover session records cleared',
         'toast.partial': 'Deleted, but some session data could not be removed. See the host log.',
         'settings.title': 'Display language',
-        'settings.desc': 'Language for the plugin summary, delete menu, confirmation dialog, and notifications.',
+        'settings.desc': 'Language for the Sessions panel, menus, dialogs, and notifications.',
         'settings.auto': 'Auto (DSH)',
         'settings.saved': 'Language saved',
         'settings.saveFailed': 'Could not save language: {message}',
@@ -78,13 +72,13 @@ window.__ModuleLoader__.load({
         'settings.sidebarSaveFailed': 'Could not update sidebar: {message}',
         'settings.aboutTitle': 'About this plugin',
         'settings.useLabel': 'How to use',
-        'settings.use': 'Open any session’s “…” menu in the sidebar and choose “Delete permanently…”. Review the preview, confirm, and delete.',
+        'settings.use': 'Open any session’s “…” menu in the sidebar and tap “Delete” twice to permanently remove it. Use “Select” for batch archive or deletion.',
         'settings.removesLabel': 'Removes',
         'settings.removes': 'Conversation log, subagent and side-chat descendants, projection cache, workspace membership, pin/archive state, scheduled reminders bound to the session, and spill files.',
         'settings.keepsLabel': 'Keeps',
         'settings.keeps': 'Files created in your workspace, shared attachments, and independent forked or rewound sessions.',
         'settings.noteLabel': 'Safety',
-        'settings.note': 'No undo. A loaded session requires ticking “Release it from memory first”; running work requires ticking “Stop its running work”.',
+        'settings.note': 'Permanent deletion cannot be undone. Active sessions display a “Stop & delete” prompt before stopping running work.',
         'menu.deleteAll': 'Delete all sessions…',
         'batch.title': 'Delete all sessions permanently?',
         'batch.count': '{count} sessions in “{name}”',
@@ -189,29 +183,23 @@ window.__ModuleLoader__.load({
         'daily.retry': 'Retry',
       },
       zh: {
-        'menu.delete': '彻底删除…',
-        'dialog.title': '彻底删除会话？',
-        'dialog.loading': '正在检查会话…',
-        'dialog.loadFailed': '无法检查该会话：{message}',
-        'dialog.session': '会话',
-        'dialog.path': '日志目录',
-        'dialog.size': '占用空间',
-        'dialog.subagents': '同时删除的子会话',
-        'dialog.noLog': '磁盘上没有日志目录（仅清理残留记账）',
-        'dialog.activity': '正在运行的工作',
-        'dialog.resident': '仍驻留在当前 DSH 进程中',
+        'menu.delete': '删除',
         'dialog.removes': '将删除：会话日志、其子代理与侧边对话、投影缓存、工作区归属、置顶/归档状态、绑定到该会话的定时提醒及其溢出文件。工作区里生成的文件、共享附件以及独立的分支会话会保留。',
         'dialog.ack': '我已了解此操作不可恢复',
-        'dialog.force': '先从内存中释放（DSH 仍持有该会话时需要）',
         'dialog.stop': '先停止其正在运行的工作，再删除',
         'dialog.cancel': '取消',
-        'dialog.confirm': '彻底删除',
-        'dialog.busy': '正在删除…',
-        'error.SESSION_LOADED': 'DSH 仍持有该会话。请勾选「先从内存中释放」后重试。',
+        'inline.checking': '正在检查…',
+        'inline.tapAgain': '再次点击以删除',
+        'inline.stopAndDelete': '停止并删除',
+        'inline.stopsActive': '将先停止运行中任务',
+        'inline.includesDescendants': '+{count} 个关联子会话',
+        'inline.stopsActiveAndDescendants': '停止运行中任务 · +{count} 个子会话',
+        'inline.deleting': '正在删除…',
+        'error.SESSION_LOADED': 'DSH 仍持有该会话，请重试以释放并删除。',
         'error.SESSION_RELEASE_FAILED': '无法释放该会话。请关闭其标签页后重试，或重启 DSH。',
         'error.SESSION_RELEASE_TIMEOUT': '会话未能在限定时间内释放持有者，请稍后重试。',
         'error.SESSION_BUSY': '该会话正被其他写入方占用，请关闭后重试。',
-        'error.SESSION_ACTIVE': '该会话仍有正在运行的工作。请勾选「先停止其正在运行的工作」后重试。',
+        'error.SESSION_ACTIVE': '该会话仍有正在运行的工作，请再次点击「停止并删除」确认。',
         'error.SESSION_STILL_ACTIVE': '工作未在预期时间内停止，请稍后重试。',
         'error.ACTIVITY_CHECK_FAILED': '无法确认该会话是否有正在运行的工作，未做任何更改。',
         'error.SESSION_PENDING': '该会话还有未落盘的内容，请稍后重试。',
@@ -220,13 +208,13 @@ window.__ModuleLoader__.load({
         'error.DELETE_UNSUPPORTED': '当前 DSH 存储后端不支持永久删除会话。',
         'error.DELETE_IN_PROGRESS': '该会话正在被删除中。',
         'error.SESSION_LIST_FAILED': '无法读取已存储的会话列表，未做任何更改。',
-        'error.HTTP_404': 'Session wipe 的宿主服务尚未加载。请重启一次 DSH 以完成启用。',
+        'error.HTTP_404': 'Better Sessions 的宿主服务尚未加载。请重启一次 DSH 以完成启用。',
         'error.META_CONFLICT': '该会话的元数据已在其他设备上更新。',
         'toast.deleted': '已彻底删除会话',
         'toast.cleaned': '已清理残留的会话记录',
         'toast.partial': '已删除，但部分会话数据未能移除，详情见宿主日志。',
         'settings.title': '显示语言',
-        'settings.desc': '用于插件说明、删除菜单、确认弹窗和通知的显示语言。',
+        'settings.desc': '用于会话面板、菜单、弹窗和通知的显示语言。',
         'settings.auto': '自动（跟随 DSH）',
         'settings.saved': '语言已保存',
         'settings.saveFailed': '无法保存语言：{message}',
@@ -238,13 +226,13 @@ window.__ModuleLoader__.load({
         'settings.sidebarSaveFailed': '无法更新侧边栏：{message}',
         'settings.aboutTitle': '插件说明',
         'settings.useLabel': '使用方法',
-        'settings.use': '在侧边栏中打开任意会话的「…」菜单并选择「彻底删除…」，查看预览并确认后删除。',
+        'settings.use': '在侧边栏中打开任意会话的「…」菜单并连续点击两次「删除」即可永久删除；点击「选择」可批量归档或删除。',
         'settings.removesLabel': '会删除',
         'settings.removes': '会话日志、子代理与侧边对话、投影缓存、工作区归属、置顶/归档状态、绑定的定时提醒和溢出文件。',
         'settings.keepsLabel': '会保留',
         'settings.keeps': '会话在工作区里生成的文件、共享附件，以及独立的分支（fork）或回溯会话。',
         'settings.noteLabel': '安全提示',
-        'settings.note': '操作不可撤销。仍驻留内存的会话需勾选「先从内存中释放」；正在运行的工作需勾选「先停止其正在运行的工作」。',
+        'settings.note': '永久删除不可撤销。正在运行的会话会先显示「停止并删除」二次确认。',
         'menu.deleteAll': '彻底删除所有会话…',
         'batch.title': '彻底删除所有会话？',
         'batch.count': '「{name}」中的 {count} 个会话',
@@ -349,29 +337,23 @@ window.__ModuleLoader__.load({
         'daily.retry': '重试',
       },
       tr: {
-        'menu.delete': 'Kalıcı olarak sil…',
-        'dialog.title': 'Oturum kalıcı olarak silinsin mi?',
-        'dialog.loading': 'Oturum inceleniyor…',
-        'dialog.loadFailed': 'Oturum incelenemedi: {message}',
-        'dialog.session': 'Oturum',
-        'dialog.path': 'Log dizini',
-        'dialog.size': 'Diskteki boyut',
-        'dialog.subagents': 'Birlikte silinecek alt oturum',
-        'dialog.noLog': 'Diskte log dizini yok (yalnızca artık kayıtlar temizlenir)',
-        'dialog.activity': 'Çalışan iş',
-        'dialog.resident': 'Hâlâ bu DSH sürecinde yüklü',
+        'menu.delete': 'Sil',
         'dialog.removes': 'Silinecekler: konuşma logu, subagent ve yan sohbet alt oturumları, projeksiyon önbelleği, çalışma alanı üyeliği, sabitle/arşiv durumu, bu oturuma bağlı zamanlanmış hatırlatmalar ve taşma dosyaları. Çalışma alanında oluşturulan dosyalar, paylaşılan ekler ve bağımsız fork oturumları korunur.',
         'dialog.ack': 'Bunun geri alınamayacağını anladım',
-        'dialog.force': 'Önce bellekten serbest bırak (DSH oturumu hâlâ tutuyorsa gerekir)',
         'dialog.stop': 'Çalışan işini durdur, sonra sil',
         'dialog.cancel': 'Vazgeç',
-        'dialog.confirm': 'Kalıcı olarak sil',
-        'dialog.busy': 'Siliniyor…',
-        'error.SESSION_LOADED': 'DSH bu oturumu hâlâ tutuyor. “Önce bellekten serbest bırak” seçeneğini işaretleyip tekrar dene.',
+        'inline.checking': 'Kontrol ediliyor…',
+        'inline.tapAgain': 'Silmek için tekrar dokun',
+        'inline.stopAndDelete': 'Durdur ve sil',
+        'inline.stopsActive': 'Çalışan iş durdurulur',
+        'inline.includesDescendants': '+{count} alt oturum',
+        'inline.stopsActiveAndDescendants': 'Çalışan iş durdurulur · +{count} alt oturum',
+        'inline.deleting': 'Siliniyor…',
+        'error.SESSION_LOADED': 'DSH bu oturumu hâlâ tutuyor. Serbest bırakıp silmek için tekrar dene.',
         'error.SESSION_RELEASE_FAILED': 'Oturum serbest bırakılamadı. Sekmesini kapatıp tekrar dene veya DSH’yi yeniden başlat.',
         'error.SESSION_RELEASE_TIMEOUT': 'Oturum zamanında serbest bırakılamadı. Oturduktan sonra tekrar dene.',
         'error.SESSION_BUSY': 'Bu oturum başka bir yazıcı tarafından kullanılıyor. Kapatıp tekrar dene.',
-        'error.SESSION_ACTIVE': 'Bu oturumda hâlâ çalışan iş var. “Çalışan işini durdur” seçeneğini işaretleyip tekrar dene.',
+        'error.SESSION_ACTIVE': 'Bu oturumda hâlâ çalışan iş var. Durdurup silmek için “Durdur ve sil”e dokun.',
         'error.SESSION_STILL_ACTIVE': 'İş zamanında durmadı. Oturduktan sonra tekrar dene.',
         'error.ACTIVITY_CHECK_FAILED': 'Bu oturumda çalışan iş olup olmadığı doğrulanamadı. Hiçbir şey değiştirilmedi.',
         'error.SESSION_PENDING': 'Bu oturumun henüz diske yazılmamış içeriği var. Kısa süre sonra tekrar dene.',
@@ -380,13 +362,13 @@ window.__ModuleLoader__.load({
         'error.DELETE_UNSUPPORTED': 'Bu DSH depolama arka ucu kalıcı oturum silmeyi desteklemiyor.',
         'error.DELETE_IN_PROGRESS': 'Bu oturum zaten siliniyor.',
         'error.SESSION_LIST_FAILED': 'Saklanan oturum listesi okunamadı. Hiçbir şey değiştirilmedi.',
-        'error.HTTP_404': 'Session wipe eklentisinin host tarafı henüz yüklenmedi. Kurulumu tamamlamak için DSH’yi bir kez yeniden başlat.',
+        'error.HTTP_404': 'Better Sessions eklentisinin host tarafı henüz yüklenmedi. Kurulumu tamamlamak için DSH’yi bir kez yeniden başlat.',
         'error.META_CONFLICT': 'Oturum bilgileri başka bir cihazda güncellendi.',
         'toast.deleted': 'Oturum kalıcı olarak silindi',
         'toast.cleaned': 'Kalan oturum kayıtları temizlendi',
         'toast.partial': 'Silindi, ancak bazı oturum verileri kaldırılamadı. Host log’una bak.',
         'settings.title': 'Görüntüleme dili',
-        'settings.desc': 'Eklenti açıklaması, silme menüsü, onay penceresi ve bildirimler için kullanılacak dil.',
+        'settings.desc': 'Oturumlar paneli, menüler, onaylar ve bildirimler için kullanılacak dil.',
         'settings.auto': 'Otomatik (DSH)',
         'settings.saved': 'Dil kaydedildi',
         'settings.saveFailed': 'Dil kaydedilemedi: {message}',
@@ -398,13 +380,13 @@ window.__ModuleLoader__.load({
         'settings.sidebarSaveFailed': 'Kenar çubuğu güncellenemedi: {message}',
         'settings.aboutTitle': 'Eklenti hakkında',
         'settings.useLabel': 'Nasıl kullanılır',
-        'settings.use': 'Kenar çubuğunda herhangi bir oturumun “…” menüsünü açıp “Kalıcı olarak sil…” seçeneğini seç. Önizlemeyi kontrol edip onay kutusunu işaretleyerek sil.',
+        'settings.use': 'Kenar çubuğunda herhangi bir oturumun “…” menüsünü açıp “Sil” satırına iki kez dokunarak kalıcı silebilir, “Seç” ile toplu arşiv veya silme yapabilirsin.',
         'settings.removesLabel': 'Silinenler',
         'settings.removes': 'Konuşma logu, subagent ve yan sohbet alt oturumları, projeksiyon önbelleği, çalışma alanı üyeliği, sabitle/arşiv durumu, oturuma bağlı zamanlanmış hatırlatmalar ve taşma dosyaları.',
         'settings.keepsLabel': 'Korunanlar',
         'settings.keeps': 'Çalışma alanında oluşturulan proje dosyaları, paylaşılan ekler ve bağımsız fork / rewind oturumları.',
         'settings.noteLabel': 'Güvenlik',
-        'settings.note': 'Geri alınamaz. Bellekte açık olan oturum için “Önce bellekten serbest bırak”, çalışan işi varsa “Çalışan işini durdur” seçeneği gerekir.',
+        'settings.note': 'Kalıcı silme geri alınamaz. Çalışan işi olan oturumlarda durdurmadan önce “Durdur ve sil” uyarısı görünür.',
         'menu.deleteAll': 'Tüm oturumları kalıcı sil…',
         'batch.title': 'Tüm oturumlar kalıcı olarak silinsin mi?',
         'batch.count': '“{name}” içindeki {count} oturum',
@@ -570,22 +552,6 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /** Human-readable byte size. */
-    function formatSize(bytes) {
-      if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes <= 0) return '0 KB'
-      const kb = bytes / 1024
-      if (kb < 1024) return `${kb.toFixed(1)} KB`
-      return `${(kb / 1024).toFixed(1)} MB`
-    }
-
-    /** A path shown with the home directory abbreviated. */
-    function abbreviate(path) {
-      return String(path ?? '')
-        .replace(/^(?:\/Users|\/home)\/[^/]+\//, '~/')
-        .replace(/^\/root\//, '~/')
-        .replace(/^([A-Za-z]:\\Users)\\[^\\]+\\/, '~\\')
-    }
-
     /** Trash glyph, drawn here so no icon export can disappear. */
     function TrashIcon({ size = 14 }) {
       return h('svg', {
@@ -598,6 +564,36 @@ window.__ModuleLoader__.load({
       h('path', {
         d: 'M3.9 5.9h8.2l-.6 7.1a1.7 1.7 0 0 1-1.7 1.6H6.2a1.7 1.7 0 0 1-1.7-1.6l-.6-7.1Zm2.6 1.7v4.7h1.2V7.6H6.5Zm2.9 0v4.7h1.2V7.6H9.4Z',
         fill: 'currentColor',
+      }))
+    }
+
+    /** Compact warning triangle glyph for active-session inline delete confirmation. */
+    function WarnIcon({ size = 14 }) {
+      return h('svg', {
+        viewBox: '0 0 16 16', width: size, height: size, 'aria-hidden': true, style: { flex: 'none' },
+      },
+      h('path', {
+        d: 'M7.15 2.45a.98.98 0 0 1 1.7 0l5.45 9.65A.98.98 0 0 1 13.45 13.6H2.55a.98.98 0 0 1-.85-1.5l5.45-9.65Z',
+        fill: 'none',
+        stroke: 'currentColor',
+        strokeWidth: 1.5,
+        strokeLinejoin: 'round',
+      }),
+      h('path', { d: 'M8 6.1v3.4', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' }),
+      h('circle', { cx: 8, cy: 11.4, r: 0.85, fill: 'currentColor' }))
+    }
+
+    /** Compact X glyph for cancelling an armed inline delete. */
+    function CloseMiniIcon({ size = 13 }) {
+      return h('svg', {
+        viewBox: '0 0 16 16', width: size, height: size, 'aria-hidden': true, style: { flex: 'none' },
+      },
+      h('path', {
+        d: 'M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6',
+        fill: 'none',
+        stroke: 'currentColor',
+        strokeWidth: 1.7,
+        strokeLinecap: 'round',
       }))
     }
 
@@ -765,6 +761,20 @@ window.__ModuleLoader__.load({
 .${PREFIX}-sheet-commit{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:36px;margin-top:8px;padding:0 12px;border:0;border-radius:8px;background:var(--dsw-alias-interactive-bg-primary,#1266ab);color:var(--dsw-alias-label-on-primary,#fff);font:inherit;font-size:13px;font-weight:550;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .${PREFIX}-sheet-commit:disabled{opacity:.45;cursor:default}
 .${PREFIX}-sheet-commit-danger{background:var(--dsw-alias-state-error-primary,var(--dsw-alias-status-danger-fg,#d92d20))}
+@keyframes ${PREFIX}-countdown{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+.${PREFIX}-inline-del-armed{position:relative;overflow:hidden;border-radius:8px;border:.5px solid var(--dsw-alias-state-error-primary,var(--dsw-alias-status-danger-fg,#e5484d));background:var(--dsw-alias-status-danger-bg,rgba(229,72,77,.14))}
+.${PREFIX}-inline-del-active{border-color:var(--dsw-alias-state-warn-primary,#f59e0b);background:rgba(245,158,11,.14)}
+.${PREFIX}-inline-del-row{display:flex;align-items:stretch;width:100%}
+.${PREFIX}-inline-del-confirm{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:8px;min-height:34px;padding:5px 8px 6px 10px;border:0;background:transparent;color:var(--dsw-alias-state-error-primary,var(--dsw-alias-status-danger-fg,#e5484d));font:inherit;font-size:12.5px;line-height:17px;font-weight:600;text-align:left;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:opacity .15s ease}
+.${PREFIX}-inline-del-confirm[data-cooldown="true"]{opacity:.55;cursor:default}
+.${PREFIX}-inline-del-text{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px}
+.${PREFIX}-inline-del-main{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.${PREFIX}-inline-del-sub{font-size:11px;line-height:14px;font-weight:450;color:var(--dsw-alias-label-secondary,#8e8e93);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.${PREFIX}-inline-del-active .${PREFIX}-inline-del-sub{color:var(--dsw-alias-state-warn-primary,#d97706)}
+.${PREFIX}-inline-del-cancel{flex:none;display:inline-flex;align-items:center;justify-content:center;width:30px;padding:0;border:0;border-left:.5px solid rgba(229,72,77,.28);background:transparent;color:var(--dsw-alias-label-secondary,#8e8e93);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.${PREFIX}-inline-del-active .${PREFIX}-inline-del-cancel{border-left-color:rgba(245,158,11,.3)}
+.${PREFIX}-inline-del-bar{height:2px;width:100%;background:var(--dsw-alias-state-error-primary,var(--dsw-alias-status-danger-fg,#e5484d));transform-origin:left center;animation:${PREFIX}-countdown 4.5s linear forwards}
+.${PREFIX}-inline-del-active .${PREFIX}-inline-del-bar{background:var(--dsw-alias-state-warn-primary,#f59e0b);animation-duration:6s}
 @media (hover: hover){
 .${PREFIX}-daily-master-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.12))}
 .${PREFIX}-daily-action-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.12))}
@@ -779,6 +789,8 @@ window.__ModuleLoader__.load({
 .${PREFIX}-daily-more-btn:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.14));color:var(--dsw-alias-label-primary,inherit)}
 .${PREFIX}-sheet-choice:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.12))}
 .${PREFIX}-sheet-commit:hover:not(:disabled){opacity:.9}
+.${PREFIX}-inline-del-confirm:hover:not([data-cooldown="true"]){background:rgba(229,72,77,.1)}
+.${PREFIX}-inline-del-cancel:hover{color:var(--dsw-alias-label-primary,inherit);background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.12))}
 }
 @media (pointer: coarse){
 .${PREFIX}-daily-master-btn{min-height:32px;padding:0 5px}
@@ -793,11 +805,11 @@ window.__ModuleLoader__.load({
 .${PREFIX}-daily-open{min-height:34px;padding:4px 6px 4px 10px}
 .${PREFIX}-daily-more-btn{width:34px;height:34px}
 .${PREFIX}-sheet-input,.${PREFIX}-sheet-textarea{font-size:16px}
+.${PREFIX}-inline-del-cancel{width:34px}
 }
 `
 
-    /** One pending purge request: `{sessionId, displayTitle, seq}` or null. */
-    let requestStore = createStore(null)
+    /** One pending workspace-level batch purge request or null. */
     let batchRequestStore = createStore(null)
     /** Persisted left-sidebar view mode: `'native' | 'daily'`. */
     let sidebarModeStore = createStore('daily')
@@ -810,7 +822,7 @@ window.__ModuleLoader__.load({
     /** Shared session metadata store (`{ [sessionId]: { pinned, tags, note, updatedAt? } }`). */
     let metaStore = createStore({})
     let metaLoaded = false
-    const META_CHANNEL_NAME = 'dsh-session-wipe:meta'
+    const META_CHANNEL_NAME = 'dsh-better-sessions:meta'
     let metaChannel = null
 
     /** Broadcast a metadata mutation to other open browser tabs (zero-dep BroadcastChannel). */
@@ -940,14 +952,263 @@ window.__ModuleLoader__.load({
       return payload.data
     }
 
-    /** One same-origin call to the session-wipe route. */
+    /** One same-origin call to the better-sessions route. */
     function call(body) {
       return post(ROUTE, body)
     }
 
+    const INLINE_COOLDOWN_MS = 350
+    const INLINE_ACTIVE_COOLDOWN_MS = 700
+    const INLINE_DISARM_MS = 4500
+    const INLINE_ACTIVE_DISARM_MS = 6000
+
     /**
-     * Sidebar row action. Only raises the request; the overlay owns the dialog.
-     * @param {{sessionId: string, displayTitle?: string, useMenuOpenState: Function, requestPurge: Function, t?: Function}} props
+     * Unified two-tap inline permanent-delete state machine shared by the
+     * Daily popover menu and DSH's native sidebar row menu.
+     *
+     * Tap 1 previews the session (`subagentWithParent` / `pending` refuse
+     * immediately via toast; otherwise arms in place with a short anti-double-tap
+     * cooldown and auto-disarm timer). Tap 2 deletes with `force: true` and,
+     * when active work was detected, `stopActivity: true`.
+     */
+    function useInlineDelete({ sessionId, seat, sessions, clearIfOpen, onCloseMenu }) {
+      const [state, setState] = React.useState({
+        phase: 'idle',
+        active: false,
+        descendantsCount: 0,
+        cooldown: false,
+        armSeq: 0,
+      })
+      const timersRef = React.useRef({ cooldown: null, disarm: null })
+      const reqSeqRef = React.useRef(0)
+      const mountedRef = React.useRef(true)
+
+      const clearTimers = () => {
+        if (timersRef.current.cooldown !== null) {
+          clearTimeout(timersRef.current.cooldown)
+          timersRef.current.cooldown = null
+        }
+        if (timersRef.current.disarm !== null) {
+          clearTimeout(timersRef.current.disarm)
+          timersRef.current.disarm = null
+        }
+      }
+
+      const reset = () => {
+        clearTimers()
+        reqSeqRef.current += 1
+        setState({ phase: 'idle', active: false, descendantsCount: 0, cooldown: false, armSeq: 0 })
+      }
+
+      React.useEffect(() => {
+        mountedRef.current = true
+        return () => {
+          mountedRef.current = false
+          clearTimers()
+        }
+      }, [])
+
+      React.useEffect(() => {
+        reset()
+      }, [sessionId])
+
+      const armWith = (isActive, descendantsCount) => {
+        clearTimers()
+        const cooldownMs = isActive ? INLINE_ACTIVE_COOLDOWN_MS : INLINE_COOLDOWN_MS
+        const disarmMs = isActive ? INLINE_ACTIVE_DISARM_MS : INLINE_DISARM_MS
+        setState((prev) => ({
+          phase: 'armed',
+          active: isActive,
+          descendantsCount,
+          cooldown: true,
+          armSeq: prev.armSeq + 1,
+        }))
+        timersRef.current.cooldown = setTimeout(() => {
+          timersRef.current.cooldown = null
+          if (!mountedRef.current) return
+          setState((prev) => (prev.phase === 'armed' ? { ...prev, cooldown: false } : prev))
+        }, cooldownMs)
+        timersRef.current.disarm = setTimeout(() => {
+          timersRef.current.disarm = null
+          if (!mountedRef.current) return
+          setState({ phase: 'idle', active: false, descendantsCount: 0, cooldown: false, armSeq: 0 })
+        }, disarmMs)
+      }
+
+      const onArm = (event) => {
+        event?.stopPropagation?.()
+        if (!sessionId || state.phase !== 'idle') return
+        const seq = ++reqSeqRef.current
+        setState({ phase: 'checking', active: false, descendantsCount: 0, cooldown: false, armSeq: 0 })
+        call({ action: 'preview', sessionId })
+          .then((plan) => {
+            if (!mountedRef.current || reqSeqRef.current !== seq) return
+            if (plan?.subagentWithParent) {
+              reset()
+              onCloseMenu?.()
+              showToast(translate(seat, 'error.SUBAGENT_DELETE_FORBIDDEN'))
+              return
+            }
+            if (plan?.pending === true) {
+              reset()
+              onCloseMenu?.()
+              showToast(translate(seat, 'error.SESSION_PENDING'))
+              return
+            }
+            const isActive = plan?.active === true || plan?.needsStop === true
+            const descendantsCount = Array.isArray(plan?.descendants) ? plan.descendants.length : 0
+            armWith(isActive, descendantsCount)
+          })
+          .catch((reason) => {
+            if (!mountedRef.current || reqSeqRef.current !== seq) return
+            reset()
+            onCloseMenu?.()
+            const code = reason?.code
+            const known = typeof code === 'string' && MESSAGES.en[`error.${code}`] !== undefined
+            showToast(known ? translate(seat, `error.${code}`) : (reason?.message ?? String(reason)))
+          })
+      }
+
+      const onConfirm = (event) => {
+        event?.stopPropagation?.()
+        if (!sessionId || state.phase !== 'armed' || state.cooldown) return
+        clearTimers()
+        const seq = ++reqSeqRef.current
+        const wasActive = state.active
+        const prevDescendants = state.descendantsCount
+        setState((prev) => ({ ...prev, phase: 'deleting' }))
+        call({ action: 'delete', sessionId, confirm: true, force: true, stopActivity: wasActive })
+          .then((report) => {
+            if (!mountedRef.current || reqSeqRef.current !== seq) return
+            reset()
+            onCloseMenu?.()
+            const removedIds = new Set([
+              ...(Array.isArray(report?.deleted) ? report.deleted : []),
+              ...(Array.isArray(report?.cleaned) ? report.cleaned : []),
+            ])
+            if (removedIds.size > 0) {
+              clearIfOpen?.(removedIds)
+              pruneLocalMeta(removedIds)
+            }
+            try {
+              sessions?.refresh?.()
+            } catch {
+              // The Host already committed; a failed refresh is not a failed delete.
+            }
+            const partial = report?.partial === true
+            const cleanedOnly = Array.isArray(report?.deleted) && report.deleted.length === 0
+            showToast(translate(seat, partial ? 'toast.partial' : cleanedOnly ? 'toast.cleaned' : 'toast.deleted'))
+          })
+          .catch((reason) => {
+            if (!mountedRef.current || reqSeqRef.current !== seq) return
+            const code = reason?.code
+            if (code === 'SESSION_ACTIVE') {
+              // A turn started between preview and confirm: re-arm inline as active.
+              armWith(true, prevDescendants)
+              showToast(translate(seat, 'error.SESSION_ACTIVE'))
+              return
+            }
+            reset()
+            onCloseMenu?.()
+            const known = typeof code === 'string' && MESSAGES.en[`error.${code}`] !== undefined
+            showToast(known ? translate(seat, `error.${code}`) : (reason?.message ?? String(reason)))
+          })
+      }
+
+      const onCancel = (event) => {
+        event?.stopPropagation?.()
+        reset()
+      }
+
+      return { state, onArm, onConfirm, onCancel, reset }
+    }
+
+    /** Pure renderer for the unified two-tap inline delete row. */
+    function renderInlineDeleteRow({ state, seat, variant = 'daily', icon, onArm, onConfirm, onCancel }) {
+      const idleClass = variant === 'native'
+        ? `${PREFIX}-item`
+        : `${PREFIX}-sheet-choice ${PREFIX}-sheet-choice-danger`
+      const trashNode = icon ?? h(TrashIcon, { size: variant === 'native' ? 14 : 16 })
+
+      if (state.phase === 'checking') {
+        return h('button', {
+          type: 'button',
+          role: 'menuitem',
+          className: idleClass,
+          disabled: true,
+        },
+          trashNode,
+          h('span', { className: variant === 'native' ? `${PREFIX}-item-label` : undefined }, translate(seat, 'inline.checking')))
+      }
+
+      if (state.phase === 'deleting') {
+        return h('button', {
+          type: 'button',
+          role: 'menuitem',
+          className: idleClass,
+          disabled: true,
+        },
+          trashNode,
+          h('span', { className: variant === 'native' ? `${PREFIX}-item-label` : undefined }, translate(seat, 'inline.deleting')))
+      }
+
+      if (state.phase === 'armed') {
+        const mainText = state.active
+          ? translate(seat, 'inline.stopAndDelete')
+          : translate(seat, 'inline.tapAgain')
+        let subText = null
+        if (state.active && state.descendantsCount > 0) {
+          subText = translate(seat, 'inline.stopsActiveAndDescendants', { count: state.descendantsCount })
+        } else if (state.active) {
+          subText = translate(seat, 'inline.stopsActive')
+        } else if (state.descendantsCount > 0) {
+          subText = translate(seat, 'inline.includesDescendants', { count: state.descendantsCount })
+        }
+        return h('div', {
+          className: `${PREFIX}-inline-del-armed${state.active ? ` ${PREFIX}-inline-del-active` : ''}`,
+          role: 'group',
+          'aria-label': mainText,
+        },
+          h('div', { className: `${PREFIX}-inline-del-row` },
+            h('button', {
+              type: 'button',
+              role: 'menuitem',
+              className: `${PREFIX}-inline-del-confirm`,
+              'data-cooldown': state.cooldown ? 'true' : 'false',
+              'aria-disabled': state.cooldown ? 'true' : undefined,
+              onClick: onConfirm,
+            },
+              state.active ? h(WarnIcon, { size: 15 }) : trashNode,
+              h('span', { className: `${PREFIX}-inline-del-text` },
+                h('span', { className: `${PREFIX}-inline-del-main` }, mainText),
+                subText !== null ? h('span', { className: `${PREFIX}-inline-del-sub` }, subText) : null)),
+            h('button', {
+              type: 'button',
+              className: `${PREFIX}-inline-del-cancel`,
+              'aria-label': translate(seat, 'dialog.cancel'),
+              title: translate(seat, 'dialog.cancel'),
+              onClick: onCancel,
+            }, h(CloseMiniIcon, { size: 13 }))),
+          h('div', {
+            key: `bar-${state.armSeq}`,
+            className: `${PREFIX}-inline-del-bar`,
+            'aria-hidden': true,
+          }))
+      }
+
+      return h('button', {
+        type: 'button',
+        role: 'menuitem',
+        className: idleClass,
+        onClick: onArm,
+      },
+        trashNode,
+        h('span', { className: variant === 'native' ? `${PREFIX}-item-label` : undefined }, translate(seat, 'menu.delete')))
+    }
+
+    /**
+     * Native sidebar row action using the same two-tap inline delete flow.
+     * @param {{sessionId: string, useMenuOpenState: Function, sessions?: object, clearIfOpen?: Function, t?: Function}} props
      */
     function PurgeMenuItem(props) {
       React.useSyncExternalStore(
@@ -955,240 +1216,21 @@ window.__ModuleLoader__.load({
         () => languageStore.getSnapshot(),
       )
       const [, setMenuOpen] = props.useMenuOpenState()
-      const label = translate(props.t, 'menu.delete')
-      return h('button', {
-        type: 'button',
-        role: 'menuitem',
-        className: `${PREFIX}-item`,
-        onClick: () => {
-          setMenuOpen(false)
-          props.requestPurge(props.sessionId, props.displayTitle ?? '')
-        },
-      },
-        h(TrashIcon, { size: 14 }),
-        h('span', { className: `${PREFIX}-item-label` }, label))
-    }
-
-    /** The frame-wide dialog; renders nothing while no request is pending. */
-    function PurgeDialog(props) {
-      React.useSyncExternalStore(
-        (notify) => languageStore.subscribe(notify),
-        () => languageStore.getSnapshot(),
-      )
-      const request = React.useSyncExternalStore(
-        (notify) => requestStore.subscribe(notify),
-        () => requestStore.getSnapshot(),
-      )
-      const [plan, setPlan] = React.useState(null)
-      const [loading, setLoading] = React.useState(false)
-      const [loadError, setLoadError] = React.useState(null)
-      const [acknowledged, setAcknowledged] = React.useState(false)
-      const [force, setForce] = React.useState(false)
-      const [stop, setStop] = React.useState(false)
-      const [busy, setBusy] = React.useState(false)
-      const [error, setError] = React.useState(null)
-
-      const sessionId = request?.sessionId ?? null
-
-      React.useEffect(() => {
-        if (sessionId === null) return undefined
-        let cancelled = false
-        setPlan(null)
-        setLoadError(null)
-        setError(null)
-        setAcknowledged(false)
-        setForce(false)
-        setStop(false)
-        setBusy(false)
-        setLoading(true)
-        call({ action: 'preview', sessionId })
-          .then((value) => {
-            if (cancelled) return
-            setPlan(value)
-            // Pre-arm the switches the host already knows it needs, so the
-            // first confirm does not have to fail once to teach the dialog.
-            setForce(value?.needsRelease === true)
-            setStop(value?.needsStop === true)
-          })
-          .catch((reason) => {
-            if (cancelled) return
-            const code = reason?.code
-            const known = typeof code === 'string' && MESSAGES.en[`error.${code}`] !== undefined
-            setLoadError(known ? translate(props.t, `error.${code}`) : (reason?.message ?? String(reason)))
-          })
-          .finally(() => {
-            if (!cancelled) setLoading(false)
-          })
-        return () => { cancelled = true }
-      }, [sessionId])
-
-      // Escape closes the dialog unless a delete is already in flight. The
-      // overlay stays mounted with no request, so bail out before attaching
-      // a listener that would swallow every Escape in the app.
-      React.useEffect(() => {
-        if (sessionId === null || typeof window === 'undefined') return undefined
-        const onKey = (event) => {
-          if (event.key !== 'Escape' || busy) return
-          requestStore.set(null)
-        }
-        window.addEventListener('keydown', onKey)
-        return () => window.removeEventListener('keydown', onKey)
-      }, [sessionId, busy])
-
-      if (sessionId === null) return null
-
-      const t = props.t
-      const title = request.displayTitle || plan?.sessionId || sessionId
-      const close = () => {
-        if (busy) return
-        requestStore.set(null)
-      }
-
-      const confirm = () => {
-        if (busy || !acknowledged) return
-        setBusy(true)
-        setError(null)
-        call({ action: 'delete', sessionId, confirm: true, force, stopActivity: stop })
-          .then((report) => {
-            requestStore.set(null)
-            const removedIds = new Set([
-              ...(Array.isArray(report?.deleted) ? report.deleted : []),
-              ...(Array.isArray(report?.cleaned) ? report.cleaned : []),
-            ])
-            if (removedIds.size > 0) {
-              props.clearIfOpen?.(removedIds)
-              pruneLocalMeta(removedIds)
-            }
-            // The Host already emits `api-session/removed` for every id it
-            // touched, and the session controller forwards that into
-            // `sessions.handleSessionRemoved`; replaying it here would apply the
-            // same removal twice. A baseline refresh is the only step left, and
-            // it also covers a composition without the remote layer.
-            try {
-              props.sessions?.refresh?.()
-            } catch {
-              // The Host already committed; a failed refresh is not a failed delete.
-            }
-            const partial = report?.partial === true
-            const cleanedOnly = Array.isArray(report?.deleted) && report.deleted.length === 0
-            showToast(translate(t, partial ? 'toast.partial' : cleanedOnly ? 'toast.cleaned' : 'toast.deleted'))
-          })
-          .catch((reason) => {
-            setBusy(false)
-            const code = reason?.code
-            const known = typeof code === 'string' ? MESSAGES.en[`error.${code}`] : undefined
-            if (known !== undefined) {
-              setError(translate(t, `error.${code}`))
-              // The refusal itself is the moment the matching switch helps.
-              if (code === 'SESSION_LOADED') setForce(true)
-              if (code === 'SESSION_ACTIVE') setStop(true)
-            } else {
-              setError(reason?.message ?? String(reason))
-            }
-          })
-      }
-
-      const facts = []
-      if (plan !== null) {
-        facts.push([translate(t, 'dialog.session'), `${title} · ${sessionId}`])
-        if (plan.targets?.[0]?.directory) {
-          facts.push([translate(t, 'dialog.path'), abbreviate(plan.targets[0].directory)])
-        } else {
-          facts.push([translate(t, 'dialog.path'), translate(t, 'dialog.noLog')])
-        }
-        facts.push([translate(t, 'dialog.size'), formatSize(plan.sizeBytes)])
-        if (Array.isArray(plan.descendants) && plan.descendants.length > 0) {
-          facts.push([translate(t, 'dialog.subagents'), `${plan.descendants.length} · ${plan.descendants.join(', ')}`])
-        }
-        if (plan.active && Array.isArray(plan.activity) && plan.activity.length > 0) {
-          facts.push([translate(t, 'dialog.activity'), plan.activity.map((family) => family.kind).join(', ')])
-        }
-      }
-
-      const showForce = plan?.needsRelease === true || force
-      const showStop = plan?.needsStop === true || stop
-      const blocked = plan?.pending === true
-
-      return h('div', { className: `${PREFIX}-root` },
-        h('div', { className: `${PREFIX}-mask`, onClick: close, 'aria-hidden': true }),
-        h('div', {
-          className: `${PREFIX}-dialog`,
-          role: 'alertdialog',
-          'aria-modal': 'true',
-          'aria-label': translate(t, 'dialog.title'),
-        },
-          h('h2', { className: `${PREFIX}-title` }, translate(t, 'dialog.title')),
-          h('p', { className: `${PREFIX}-lede` }, `“${title}”`),
-
-          loading ? h('p', { className: `${PREFIX}-status` }, translate(t, 'dialog.loading')) : null,
-          loadError !== null
-            ? h('p', { className: `${PREFIX}-error` }, translate(t, 'dialog.loadFailed', { message: loadError }))
-            : null,
-
-          facts.length > 0
-            ? h('div', { className: `${PREFIX}-facts` },
-                facts.map(([label, value]) => h('div', { key: label, className: `${PREFIX}-fact` },
-                  h('b', null, label),
-                  h('span', { title: value }, value))))
-            : null,
-
-          plan?.resident
-            ? h('p', { className: `${PREFIX}-warn` }, translate(t, 'dialog.resident'))
-            : null,
-
-          blocked
-            ? h('p', { className: `${PREFIX}-warn` }, translate(t, 'error.SESSION_PENDING'))
-            : null,
-
-          h('p', { className: `${PREFIX}-note` }, translate(t, 'dialog.removes')),
-
-          h('label', { className: `${PREFIX}-check` },
-            h('input', {
-              type: 'checkbox',
-              checked: acknowledged,
-              disabled: busy,
-              onChange: (event) => setAcknowledged(event.target.checked),
-            }),
-            h('span', null, translate(t, 'dialog.ack'))),
-
-          showForce
-            ? h('label', { className: `${PREFIX}-check` },
-                h('input', {
-                  type: 'checkbox',
-                  checked: force,
-                  disabled: busy,
-                  onChange: (event) => setForce(event.target.checked),
-                }),
-                h('span', null, translate(t, 'dialog.force')))
-            : null,
-
-          showStop
-            ? h('label', { className: `${PREFIX}-check` },
-                h('input', {
-                  type: 'checkbox',
-                  checked: stop,
-                  disabled: busy,
-                  onChange: (event) => setStop(event.target.checked),
-                }),
-                h('span', null, translate(t, 'dialog.stop')))
-            : null,
-
-          busy ? h('p', { className: `${PREFIX}-status`, role: 'status' }, translate(t, 'dialog.busy')) : null,
-          error !== null ? h('p', { className: `${PREFIX}-error`, role: 'alert' }, error) : null,
-
-          h('div', { className: `${PREFIX}-footer` },
-            h('button', {
-              type: 'button',
-              className: `${PREFIX}-btn ${PREFIX}-btn-ghost`,
-              disabled: busy,
-              onClick: close,
-            }, translate(t, 'dialog.cancel')),
-            h('button', {
-              type: 'button',
-              className: `${PREFIX}-btn ${PREFIX}-btn-danger`,
-              disabled: busy || !acknowledged || loading || loadError !== null || blocked,
-              onClick: confirm,
-            }, translate(t, 'dialog.confirm')))))
+      const inline = useInlineDelete({
+        sessionId: props.sessionId,
+        seat: props.t,
+        sessions: props.sessions,
+        clearIfOpen: props.clearIfOpen,
+        onCloseMenu: () => setMenuOpen(false),
+      })
+      return renderInlineDeleteRow({
+        state: inline.state,
+        seat: props.t,
+        variant: 'native',
+        onArm: inline.onArm,
+        onConfirm: inline.onConfirm,
+        onCancel: inline.onCancel,
+      })
     }
 
     /**
@@ -1483,7 +1525,6 @@ window.__ModuleLoader__.load({
      * @param {object} ctx - client plugin context.
      */
     function apply(ctx) {
-      requestStore = createStore(null)
       batchRequestStore = createStore(null)
       languageStore = createStore('auto')
       sidebarModeStore = createStore('daily')
@@ -1689,7 +1730,7 @@ window.__ModuleLoader__.load({
           disposeLeftSidebar = ctx.slots.inject('sidebar.workspaces', () => ctx.slots.register(
             {
               name: 'sidebar.workspaces',
-              id: 'session-wipe-daily-sidebar',
+              id: 'better-sessions-daily-sidebar',
               priority: -1,
               locale: NS,
             },
@@ -1728,14 +1769,10 @@ window.__ModuleLoader__.load({
       ctx.slots.inject('sidebar.workspaces.session.menu.item', () => ctx.slots.register(
         {
           name: 'sidebar.workspaces.session.menu.item',
-          id: 'session-wipe',
+          id: 'better-sessions-delete',
           order: 500,
           locale: NS,
-          inject: () => ({
-            requestPurge: (sessionId, displayTitle) => {
-              requestStore.set({ sessionId, displayTitle, seq: Date.now() })
-            },
-          }),
+          inject: () => ({ sessions, clearIfOpen }),
         },
         PurgeMenuItem,
       ))
@@ -1743,18 +1780,7 @@ window.__ModuleLoader__.load({
       ctx.slots.inject('shell.overlay', () => ctx.slots.register(
         {
           name: 'shell.overlay',
-          id: 'session-wipe-confirm',
-          order: 40,
-          locale: NS,
-          inject: () => ({ sessions, clearIfOpen }),
-        },
-        PurgeDialog,
-      ))
-
-      ctx.slots.inject('shell.overlay', () => ctx.slots.register(
-        {
-          name: 'shell.overlay',
-          id: 'session-wipe-batch-confirm',
+          id: 'better-sessions-batch-confirm',
           order: 41,
           locale: NS,
           inject: () => ({ sessions, clearIfOpen }),
@@ -1764,7 +1790,7 @@ window.__ModuleLoader__.load({
 
       ctx.inject(['contextMenus', 'workspaces'], (inner) => {
         inner.effect(() => inner.contextMenus.register({
-          id: 'session-wipe.deleteAllSessions',
+          id: 'better-sessions.deleteAllSessions',
           target: 'workspace',
           order: 260,
           resolve: ({ workspaceId, displayTitle }) => {
@@ -1796,7 +1822,7 @@ window.__ModuleLoader__.load({
       ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register(
         {
           name: 'plugins.bundle.config',
-          key: 'dsh-session-wipe',
+          key: 'dsh-better-sessions',
           locale: NS,
         },
         SettingsPanel,
@@ -1805,7 +1831,7 @@ window.__ModuleLoader__.load({
       ctx.slots.inject('sidebar.session.row.trailing', () => ctx.slots.register(
         {
           name: 'sidebar.session.row.trailing',
-          id: 'session-wipe-row-date',
+          id: 'better-sessions-row-date',
           order: 10,
         },
         ({ sessionId }) => h(SessionRowDate, { sessionId, sessions, locale: ctx.get?.('locale') }),
@@ -2319,6 +2345,14 @@ window.__ModuleLoader__.load({
       const [renaming, setRenaming] = React.useState(false)
       const [renameError, setRenameError] = React.useState(null)
       const [archiving, setArchiving] = React.useState(false)
+      const moreSessionId = sheet?.type === 'more' ? sheet.sessionId : null
+      const inlineDelete = useInlineDelete({
+        sessionId: moreSessionId,
+        seat: localeSeat,
+        sessions,
+        clearIfOpen,
+        onCloseMenu: () => setSheet(null),
+      })
 
       // Keep Today/Yesterday groupings fresh if the app stays open across midnight.
       React.useEffect(() => {
@@ -3289,6 +3323,7 @@ window.__ModuleLoader__.load({
           return h(DailyPopover, {
             anchor: sheet.anchor,
             ariaLabel: item.title,
+            disabled: inlineDelete.state.phase === 'deleting',
             onClose: closeSheet,
           },
             !item.archived && h('button', {
@@ -3368,17 +3403,15 @@ window.__ModuleLoader__.load({
               },
                 h(DailyIcon, { name: 'archive', size: 16 }),
                 h('span', null, t('daily.archive'))),
-            h('button', {
-              type: 'button',
-              role: 'menuitem',
-              className: `${PREFIX}-sheet-choice ${PREFIX}-sheet-choice-danger`,
-              onClick: () => {
-                setSheet(null)
-                requestStore.set({ sessionId: item.id, displayTitle: item.title, seq: Date.now() })
-              },
-            },
-              h(DailyIcon, { name: 'trash', size: 16 }),
-              h('span', null, `${t('daily.delete')}…`)))
+            renderInlineDeleteRow({
+              state: inlineDelete.state,
+              seat: localeSeat,
+              variant: 'daily',
+              icon: h(DailyIcon, { name: 'trash', size: 16 }),
+              onArm: inlineDelete.onArm,
+              onConfirm: inlineDelete.onConfirm,
+              onCancel: inlineDelete.onCancel,
+            }))
         }
 
         if (sheet.type === 'rename') {

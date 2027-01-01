@@ -1,9 +1,9 @@
-# Session wipe (v2.0.0 — DSH 0.4+)
+# Better Sessions (v2.1.0 — DSH 0.4+)
 
-Permanently deletes a DeepSeek Harness session through DSH 0.4's native
-`ctx.workspaceRegistry.deleteSession()` API behind a preview and explicit
-confirmation, and provides the Daily session manager (date grouping, pins,
-tags, notes, native full-text search, batch delete, and Markdown export).
+Mobile-first DeepSeek Harness session manager (date grouping, pins, tags, notes,
+native full-text search, batch archive/delete, and Markdown export) with fast
+two-tap permanent deletion through DSH 0.4's native
+`ctx.workspaceRegistry.deleteSession()` API.
 
 ## What is removed
 
@@ -24,16 +24,17 @@ tags, notes, native full-text search, batch delete, and Markdown export).
 ## Safety sequence
 
 1. **Validate** request envelope and session ID(s) on the authenticated
-   owner-only `POST /api/session-wipe` route.
-2. **Preview** the full deletion scope (`subagent` + `side` descendants, disk
-   size, loaded status, and running activity). Batch delete uses `preview-batch`
-   so linked sub-sessions and active descendants are reported before confirmation.
+   owner-only `POST /api/better-sessions` route.
+2. **Preview** the full deletion scope (`subagent` + `side` descendants, loaded
+   status, and running activity) on the first tap before arming the inline
+   confirmation row. Batch delete uses `preview-batch` so linked sub-sessions
+   and active descendants are reported before confirmation.
 3. **Fail-closed refusals** before any mutation:
    - `ACTIVITY_CHECK_FAILED` — if checking running work throws.
    - `SUBAGENT_DELETE_FORBIDDEN` — deleting a subagent while its parent exists.
    - `SESSION_PENDING` — unmaterialized write handle (`memory:` revision).
    - `SESSION_ACTIVE` — active turn/job/subagent unless explicitly confirmed.
-   - `SESSION_LOADED` — session still loaded in memory unless release is ticked.
+   - `SESSION_LOADED` — session still loaded in memory unless `force: true` is sent.
 4. **Stop & release**: dispatches DSH 0.4 `workspace/session-stop` (`{ sessionIds }`)
    when confirmed, and releases live in-process holders before calling
    `workspaceRegistry.deleteSession()`.

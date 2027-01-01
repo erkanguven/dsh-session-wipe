@@ -1,7 +1,7 @@
 /**
- * dsh-session-wipe — Host half (v2.0.0 for DSH 0.4+).
+ * dsh-better-sessions — Host half (v2.1.0 for DSH 0.4+).
  *
- * One authenticated route, `POST /api/session-wipe`, registered on the
+ * One authenticated route, `POST /api/better-sessions`, registered on the
  * Connection service's owner-only Fetch channel so the same signed browser
  * cookie, Host/Origin fence and launch-token admission that protect `/api`
  * also protect destructive operations, metadata writes, and search queries.
@@ -20,7 +20,7 @@
  * No shared service is monkey-patched. Every optional capability is feature-detected
  * at call time.
  *
- * @module dsh-session-wipe
+ * @module dsh-better-sessions
  */
 
 import { createHash, randomUUID } from 'node:crypto'
@@ -29,7 +29,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { lstat, mkdir, readdir, readFile, rename, rm, unlink, writeFile } from 'node:fs/promises'
 
 /** The exact route this bundle owns, on the shared owner-only `/api` channel. */
-export const ROUTE_PATH = '/api/session-wipe'
+export const ROUTE_PATH = '/api/better-sessions'
 
 /** Services that must exist before the plugin activates. */
 export const inject = ['connection', 'sessions', 'sessionPersistence', 'workspaceRegistry']
@@ -44,7 +44,10 @@ const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/
 const PROJ_CACHE_DIR = ['storages', 'session_projcache', 'sessions']
 
 /** Where plugin display settings live under DSH_HOME. */
-const SETTINGS_FILE = ['storages', 'session_wipe', 'settings.json']
+const SETTINGS_FILE = ['storages', 'better_sessions', 'settings.json']
+
+/** Legacy settings path from the previous `dsh-session-wipe` package name. */
+const LEGACY_SETTINGS_FILE = ['storages', 'session_wipe', 'settings.json']
 
 /** Allowed UI language overrides (`auto` follows DSH's own active locale). */
 const LANGUAGES = new Set(['auto', 'tr'])
@@ -216,7 +219,7 @@ async function stopActivity(ctx, ids) {
   try {
     await ctx.parallel('workspace/session-stop', { sessionIds: [...ids] })
   } catch (error) {
-    ctx.logger?.warn?.(`[session-wipe] workspace/session-stop for [${ids.join(', ')}] failed: ${messageOf(error)}`)
+    ctx.logger?.warn?.(`[better-sessions] workspace/session-stop for [${ids.join(', ')}] failed: ${messageOf(error)}`)
   }
 }
 
@@ -896,7 +899,7 @@ async function runPurge(ctx, id, options) {
     }
     await pruneSessionMeta(ctx, [id])
     broadcastRemoved(ctx, [id], warnings)
-    for (const warning of warnings) ctx.logger?.warn?.(`[session-wipe] ${warning.code}: ${warning.message}`)
+    for (const warning of warnings) ctx.logger?.warn?.(`[better-sessions] ${warning.code}: ${warning.message}`)
     return {
       sessionId: id,
       deleted: [],
@@ -925,7 +928,7 @@ async function runPurge(ctx, id, options) {
     const rawDeleted = await registry.deleteSession(id)
     const deleted = Array.isArray(rawDeleted) && rawDeleted.length > 0 ? [...rawDeleted] : expectedIds
     await postDeleteCleanup(ctx, deleted, warnings)
-    for (const warning of warnings) ctx.logger?.warn?.(`[session-wipe] ${warning.code}: ${warning.message}`)
+    for (const warning of warnings) ctx.logger?.warn?.(`[better-sessions] ${warning.code}: ${warning.message}`)
     return {
       sessionId: id,
       deleted,
@@ -945,7 +948,7 @@ async function runPurge(ctx, id, options) {
       const detail = messageOf(error.cause ?? error)
       await postDeleteCleanup(ctx, deleted, warnings)
       warnings.push({ code: 'NATIVE_DELETE_PARTIAL', message: detail })
-      for (const warning of warnings) ctx.logger?.warn?.(`[session-wipe] ${warning.code}: ${warning.message}`)
+      for (const warning of warnings) ctx.logger?.warn?.(`[better-sessions] ${warning.code}: ${warning.message}`)
       return {
         sessionId: id,
         deleted,
@@ -970,13 +973,29 @@ function settingsPath() {
   return join(dshHome(), ...SETTINGS_FILE)
 }
 
+/** @returns {string} legacy settings path from `dsh-session-wipe`. */
+function legacySettingsPath() {
+  return join(dshHome(), ...LEGACY_SETTINGS_FILE)
+}
+
 /**
- * Read persisted plugin display settings.
+ * Read persisted plugin display settings, falling back to the legacy
+ * `session_wipe` path when the new file has not been written yet.
  * @returns {Promise<{language: 'auto' | 'tr', sidebarMode: 'native' | 'daily'}>}
  */
 export async function readSettings() {
+  let raw
   try {
-    const raw = await readFile(settingsPath(), 'utf8')
+    raw = await readFile(settingsPath(), 'utf8')
+  } catch (error) {
+    if (!isMissing(error)) return { language: 'auto', sidebarMode: 'daily' }
+    try {
+      raw = await readFile(legacySettingsPath(), 'utf8')
+    } catch {
+      return { language: 'auto', sidebarMode: 'daily' }
+    }
+  }
+  try {
     const parsed = JSON.parse(raw)
     const language = typeof parsed?.language === 'string' && LANGUAGES.has(parsed.language)
       ? /** @type {'auto' | 'tr'} */ (parsed.language)
@@ -1673,7 +1692,7 @@ async function handleRequest(ctx, request) {
         },
       })
     }
-    ctx.logger?.error?.(`[session-wipe] unexpected failure: ${error instanceof Error ? error.stack : String(error)}`)
+    ctx.logger?.error?.(`[better-sessions] unexpected failure: ${error instanceof Error ? error.stack : String(error)}`)
     return json(500, {
       ok: false,
       error: { code: 'INTERNAL_ERROR', message: `The session could not be deleted: ${messageOf(error)}` },
@@ -1693,6 +1712,6 @@ export function apply(ctx) {
       requestBody: 'buffered',
       fetch: (request) => handleRequest(ctx, request),
     }),
-    `[session-wipe] ${ROUTE_PATH} route`,
+    `[better-sessions] ${ROUTE_PATH} route`,
   )
 }

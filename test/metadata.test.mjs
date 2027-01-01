@@ -31,7 +31,7 @@ const pkg = JSON.parse(await read('package.json'))
 
 /* Identity ---------------------------------------------------------- */
 
-eq('name', pkg.name, 'dsh-session-wipe')
+eq('name', pkg.name, 'dsh-better-sessions')
 is('version is semver', /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(pkg.version))
 eq('license', pkg.license, 'MIT')
 eq('type', pkg.type, 'module')
@@ -53,8 +53,8 @@ is('client injects the session controller', pkg.dsh.client.inject.includes('@dee
 is('client injects the locale service', pkg.dsh.client.inject.includes('@deepseek-ai/dsh-client-locale'))
 
 const patch = await read(pkg.dsh.bundle.patch.replace(/^\.\//, ''))
-is('patch inserts the package row', patch.includes('name: dsh-session-wipe'))
-is('patch row id is session-wipe', /id: session-wipe/.test(patch))
+is('patch inserts the package row', patch.includes('name: dsh-better-sessions'))
+is('patch row id is better-sessions', /id: better-sessions/.test(patch))
 
 /* Entry points ------------------------------------------------------ */
 
@@ -116,7 +116,7 @@ eq('each locale has its own document', new Set(details).size, locales.length)
 // DSH reads the plugin's title and description from `locale/en.json` (`metaOf`)
 // and falls back to `package.json`. Both must therefore describe this plugin.
 const en = JSON.parse(await read('locale/en.json'))
-is('en title names the plugin', en.meta.title.toLowerCase().includes('wipe'))
+is('en title names the plugin', en.meta.title.toLowerCase().includes('better sessions'))
 is('en description is specific', en.meta.description.toLowerCase().includes('session'))
 is('manifest description is specific', pkg.description.toLowerCase().includes('session'))
 

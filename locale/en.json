@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Session wipe",
-    "description": "Permanently delete a session after a preview: log directory, projection cache, workspace accounting, pin/archive state, scheduled reminders, spill files and subagent descendants. Restart DSH once after enabling; no extra configuration is required.",
+    "title": "Better Sessions",
+    "description": "Mobile-first session manager for DSH 0.4: daily grouping, pins, tags, notes, native full-text search, Markdown export, batch archive/delete, and fast two-tap permanent deletion. Restart DSH once after enabling; no extra configuration is required.",
     "detail": "docs/DETAIL.md"
   }
 }

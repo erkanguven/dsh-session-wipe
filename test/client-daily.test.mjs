@@ -122,7 +122,7 @@ const toastElements = []
 const fakeHead = { children: [], appendChild(el) { this.children.push(el) } }
 const fakeBody = {
   appendChild(el) {
-    if (String(el?.className || '').includes('dspurge-toast')) {
+    if (String(el?.className || '').includes('dsbs-toast')) {
       toastElements.push(el)
       const txt = el.children?.length
         ? el.children.map((c) => c.textContent).join(' ')
@@ -250,6 +250,8 @@ const statusMap = new Map([['s-run', { running: true }]])
 let registeredDailyComp = null
 let registeredBatchDialog = null
 let batchProps = null
+let registeredNativeDelete = null
+let nativeDeleteProps = null
 let openSessionCalls = []
 let sidebarModeOverride = 'daily'
 let archivedSessionIds = []
@@ -363,9 +365,13 @@ const ctx = {
   slots: {
     inject(_name, fn) { return fn() },
     register(meta, Component) {
-      if (meta?.id === 'session-wipe-batch-confirm') {
+      if (meta?.id === 'better-sessions-batch-confirm') {
         registeredBatchDialog = Component
         batchProps = { ...(meta.inject?.() ?? {}), t: () => undefined }
+      }
+      if (meta?.id === 'better-sessions-delete') {
+        registeredNativeDelete = Component
+        nativeDeleteProps = { ...(meta.inject?.() ?? {}), t: () => undefined }
       }
       return () => {}
     },
@@ -380,6 +386,7 @@ mod.apply(ctx)
 await new Promise((r) => setTimeout(r, 20))
 is('captured DailySessionsPanel component', typeof registeredDailyComp === 'function')
 is('captured BatchPurgeDialog component', typeof registeredBatchDialog === 'function')
+is('captured PurgeMenuItem component', typeof registeredNativeDelete === 'function')
 is('captured workspace delete-all action', typeof workspaceDeleteAction?.resolve === 'function')
 
 // Render DailySessionsPanel instance
@@ -396,7 +403,7 @@ await new Promise((r) => setTimeout(r, 20))
 tree = panel.render(panelProps)
 
 // 1. Pinned deduplication: `Pinned Session` renders ONCE (only in Pinned section, not duplicated in Today)
-const rowButtons = findAll(tree, (n) => n.type === 'button' && n.props.className === 'dspurge-daily-open')
+const rowButtons = findAll(tree, (n) => n.type === 'button' && n.props.className === 'dsbs-daily-open')
 const pinOccurrences = rowButtons.filter((b) => textOf(b).includes('Pinned Session'))
 eq('pinned session appears exactly once (not duplicated in date group)', pinOccurrences.length, 1)
 eq('all 4 unique sessions rendered once each', rowButtons.length, 4)
@@ -404,21 +411,21 @@ eq('all 4 unique sessions rendered once each', rowButtons.length, 4)
 // 2. Enter Select mode: tri-state master checkbox, compact icon actions, divider, and Cancel live in the single-row top header (no bottom bar)
 const injectedCss = fakeHead.children.map((el) => el?.textContent || '').join('\n')
 is('injected CSS guards hover styles with @media (hover: hover)', injectedCss.includes('@media (hover: hover){'))
-is('injected CSS has no bottom daily-bar rule', !injectedCss.includes('dspurge-daily-bar'))
+is('injected CSS has no bottom daily-bar rule', !injectedCss.includes('dsbs-daily-bar'))
 
 const selectBtn = findAll(tree, (n) => n.type === 'button' && textOf(n).includes('Select'))[0]
 selectBtn.props.onClick()
 tree = panel.render(panelProps)
 
-const findTopBar = (t) => findAll(t, (n) => typeof n.props.className === 'string' && n.props.className.includes('dspurge-daily-top-select'))[0]
-const findMasterBtn = (t) => findAll(findTopBar(t), (n) => n.type === 'button' && n.props.className?.includes('dspurge-daily-master-btn'))[0]
-const findDeleteActionBtn = (t) => findAll(findTopBar(t), (n) => n.type === 'button' && n.props.className?.includes('dspurge-daily-action-danger'))[0]
-const findArchiveActionBtn = (t) => findAll(findTopBar(t), (n) => n.type === 'button' && n.props.className === 'dspurge-daily-action-btn')[0]
+const findTopBar = (t) => findAll(t, (n) => typeof n.props.className === 'string' && n.props.className.includes('dsbs-daily-top-select'))[0]
+const findMasterBtn = (t) => findAll(findTopBar(t), (n) => n.type === 'button' && n.props.className?.includes('dsbs-daily-master-btn'))[0]
+const findDeleteActionBtn = (t) => findAll(findTopBar(t), (n) => n.type === 'button' && n.props.className?.includes('dsbs-daily-action-danger'))[0]
+const findArchiveActionBtn = (t) => findAll(findTopBar(t), (n) => n.type === 'button' && n.props.className === 'dsbs-daily-action-btn')[0]
 const deleteHeaderLabel = (t) => findDeleteActionBtn(t)?.props?.['aria-label'] ?? ''
 is('select mode renders actions in top header', Boolean(findTopBar(tree)))
-eq('no bottom daily-bar rendered in select mode', findAll(tree, (n) => n.props.className === 'dspurge-daily-bar').length, 0)
+eq('no bottom daily-bar rendered in select mode', findAll(tree, (n) => n.props.className === 'dsbs-daily-bar').length, 0)
 is('top header shows 0 selected and Cancel', textOf(findMasterBtn(tree)).includes('0 selected') && textOf(findTopBar(tree)).includes('Cancel'))
-eq('top header renders vertical divider between icons and Cancel', findAll(findTopBar(tree), (n) => n.props.className === 'dspurge-daily-divider').length, 1)
+eq('top header renders vertical divider between icons and Cancel', findAll(findTopBar(tree), (n) => n.props.className === 'dsbs-daily-divider').length, 1)
 eq('master checkbox starts unchecked', findMasterBtn(tree)?.props['aria-checked'], 'false')
 eq('delete icon button is icon-only without visible text', textOf(findDeleteActionBtn(tree)).trim(), '')
 eq('archive icon button is icon-only without visible text', textOf(findArchiveActionBtn(tree)).trim(), '')
@@ -434,7 +441,7 @@ eq('master checkbox clears all when all selected', findMasterBtn(tree)?.props['a
 is('master label returns to 0 selected', textOf(findMasterBtn(tree)).includes('0 selected'))
 
 const clickRowByTitle = (t, title) => {
-  const btn = findAll(t, (n) => n.type === 'button' && n.props.className === 'dspurge-daily-open' && textOf(n).includes(title))[0]
+  const btn = findAll(t, (n) => n.type === 'button' && n.props.className === 'dsbs-daily-open' && textOf(n).includes(title))[0]
   is(`found row button for ${title}`, Boolean(btn))
   btn.props.onClick()
 }
@@ -445,9 +452,9 @@ tree = panel.render(panelProps)
 eq('2 sessions selected shown in top Delete button aria-label', deleteHeaderLabel(tree), 'Delete (2)')
 is('master label shows 2 selected', textOf(findMasterBtn(tree)).includes('2 selected'))
 eq('master checkbox becomes mixed when partially selected', findMasterBtn(tree)?.props['aria-checked'], 'mixed')
-is('master checkbox renders mixed tick icon', findAll(findMasterBtn(tree), (n) => String(n.props.className || '').includes('dspurge-daily-tick-mixed')).length === 1)
-eq('selected rows use dspurge-daily-row-selected card class', findAll(tree, (n) => String(n.props.className || '').includes('dspurge-daily-row-selected')).length, 2)
-eq('select mode does not apply active left-bar class to selected rows', findAll(tree, (n) => String(n.props.className || '').includes('dspurge-daily-row-active')).length, 0)
+is('master checkbox renders mixed tick icon', findAll(findMasterBtn(tree), (n) => String(n.props.className || '').includes('dsbs-daily-tick-mixed')).length === 1)
+eq('selected rows use dsbs-daily-row-selected card class', findAll(tree, (n) => String(n.props.className || '').includes('dsbs-daily-row-selected')).length, 2)
+eq('select mode does not apply active left-bar class to selected rows', findAll(tree, (n) => String(n.props.className || '').includes('dsbs-daily-row-active')).length, 0)
 
 // 3. Clicking the ALREADY-ACTIVE scope/filter must NOT clear selection!
 const filterBtn = findAll(tree, (n) => n.type === 'button' && n.props['aria-label'] === 'Search & filters')[0]
@@ -475,7 +482,7 @@ clickRowByTitle(tree, 'Idle Two')
 tree = panel.render(panelProps)
 
 // Switching to a DIFFERENT filter ('Pinned') DOES clear selection
-const pinnedFilterBtn = findAll(tree, (n) => n.type === 'button' && n.props.className?.includes('dspurge-sheet-choice') && textOf(n).includes('Pinned'))[0]
+const pinnedFilterBtn = findAll(tree, (n) => n.type === 'button' && n.props.className?.includes('dsbs-sheet-choice') && textOf(n).includes('Pinned'))[0]
 pinnedFilterBtn.props.onClick()
 tree = panel.render(panelProps)
 eq('changing filter clears selection', deleteHeaderLabel(tree), 'Delete')
@@ -588,7 +595,7 @@ apiHandler = async (body) => {
   }
   return { data: { deleted: [body.sessionId], cleaned: [], failed: [], partial: false } }
 }
-const batchConfirmBtn = findAll(batchTree, (n) => n.type === 'button' && n.props.className?.includes('dspurge-btn-danger'))[0]
+const batchConfirmBtn = findAll(batchTree, (n) => n.type === 'button' && n.props.className?.includes('dsbs-btn-danger'))[0]
 batchConfirmBtn.props.onClick()
 await new Promise((r) => setTimeout(r, 25))
 eq('BatchPurgeDialog sends stopActivity: false by default', deleteCalls.every((c) => c.stopActivity === false), true)
@@ -620,7 +627,7 @@ is(
   ]
   const dsh04Panel = createComponentInstance(DailyPanel)
   const dsh04Tree = dsh04Panel.render(panelProps)
-  const rowTexts = findAll(dsh04Tree, (n) => n.type === 'button' && n.props.className?.includes('dspurge-daily-open')).map(textOf)
+  const rowTexts = findAll(dsh04Tree, (n) => n.type === 'button' && n.props.className?.includes('dsbs-daily-open')).map(textOf)
   is('independent fork session is shown in Daily', rowTexts.some((t) => t.includes('Forked Chat')))
   is('independent rewind session is shown in Daily', rowTexts.some((t) => t.includes('Rewound Chat')))
   is('side chat is hidden from Daily top-level list', !rowTexts.some((t) => t.includes('Hidden Side Chat')))
@@ -651,7 +658,7 @@ is(
   const selBtn = findAll(t, (n) => n.type === 'button' && textOf(n).includes('Select'))[0]
   selBtn.props.onClick()
   t = p.render(panelProps)
-  const rowBtn = findAll(t, (n) => n.type === 'button' && n.props.className === 'dspurge-daily-open' && textOf(n).includes('Idle One'))[0]
+  const rowBtn = findAll(t, (n) => n.type === 'button' && n.props.className === 'dsbs-daily-open' && textOf(n).includes('Idle One'))[0]
   rowBtn.props.onClick()
   t = p.render(panelProps)
   const delBtn = findDeleteActionBtn(t)
@@ -661,7 +668,7 @@ is(
   await new Promise((r) => setTimeout(r, 25))
   t = p.render(panelProps)
   eq('batch confirm calls preview-batch once', previewBatchCalls.length, 1)
-  const sheetNote = findAll(t, (n) => n.type === 'p' && n.props.className?.includes('dspurge-sheet-p')).map(textOf).join(' ')
+  const sheetNote = findAll(t, (n) => n.type === 'p' && n.props.className?.includes('dsbs-sheet-p')).map(textOf).join(' ')
   is('batch confirm displays linked sub-sessions count', sheetNote.includes('1 session(s) and 2 linked sub-session(s) will be permanently deleted.'))
   apiHandler = prevHandler
 }
@@ -676,18 +683,18 @@ is(
     sandbox.window.innerHeight = 900
     const p = createComponentInstance(DailyPanel)
     let t = p.render(panelProps)
-    const moreBtn = findAll(t, (n) => n.type === 'button' && n.props.className === 'dspurge-daily-more-btn')[0]
+    const moreBtn = findAll(t, (n) => n.type === 'button' && n.props.className === 'dsbs-daily-more-btn')[0]
     is('row more button has aria-haspopup="menu"', moreBtn?.props['aria-haspopup'] === 'menu')
     moreBtn.props.onClick({
       stopPropagation() {},
       currentTarget: { getBoundingClientRect: () => ({ top: 260, bottom: 292, left: 210, right: 242, width: 32, height: 32 }) },
     })
     t = p.render(panelProps)
-    const pop = findAll(t, (n) => n.type === 'dialog' && n.props.className?.includes('dspurge-popover'))[0]
-    is('row action menu renders as dspurge-popover dialog', Boolean(pop))
+    const pop = findAll(t, (n) => n.type === 'dialog' && n.props.className?.includes('dsbs-popover'))[0]
+    is('row action menu renders as dsbs-popover dialog', Boolean(pop))
     eq('desktop popover anchors directly beneath trigger button', pop?.props.style?.top, '296px')
     eq('desktop popover aligns left edge with trigger button', pop?.props.style?.left, '210px')
-    const sep = findAll(t, (n) => n.type === 'hr' && n.props.className === 'dspurge-popover-sep')
+    const sep = findAll(t, (n) => n.type === 'hr' && n.props.className === 'dsbs-popover-sep')
     eq('row action popover includes section dividers', sep.length, 2)
 
     // Near bottom-right on mobile viewport -> flips upward and clamps horizontally
@@ -695,13 +702,13 @@ is(
     sandbox.window.innerHeight = 700
     const pMob = createComponentInstance(DailyPanel)
     let tm = pMob.render(panelProps)
-    const moreMob = findAll(tm, (n) => n.type === 'button' && n.props.className === 'dspurge-daily-more-btn')[0]
+    const moreMob = findAll(tm, (n) => n.type === 'button' && n.props.className === 'dsbs-daily-more-btn')[0]
     moreMob.props.onClick({
       stopPropagation() {},
       currentTarget: { getBoundingClientRect: () => ({ top: 640, bottom: 674, left: 344, right: 378, width: 34, height: 34 }) },
     })
     tm = pMob.render(panelProps)
-    const popMob = findAll(tm, (n) => n.type === 'dialog' && n.props.className?.includes('dspurge-popover'))[0]
+    const popMob = findAll(tm, (n) => n.type === 'dialog' && n.props.className?.includes('dsbs-popover'))[0]
     const mobTop = Number.parseInt(popMob?.props.style?.top || '0', 10)
     const mobLeft = Number.parseInt(popMob?.props.style?.left || '0', 10)
     is('mobile popover near bottom flips above trigger', mobTop > 0 && mobTop < 640)
@@ -717,7 +724,7 @@ is(
   const p = createComponentInstance(DailyPanel)
   let t = p.render(panelProps)
   const openMenuFor = (title) => {
-    const btn = findAll(t, (n) => n.type === 'button' && n.props.className === 'dspurge-daily-more-btn' && String(n.props['aria-label'] || '').startsWith(title))[0]
+    const btn = findAll(t, (n) => n.type === 'button' && n.props.className === 'dsbs-daily-more-btn' && String(n.props['aria-label'] || '').startsWith(title))[0]
     is(`found more button for ${title}`, Boolean(btn))
     btn.props.onClick({
       stopPropagation() {},
@@ -760,11 +767,11 @@ is(
   is('menu shows Rename', Boolean(renameBtn))
   renameBtn.props.onClick()
   t = p.render(panelProps)
-  const renameInput = findAll(t, (n) => n.type === 'input' && n.props.className === 'dspurge-sheet-input')[0]
+  const renameInput = findAll(t, (n) => n.type === 'input' && n.props.className === 'dsbs-sheet-input')[0]
   eq('Rename input prefilled with current title', renameInput?.props.value, 'Idle One')
   renameInput.props.onChange({ target: { value: 'Renamed One' } })
   t = p.render(panelProps)
-  const saveRenameBtn = findAll(t, (n) => n.type === 'button' && n.props.className === 'dspurge-sheet-commit')[0]
+  const saveRenameBtn = findAll(t, (n) => n.type === 'button' && n.props.className === 'dsbs-sheet-commit')[0]
   saveRenameBtn.props.onClick()
   await new Promise((r) => setTimeout(r, 10))
   eq('Rename calls sessions.using -> session.rename', renameCalls.at(-1), { sessionId: 's-idle-1', title: 'Renamed One' })
@@ -786,7 +793,7 @@ is(
   t = p.render(panelProps)
 
   // Archived session is hidden from default Daily list and visible under Archived filter with Unarchive action
-  const visibleDefault = findAll(t, (n) => n.type === 'button' && n.props.className === 'dspurge-daily-open').map(textOf)
+  const visibleDefault = findAll(t, (n) => n.type === 'button' && n.props.className === 'dsbs-daily-open').map(textOf)
   is('archived session is hidden from default Daily list', !visibleDefault.some((x) => x.includes('Active Agent')))
   const filterBtn = findAll(t, (n) => n.type === 'button' && n.props['aria-label'] === 'Search & filters')[0]
   filterBtn.props.onClick({ currentTarget: { getBoundingClientRect: () => ({ top: 40, bottom: 72, left: 200, right: 232, width: 32, height: 32 }) } })
@@ -795,10 +802,10 @@ is(
   is('Filters popover includes Archived (1) option', Boolean(archivedFilterOpt))
   archivedFilterOpt.props.onClick()
   t = p.render(panelProps)
-  const closeFilterBtn = findAll(t, (n) => n.type === 'button' && n.props.className === 'dspurge-sheet-commit')[0]
+  const closeFilterBtn = findAll(t, (n) => n.type === 'button' && n.props.className === 'dsbs-sheet-commit')[0]
   closeFilterBtn.props.onClick()
   t = p.render(panelProps)
-  const visibleArchived = findAll(t, (n) => n.type === 'button' && n.props.className === 'dspurge-daily-open').map(textOf)
+  const visibleArchived = findAll(t, (n) => n.type === 'button' && n.props.className === 'dsbs-daily-open').map(textOf)
   is('Archived filter displays archived session', visibleArchived.some((x) => x.includes('Active Agent')))
   const archivedItems = openMenuFor('Active Agent')
   const unarchiveBtn = archivedItems.find((b) => textOf(b).includes('Unarchive session'))
@@ -817,7 +824,7 @@ is(
   const selBtn = findAll(t, (n) => n.type === 'button' && textOf(n).includes('Select'))[0]
   selBtn.props.onClick()
   t = p.render(panelProps)
-  const rows = () => findAll(t, (n) => n.type === 'button' && n.props.className === 'dspurge-daily-open')
+  const rows = () => findAll(t, (n) => n.type === 'button' && n.props.className === 'dsbs-daily-open')
   const r0 = rows()
   eq('select mode shows 3 rows in visual order', r0.length, 3)
   // Click first row (Pinned Session), then Shift+click 3rd row (Active Agent) -> selects all 3
@@ -832,8 +839,8 @@ is(
 
 // 13. BroadcastChannel syncs tag/note updates across open tabs
 {
-  is('plugin opens dsh-session-wipe:meta BroadcastChannel', broadcastChannels.some((c) => c.name === 'dsh-session-wipe:meta'))
-  const ch = broadcastChannels.find((c) => c.name === 'dsh-session-wipe:meta')
+  is('plugin opens dsh-better-sessions:meta BroadcastChannel', broadcastChannels.some((c) => c.name === 'dsh-better-sessions:meta'))
+  const ch = broadcastChannels.find((c) => c.name === 'dsh-better-sessions:meta')
   ch.deliver({ type: 'meta-update', sessionId: 's-idle-1', meta: { pinned: false, tags: ['synced'], note: 'from tab B' } })
   const p = createComponentInstance(DailyPanel)
   const t = p.render(panelProps)
@@ -852,7 +859,7 @@ is(
   const searchInput = findAll(t, (n) => n.type === 'input' && n.props.type === 'search')[0]
   searchInput.props.onChange({ target: { value: 's-idle-1' } })
   t = p.render(panelProps)
-  const rows = findAll(t, (n) => n.type === 'button' && n.props.className === 'dspurge-daily-open').map(textOf)
+  const rows = findAll(t, (n) => n.type === 'button' && n.props.className === 'dsbs-daily-open').map(textOf)
   eq('Session ID query matches single target row', rows.length, 1)
   is('Session ID query returns Idle One', rows[0]?.includes('Idle One'))
 }
@@ -868,10 +875,10 @@ is(
   is('Filters popover includes Active & unread option', Boolean(activeOpt))
   activeOpt.props.onClick()
   t = p.render(panelProps)
-  const closeBtn = findAll(t, (n) => n.type === 'button' && n.props.className === 'dspurge-sheet-commit')[0]
+  const closeBtn = findAll(t, (n) => n.type === 'button' && n.props.className === 'dsbs-sheet-commit')[0]
   closeBtn.props.onClick()
   t = p.render(panelProps)
-  const rows = findAll(t, (n) => n.type === 'button' && n.props.className === 'dspurge-daily-open').map(textOf)
+  const rows = findAll(t, (n) => n.type === 'button' && n.props.className === 'dsbs-daily-open').map(textOf)
   eq('Active & unread filter keeps only running session', rows.length, 1)
   is('Active & unread filter displays Active Agent', rows[0]?.includes('Active Agent'))
 }
@@ -884,7 +891,7 @@ is(
   const selBtn = findAll(t, (n) => n.type === 'button' && textOf(n).includes('Select'))[0]
   selBtn.props.onClick()
   t = p.render(panelProps)
-  const idleRow = findAll(t, (n) => n.type === 'button' && n.props.className === 'dspurge-daily-open' && textOf(n).includes('Idle One'))[0]
+  const idleRow = findAll(t, (n) => n.type === 'button' && n.props.className === 'dsbs-daily-open' && textOf(n).includes('Idle One'))[0]
   idleRow.props.onClick({ shiftKey: false })
   t = p.render(panelProps)
   const batchArchiveBtn = findArchiveActionBtn(t)
@@ -918,10 +925,10 @@ is(
   const selBtn = findAll(t, (n) => n.type === 'button' && textOf(n).includes('Select'))[0]
   selBtn.props.onClick()
   t = p.render(panelProps)
-  const rows = findAll(t, (n) => n.type === 'button' && n.props.className === 'dspurge-daily-open')
+  const rows = findAll(t, (n) => n.type === 'button' && n.props.className === 'dsbs-daily-open')
   rows.find((r) => textOf(r).includes('Idle One')).props.onClick({ shiftKey: false })
   t = p.render(panelProps)
-  findAll(t, (n) => n.type === 'button' && n.props.className === 'dspurge-daily-open').find((r) => textOf(r).includes('Active Agent')).props.onClick({ shiftKey: false })
+  findAll(t, (n) => n.type === 'button' && n.props.className === 'dsbs-daily-open').find((r) => textOf(r).includes('Active Agent')).props.onClick({ shiftKey: false })
   t = p.render(panelProps)
   const delBtn = findDeleteActionBtn(t)
   eq('test #17 delete button aria-label shows Delete (2)', delBtn?.props?.['aria-label'], 'Delete (2)')
@@ -931,7 +938,7 @@ is(
   const stopChk = findAll(t, (n) => n.type === 'input' && n.props.type === 'checkbox')[0]
   stopChk.props.onChange({ target: { checked: true } })
   t = p.render(panelProps)
-  const confirmDelBtn = findAll(t, (n) => n.type === 'button' && n.props.className?.includes('dspurge-sheet-commit-danger'))[0]
+  const confirmDelBtn = findAll(t, (n) => n.type === 'button' && n.props.className?.includes('dsbs-sheet-commit-danger'))[0]
   confirmDelBtn.props.onClick()
   await new Promise((r) => setTimeout(r, 20))
   t = p.render(panelProps)
@@ -958,15 +965,15 @@ is(
   let t = p.render(panelProps)
   findAll(t, (n) => n.type === 'button' && textOf(n).includes('Select'))[0].props.onClick()
   t = p.render(panelProps)
-  findAll(t, (n) => n.type === 'button' && n.props.className === 'dspurge-daily-open' && textOf(n).includes('Idle One'))[0].props.onClick({ shiftKey: false })
+  findAll(t, (n) => n.type === 'button' && n.props.className === 'dsbs-daily-open' && textOf(n).includes('Idle One'))[0].props.onClick({ shiftKey: false })
   t = p.render(panelProps)
   findDeleteActionBtn(t).props.onClick()
   t = p.render(panelProps)
-  const loadingDelBtn = findAll(t, (n) => n.type === 'button' && n.props.className?.includes('dspurge-sheet-commit-danger'))[0]
+  const loadingDelBtn = findAll(t, (n) => n.type === 'button' && n.props.className?.includes('dsbs-sheet-commit-danger'))[0]
   eq('delete button stays disabled while preview-batch is loading', loadingDelBtn?.props.disabled, true)
   await new Promise((r) => setTimeout(r, 20))
   t = p.render(panelProps)
-  const errDelBtn = findAll(t, (n) => n.type === 'button' && n.props.className?.includes('dspurge-sheet-commit-danger'))[0]
+  const errDelBtn = findAll(t, (n) => n.type === 'button' && n.props.className?.includes('dsbs-sheet-commit-danger'))[0]
   eq('delete button stays disabled when preview-batch fails', errDelBtn?.props.disabled, true)
   const retryBtn = findAll(t, (n) => n.type === 'button' && textOf(n).trim() === 'Retry')[0]
   is('preview-batch failure renders Retry button', Boolean(retryBtn))
@@ -974,7 +981,7 @@ is(
   t = p.render(panelProps)
   await new Promise((r) => setTimeout(r, 20))
   t = p.render(panelProps)
-  const readyDelBtn = findAll(t, (n) => n.type === 'button' && n.props.className?.includes('dspurge-sheet-commit-danger'))[0]
+  const readyDelBtn = findAll(t, (n) => n.type === 'button' && n.props.className?.includes('dsbs-sheet-commit-danger'))[0]
   eq('Retry unlocks delete button once preview succeeds', readyDelBtn?.props.disabled, false)
   apiHandler = prevHandler
 }
@@ -985,7 +992,7 @@ is(
   const pinCountBefore = pinCalls.length
   const p = createComponentInstance(DailyPanel)
   let t = p.render(panelProps)
-  const morePinBtn = findAll(t, (n) => n.type === 'button' && n.props.className === 'dspurge-daily-more-btn' && String(n.props['aria-label'] || '').startsWith('Pinned Session'))[0]
+  const morePinBtn = findAll(t, (n) => n.type === 'button' && n.props.className === 'dsbs-daily-more-btn' && String(n.props['aria-label'] || '').startsWith('Pinned Session'))[0]
   morePinBtn.props.onClick({
     stopPropagation() {},
     currentTarget: { getBoundingClientRect: () => ({ top: 100, bottom: 132, left: 100, right: 132, width: 32, height: 32 }) },
@@ -1002,6 +1009,133 @@ is(
   is('Archive Undo restores native pin via uiWorkspace.pinSession', pinCalls.length === pinCountBefore + 1 && pinCalls.at(-1) === 's-pin')
   eq('pinnedSessionIds contains s-pin again after Undo', pinnedSessionIdsOverride, ['s-pin'])
   pinnedSessionIdsOverride = null
+}
+
+// 20. Unified 2-tap inline delete (Daily popover + Native PurgeMenuItem): normal, active+descendants, cooldown, cancel, pending, SESSION_ACTIVE race
+{
+  const prevHandler = apiHandler
+  let previewResponse = { sessionId: 's-idle-1', found: true, pending: false, active: false, resident: true, descendants: [] }
+  let rejectActiveOnce = false
+  apiHandler = async (body) => {
+    if (body.action === 'preview') return { data: previewResponse }
+    if (body.action === 'delete') {
+      if (rejectActiveOnce && body.stopActivity !== true) {
+        rejectActiveOnce = false
+        return { status: 409, body: { ok: false, error: { code: 'SESSION_ACTIVE', message: 'active' } } }
+      }
+      return { data: { deleted: [body.sessionId], cleaned: [], failed: [], partial: false } }
+    }
+    return prevHandler(body)
+  }
+
+  const p = createComponentInstance(DailyPanel)
+  let t = p.render(panelProps)
+  const openMore = (title) => {
+    const btn = findAll(t, (n) => n.type === 'button' && n.props.className === 'dsbs-daily-more-btn' && String(n.props['aria-label'] || '').startsWith(title))[0]
+    btn.props.onClick({
+      stopPropagation() {},
+      currentTarget: { getBoundingClientRect: () => ({ top: 100, bottom: 132, left: 100, right: 132, width: 32, height: 32 }) },
+    })
+    t = p.render(panelProps)
+  }
+
+  // 20a. Normal session: idle row says plain "Delete" (no ellipsis, no size), 1st tap arms inline, cooldown blocks immediate click, cancel resets, 2nd tap after cooldown deletes with force:true
+  openMore('Idle One')
+  const idleDelBtn = findAll(t, (n) => n.type === 'button' && n.props.role === 'menuitem' && textOf(n).trim() === 'Delete')[0]
+  is('inline delete idle label is plain Delete without ellipsis or size', Boolean(idleDelBtn))
+  deleteCalls.length = 0
+  idleDelBtn.props.onClick({ stopPropagation() {} })
+  await new Promise((r) => setTimeout(r, 15))
+  t = p.render(panelProps)
+  const armedBtn1 = findAll(t, (n) => n.type === 'button' && n.props.className === 'dsbs-inline-del-confirm')[0]
+  is('1st tap arms inline with Tap again to delete', Boolean(armedBtn1) && textOf(armedBtn1).includes('Tap again to delete'))
+  eq('armed button starts in cooldown', armedBtn1?.props?.['data-cooldown'], 'true')
+  armedBtn1.props.onClick({ stopPropagation() {} })
+  eq('immediate tap during 350ms cooldown does not delete', deleteCalls.length, 0)
+
+  // Cancel button disarms back to idle while keeping menu open
+  const cancelInlineBtn = findAll(t, (n) => n.type === 'button' && n.props.className === 'dsbs-inline-del-cancel')[0]
+  cancelInlineBtn.props.onClick({ stopPropagation() {} })
+  t = p.render(panelProps)
+  is('cancel returns row to idle Delete without closing popover', findAll(t, (n) => n.type === 'button' && textOf(n).trim() === 'Delete').length === 1)
+
+  // Re-arm and confirm after 350ms cooldown
+  findAll(t, (n) => n.type === 'button' && textOf(n).trim() === 'Delete')[0].props.onClick({ stopPropagation() {} })
+  await new Promise((r) => setTimeout(r, 390))
+  t = p.render(panelProps)
+  const readyBtn1 = findAll(t, (n) => n.type === 'button' && n.props.className === 'dsbs-inline-del-confirm')[0]
+  eq('normal cooldown clears after 350ms', readyBtn1?.props?.['data-cooldown'], 'false')
+  readyBtn1.props.onClick({ stopPropagation() {} })
+  await new Promise((r) => setTimeout(r, 15))
+  t = p.render(panelProps)
+  eq('2nd tap sends delete with confirm:true force:true stopActivity:false', deleteCalls.at(-1), {
+    action: 'delete', sessionId: 's-idle-1', confirm: true, force: true, stopActivity: false,
+  })
+  eq('popover closes after delete', findAll(t, (n) => n.type === 'dialog').length, 0)
+
+  // 20b. Active session with 2 sub-sessions: arms with Stop & delete, sub-line, and 700ms cooldown; 2nd tap sends stopActivity:true
+  previewResponse = { sessionId: 's-run', found: true, pending: false, active: true, needsStop: true, resident: true, descendants: ['sub-1', 'sub-2'] }
+  openMore('Active Agent')
+  deleteCalls.length = 0
+  findAll(t, (n) => n.type === 'button' && textOf(n).trim() === 'Delete')[0].props.onClick({ stopPropagation() {} })
+  await new Promise((r) => setTimeout(r, 15))
+  t = p.render(panelProps)
+  const armedActive = findAll(t, (n) => n.type === 'button' && n.props.className === 'dsbs-inline-del-confirm')[0]
+  is('active session arms with Stop & delete + sub-session count', Boolean(armedActive) && textOf(armedActive).includes('Stop & delete') && textOf(armedActive).includes('+2 sub-session(s)'))
+  await new Promise((r) => setTimeout(r, 400))
+  t = p.render(panelProps)
+  eq('active session stays in cooldown past 400ms (700ms guard)', findAll(t, (n) => n.type === 'button' && n.props.className === 'dsbs-inline-del-confirm')[0]?.props?.['data-cooldown'], 'true')
+  await new Promise((r) => setTimeout(r, 340))
+  t = p.render(panelProps)
+  const readyActive = findAll(t, (n) => n.type === 'button' && n.props.className === 'dsbs-inline-del-confirm')[0]
+  eq('active session unlocks after 700ms cooldown', readyActive?.props?.['data-cooldown'], 'false')
+  readyActive.props.onClick({ stopPropagation() {} })
+  await new Promise((r) => setTimeout(r, 15))
+  t = p.render(panelProps)
+  eq('active 2nd tap sends stopActivity:true', deleteCalls.at(-1), {
+    action: 'delete', sessionId: 's-run', confirm: true, force: true, stopActivity: true,
+  })
+
+  // 20c. Pending session closes menu and shows toast instead of arming
+  previewResponse = { sessionId: 's-idle-1', found: true, pending: true, active: false, descendants: [] }
+  toasts.length = 0
+  openMore('Idle One')
+  findAll(t, (n) => n.type === 'button' && textOf(n).trim() === 'Delete')[0].props.onClick({ stopPropagation() {} })
+  await new Promise((r) => setTimeout(r, 15))
+  t = p.render(panelProps)
+  eq('pending session closes popover without arming', findAll(t, (n) => n.type === 'dialog').length, 0)
+  is('pending session shows pending toast', toasts.at(-1)?.includes('unmaterialized content'))
+
+  // 20d. Race condition: session becomes active after preview -> SESSION_ACTIVE re-arms inline into Stop & delete
+  previewResponse = { sessionId: 's-idle-1', found: true, pending: false, active: false, descendants: [] }
+  rejectActiveOnce = true
+  openMore('Idle One')
+  findAll(t, (n) => n.type === 'button' && textOf(n).trim() === 'Delete')[0].props.onClick({ stopPropagation() {} })
+  await new Promise((r) => setTimeout(r, 390))
+  t = p.render(panelProps)
+  findAll(t, (n) => n.type === 'button' && n.props.className === 'dsbs-inline-del-confirm')[0].props.onClick({ stopPropagation() {} })
+  await new Promise((r) => setTimeout(r, 20))
+  t = p.render(panelProps)
+  const rearmed = findAll(t, (n) => n.type === 'button' && n.props.className === 'dsbs-inline-del-confirm')[0]
+  is('SESSION_ACTIVE race re-arms inline into Stop & delete', Boolean(rearmed) && textOf(rearmed).includes('Stop & delete'))
+
+  // 20e. Native sidebar PurgeMenuItem keeps menu open on 1st tap and closes menu on 2nd tap
+  let nativeMenuOpen = true
+  previewResponse = { sessionId: 's-idle-1', found: true, pending: false, active: false, descendants: [] }
+  const nativeComp = createComponentInstance(registeredNativeDelete)
+  const nProps = { ...nativeDeleteProps, sessionId: 's-idle-1', useMenuOpenState: () => [nativeMenuOpen, (v) => { nativeMenuOpen = v }] }
+  let nt = nativeComp.render(nProps)
+  deleteCalls.length = 0
+  findAll(nt, (n) => n.type === 'button' && n.props.className === 'dsbs-item')[0].props.onClick({ stopPropagation() {} })
+  await new Promise((r) => setTimeout(r, 390))
+  nt = nativeComp.render(nProps)
+  eq('native sidebar menu stays open while armed', nativeMenuOpen, true)
+  findAll(nt, (n) => n.type === 'button' && n.props.className === 'dsbs-inline-del-confirm')[0].props.onClick({ stopPropagation() {} })
+  await new Promise((r) => setTimeout(r, 15))
+  eq('native sidebar menu closes after 2nd tap delete', nativeMenuOpen, false)
+  eq('native sidebar 2nd tap deletes with force:true', deleteCalls.at(-1)?.force, true)
+
+  apiHandler = prevHandler
 }
 
 if (fail.length) {

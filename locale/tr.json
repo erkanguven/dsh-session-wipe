@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Oturumu tamamen sil",
-    "description": "Önizlemeden sonra bir oturumu kalıcı olarak siler: log dizini, projeksiyon önbelleği, çalışma alanı üyeliği, sabitle/arşiv durumu, zamanlanmış hatırlatmalar, taşma dosyaları ve alt oturumlar. Etkinleştirdikten sonra DSH'yi bir kez yeniden başlatın; başka bir ayar gerekmez.",
+    "title": "Better Sessions",
+    "description": "DSH 0.4 için mobil-öncelikli oturum yöneticisi: günlük gruplama, sabitleme, etiket/not, yerel tam metin arama, Markdown dışa aktarma, toplu arşiv/silme ve iki dokunuşta kalıcı silme. Etkinleştirdikten sonra DSH'yi bir kez yeniden başlatın; başka bir ayar gerekmez.",
     "detail": "docs/DETAIL.tr.md"
   }
 }

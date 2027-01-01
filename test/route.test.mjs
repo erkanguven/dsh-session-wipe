@@ -106,7 +106,7 @@ eq('route path', route.path, ROUTE_PATH)
 eq('route methods', route.methods, ['POST'])
 eq('route body mode', route.requestBody, 'buffered')
 is('one effect installed', disposers.length === 1)
-eq('effect label names the route', disposers[0][0], `[session-wipe] ${ROUTE_PATH} route`)
+eq('effect label names the route', disposers[0][0], `[better-sessions] ${ROUTE_PATH} route`)
 
 /* Envelope rejections ----------------------------------------------- */
 

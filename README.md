@@ -1,15 +1,17 @@
-# dsh-session-wipe
+# dsh-better-sessions
 
-DSH 0.4 session manager and permanent session deletion plugin — daily grouping,
+Mobile-first session manager for DeepSeek Harness (`DSH 0.4+`) — daily grouping,
 pins, tags, notes, native full-text search, Markdown export (including iOS PWA
-share sheet), batch selection, and permanent deletion behind a preview and
-explicit confirmation.
+share sheet), batch archive/delete, and fast two-tap inline permanent deletion.
 
-In **v2.0.0**, core storage primitives delegate directly to DSH `0.4.0-rc.1`
-native services (`ctx.workspaceRegistry.deleteSession()`, `ctx.sessionSearch`,
-and `GET /api/session.markdown`), cutting ~1,500 lines of custom filesystem,
-Zstandard, and indexing code from the host while preserving `.dsh-session-meta.json`
-tags, notes, native pins, and post-delete cleanup for upstream `#16727` gaps.
+In **v2.1.0**, the plugin was renamed from `dsh-session-wipe` to
+`dsh-better-sessions` (preserving existing `.dsh-session-meta.json` tags/notes
+and legacy settings seamlessly) and single-session deletion was simplified into
+a unified two-tap inline confirmation inside the row action menu. Core storage
+primitives delegate directly to DSH `0.4.0-rc.1` native services
+(`ctx.workspaceRegistry.deleteSession()`, `ctx.sessionSearch`, and
+`GET /api/session.markdown`), while preserving post-delete cleanup for upstream
+`#16727` gaps.
 
 See [`docs/DETAIL.md`](docs/DETAIL.md) for the exact scope, safety sequence,
 refusal codes, and limitations.
@@ -24,7 +26,7 @@ refusal codes, and limitations.
 | **Platform** | Linux (Docker arm64), Windows, macOS |
 | **Dependencies** | Zero runtime npm dependencies |
 
-> Note: While DSH `0.4.0-rc.1` upstream issue `#16727` remains open, `dsh-session-wipe`
+> Note: While DSH `0.4.0-rc.1` upstream issue `#16727` remains open, `dsh-better-sessions`
 > still releases live in-process sessions before invoking `deleteSession()` and
 > performs post-delete cleanup for `session_projcache`, schedules, spill files,
 > plugin metadata, and `api-session/removed` broadcasts.
@@ -34,19 +36,19 @@ refusal codes, and limitations.
 ### From GitHub (CLI-managed profile)
 
 ```sh
-dsh plugin --profile <profile> add github:erkanguven/dsh-session-wipe
+dsh plugin --profile <profile> add github:erkanguven/dsh-better-sessions
 ```
 
 Pin a commit if you want the installed code to stay fixed:
 
 ```sh
-dsh plugin --profile <profile> add github:erkanguven/dsh-session-wipe#<sha>
+dsh plugin --profile <profile> add github:erkanguven/dsh-better-sessions#<sha>
 ```
 
 ### From a local clone (CLI-managed profile)
 
 ```sh
-dsh plugin --profile <profile> add file:/absolute/path/to/dsh-session-wipe
+dsh plugin --profile <profile> add file:/absolute/path/to/dsh-better-sessions
 ```
 
 ### Electron Desktop app
@@ -58,25 +60,20 @@ configuration is needed.
 
 ## Use
 
-1. Hover any session row in the sidebar and open `...`.
-2. Choose **Delete permanently…**.
-3. Review the preview — log path, size on disk, sub-sessions deleted with it,
-   running work, and whether DSH still holds the session in memory.
-4. Tick *I understand this cannot be undone*, then **Delete permanently**.
-
-Two extra switches appear only when the host needs them:
-
-- **Release it from memory first** — for a session this DSH process still holds.
-  Without it the delete is refused with `SESSION_LOADED`. Pre-armed when the
-  preview reports the session as loaded.
-- **Stop its running work** — for a session with an in-flight turn, subagent, job
-  or reminder. Without it the delete is refused with `SESSION_ACTIVE`.
+1. Open any session's `...` menu in the sidebar.
+2. Tap **Delete** once — the row checks the host preview in place and arms into
+   **Tap again to delete** (or **Stop & delete** with a slightly longer safety
+   cooldown if the session has active work, plus a compact sub-session count if
+   any linked sub-sessions will be removed with it).
+3. Tap again to permanently delete, or tap `✕` / wait a few seconds to cancel.
+4. For multi-session cleanup, tap **Select** in the Sessions header to batch
+   archive (with Undo) or permanently delete behind a preview sheet.
 
 ### Display language
 
-Under **Settings → Plugins → Session wipe**, you can choose **Auto (DSH)**
-(follows DSH's own UI language: English / Chinese) or **Türkçe** to switch the
-plugin summary, delete menu, confirmation dialog, and notifications to Turkish.
+Under **Settings → Plugins → Better Sessions**, you can choose **Auto (DSH)**
+(follows DSH's own UI language: English / Chinese) or **Türkçe**, and switch the
+left sidebar between **Daily view** and **Native (DSH default)**.
 
 ## What it does not do
 
@@ -99,8 +96,8 @@ temporary tree.
 ## Layout
 
 ```text
-index.js           Host half: authenticated route, plan, staged delete, settings
-client.js          Browser half: sidebar menu item, confirm dialog, config panel
+index.js           Host half: authenticated route, plan, staged delete, search, settings
+client.js          Browser half: Daily Sessions panel, inline 2-tap delete, batch sheets, settings
 cordis.patch.yml   Bundle patch inserting the Host row
 locale/*.json      Plugin-manager title, description and detail link
 docs/DETAIL.md     Detailed scope, safety sequence and limitations

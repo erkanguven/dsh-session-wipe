@@ -1,9 +1,9 @@
-# Oturum Silme / Session Wipe (v2.0.0 — DSH 0.4+)
+# Better Sessions (v2.1.0 — DSH 0.4+)
 
-DeepSeek Harness oturumlarını DSH 0.4'ün yerleşik `ctx.workspaceRegistry.deleteSession()`
-API'si üzerinden önizleme ve açık onay eşliğinde kalıcı olarak siler; ayrıca
-Günlük oturum yönetimi (tarih gruplama, sabitleme, etiketler, notlar, yerel tam
-metin arama, toplu silme ve Markdown indirme) sunar.
+DeepSeek Harness için mobil-öncelikli oturum yöneticisi (tarih gruplama,
+sabitleme, etiketler, notlar, yerel tam metin arama, toplu arşiv/silme ve
+Markdown indirme) ile DSH 0.4'ün yerleşik `ctx.workspaceRegistry.deleteSession()`
+API'si üzerinden iki dokunuşta kalıcı silme sunar.
 
 ## Silinenler
 
@@ -23,17 +23,18 @@ metin arama, toplu silme ve Markdown indirme) sunar.
 
 ## Güvenlik akışı
 
-1. **Doğrulama**: Yalnızca kimlik doğrulamalı `POST /api/session-wipe` kanalı
+1. **Doğrulama**: Yalnızca kimlik doğrulamalı `POST /api/better-sessions` kanalı
    üzerinden istek ve oturum kimliği kontrolü.
-2. **Önizleme**: `subagent` + `side` alt oturumları, disk boyutu, bellek durumu
-   ve çalışan işler önceden hesaplanır. Toplu silmede `preview-batch` ile bağlı
-   alt oturum sayısı ve çalışan işler onay penceresinde gösterilir.
+2. **Önizleme**: İlk dokunuşta `subagent` + `side` alt oturumları, bellek durumu
+   ve çalışan işler kontrol edilerek satır içinde onay hazırlanır. Toplu silmede
+   `preview-batch` ile bağlı alt oturum sayısı ve çalışan işler onay penceresinde
+   gösterilir.
 3. **Mutasyon öncesi fail-closed ret kontrolleri**:
    - `ACTIVITY_CHECK_FAILED` — çalışan iş sorgusu hata verirse silme durdurulur.
    - `SUBAGENT_DELETE_FORBIDDEN` — üst oturumu dururken alt oturum tek başına silinemez.
    - `SESSION_PENDING` — henüz diske yazılmamış oturum.
    - `SESSION_ACTIVE` — çalışan iş varsa açık kullanıcı onayı olmadan silinmez.
-   - `SESSION_LOADED` — bellekte yüklü oturum için serbest bırakma onayı gerekir.
+   - `SESSION_LOADED` — bellekte yüklü oturum `force: true` olmadan silinmez.
 4. **Durdurma ve serbest bırakma**: Onaylandığında DSH 0.4 `workspace/session-stop`
    (`{ sessionIds }`) çağrılır ve bellekteki oturum serbest bırakılır.
 5. **Yerel silme ve silme sonrası temizlik**: `workspaceRegistry.deleteSession()`

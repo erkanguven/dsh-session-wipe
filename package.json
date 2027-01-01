@@ -1,17 +1,17 @@
 {
-  "name": "dsh-session-wipe",
-  "version": "2.0.0",
+  "name": "dsh-better-sessions",
+  "version": "2.1.0",
   "type": "module",
-  "description": "DSH 0.4 session manager: daily grouping, pins, tags, notes, native full-text search, Markdown export, and permanent session deletion with preview and batch cleanup.",
+  "description": "DSH 0.4 session manager: daily grouping, pins, tags, notes, native full-text search, Markdown export, batch archive/delete, and two-tap permanent deletion.",
   "license": "MIT",
   "author": "erkanguven (https://github.com/erkanguven)",
-  "homepage": "https://github.com/erkanguven/dsh-session-wipe#readme",
+  "homepage": "https://github.com/erkanguven/dsh-better-sessions#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/erkanguven/dsh-session-wipe.git"
+    "url": "git+https://github.com/erkanguven/dsh-better-sessions.git"
   },
   "bugs": {
-    "url": "https://github.com/erkanguven/dsh-session-wipe/issues"
+    "url": "https://github.com/erkanguven/dsh-better-sessions/issues"
   },
   "main": "index.js",
   "scripts": {
@@ -37,9 +37,10 @@
     "dsh-plugin",
     "dsh-bundle",
     "deepseek-harness",
-    "session",
+    "sessions",
+    "better-sessions",
+    "session-manager",
     "delete",
-    "wipe",
     "daily",
     "tags",
     "notes"

@@ -1,6 +1,6 @@
-# 会话清理 / Session Wipe (v2.0.0 — DSH 0.4+)
+# Better Sessions · 增强会话管理 (v2.1.0 — DSH 0.4+)
 
-通过 DSH 0.4 原生 `ctx.workspaceRegistry.deleteSession()` API 在预览与明确确认后永久删除会话，并提供按日会话管理界面（按日分组、固定、标签、备注、原生全文搜索、批量删除与 Markdown 导出）。
+面向 DeepSeek Harness 的会话管理器（按日分组、固定、标签、备注、原生全文搜索、批量归档/删除与 Markdown 导出），并通过 DSH 0.4 原生 `ctx.workspaceRegistry.deleteSession()` API 提供轻量的菜单内两步永久删除。
 
 ## 会删除的内容
 
@@ -19,14 +19,14 @@
 
 ## 安全流程
 
-1. **校验**：通过受保护的 `POST /api/session-wipe` 路由校验请求和会话 ID。
-2. **预览**：预先计算 `subagent` + `side` 子会话、磁盘占用、内存驻留与运行中任务；批量删除通过 `preview-batch` 在确认前显示关联子会话数量与运行状态。
+1. **校验**：通过受保护的 `POST /api/better-sessions` 路由校验请求和会话 ID。
+2. **预览**：第一次点击删除时预先检查 `subagent` + `side` 子会话、内存驻留与运行中任务，并在菜单内原地进入二次确认；批量删除通过 `preview-batch` 在确认前显示关联子会话数量与运行状态。
 3. **写前拒绝（Fail-closed）**：
    - `ACTIVITY_CHECK_FAILED` — 活动检查抛出异常时中止删除。
    - `SUBAGENT_DELETE_FORBIDDEN` — 父会话存在时拒绝单独删除子代理会话。
    - `SESSION_PENDING` — 存在未落盘写入句柄。
-   - `SESSION_ACTIVE` — 未勾选停止运行中任务时拒绝。
-   - `SESSION_LOADED` — 会话仍驻留内存且未勾选释放时拒绝。
+   - `SESSION_ACTIVE` — 未确认停止运行中任务时拒绝。
+   - `SESSION_LOADED` — 会话仍驻留内存且未传入 `force: true` 时拒绝。
 4. **停止与释放**：使用 DSH 0.4 `{ sessionIds }` 格式派发 `workspace/session-stop`，并在调用 `deleteSession()` 前释放进程内持有的会话。
 5. **原生删除与后续清理**：调用 `workspaceRegistry.deleteSession()`（失败时绝不回退到手动 `rm`），随后针对已确认删除的 ID 清理投影缓存、定时提醒、溢出文件、插件元数据并广播 `api-session/removed`（补齐 DSH `0.4.0-rc.1` `#16727` 缺口）。
 
