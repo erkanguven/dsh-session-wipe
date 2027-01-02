@@ -41,6 +41,10 @@ window.__ModuleLoader__.load({
         'inline.includesDescendants': '+{count} sub-session(s)',
         'inline.stopsActiveAndDescendants': 'Stops running work · +{count} sub-session(s)',
         'inline.deleting': 'Deleting…',
+        'inline.batchTapAgain': 'Tap again to delete ({count})',
+        'inline.batchStopAndDelete': 'Stop & delete ({count})',
+        'inline.batchStopsActive': 'Stops {count} active',
+        'inline.batchStopsActiveAndDescendants': 'Stops {active} active · +{descendants} sub-session(s)',
         'error.SESSION_LOADED': 'DSH still holds this session. Retry to release and delete it.',
         'error.SESSION_RELEASE_FAILED': 'The session could not be released. Close its tab and retry, or restart DSH.',
         'error.SESSION_RELEASE_TIMEOUT': 'The session did not release its live holders in time. Retry once it settles.',
@@ -197,6 +201,10 @@ window.__ModuleLoader__.load({
         'inline.includesDescendants': '+{count} 个关联子会话',
         'inline.stopsActiveAndDescendants': '停止运行中任务 · +{count} 个子会话',
         'inline.deleting': '正在删除…',
+        'inline.batchTapAgain': '再次点击以删除 ({count})',
+        'inline.batchStopAndDelete': '停止并删除 ({count})',
+        'inline.batchStopsActive': '将先停止 {count} 个运行中会话',
+        'inline.batchStopsActiveAndDescendants': '停止 {active} 个运行中 · +{descendants} 个子会话',
         'error.SESSION_LOADED': 'DSH 仍持有该会话，请重试以释放并删除。',
         'error.SESSION_RELEASE_FAILED': '无法释放该会话。请关闭其标签页后重试，或重启 DSH。',
         'error.SESSION_RELEASE_TIMEOUT': '会话未能在限定时间内释放持有者，请稍后重试。',
@@ -353,6 +361,10 @@ window.__ModuleLoader__.load({
         'inline.includesDescendants': '+{count} alt oturum',
         'inline.stopsActiveAndDescendants': 'Çalışan iş durdurulur · +{count} alt oturum',
         'inline.deleting': 'Siliniyor…',
+        'inline.batchTapAgain': 'Silmek için tekrar dokun ({count})',
+        'inline.batchStopAndDelete': 'Durdur ve sil ({count})',
+        'inline.batchStopsActive': '{count} aktif oturum durdurulur',
+        'inline.batchStopsActiveAndDescendants': '{active} aktif durdurulur · +{descendants} alt oturum',
         'error.SESSION_LOADED': 'DSH bu oturumu hâlâ tutuyor. Serbest bırakıp silmek için tekrar dene.',
         'error.SESSION_RELEASE_FAILED': 'Oturum serbest bırakılamadı. Sekmesini kapatıp tekrar dene veya DSH’yi yeniden başlat.',
         'error.SESSION_RELEASE_TIMEOUT': 'Oturum zamanında serbest bırakılamadı. Oturduktan sonra tekrar dene.',
@@ -745,8 +757,6 @@ window.__ModuleLoader__.load({
 .${PREFIX}-sheet-title{margin:0 0 0 6px;font-size:13.5px;line-height:19px;font-weight:600;flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
 .${PREFIX}-sheet-sec{margin:6px 6px 2px;font-size:11px;line-height:15px;font-weight:600;color:var(--dsw-alias-label-secondary,#6b6b70)}
 .${PREFIX}-sheet-p{margin:0 6px 6px;font-size:11.5px;line-height:16px;color:var(--dsw-alias-label-secondary,#6b6b70);overflow-wrap:anywhere}
-.${PREFIX}-sheet-warn{margin:4px 6px 6px;padding:6px 9px;border-radius:8px;background:rgba(245,165,36,.14);color:var(--dsw-alias-state-warn-primary,#d97706);font-size:11.5px;line-height:16px}
-.${PREFIX}-sheet-check{margin:4px 6px 6px}
 .${PREFIX}-sheet-choice{display:flex;align-items:center;justify-content:flex-start;gap:8px;width:100%;min-height:36px;padding:0 8px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:13px;text-align:left;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .${PREFIX}-sheet-choice:disabled{opacity:.45;cursor:default}
 .${PREFIX}-sheet-choice-active{color:var(--${PREFIX}-accent);font-weight:550}
@@ -760,13 +770,8 @@ window.__ModuleLoader__.load({
 .${PREFIX}-sheet-tags{display:flex;flex-wrap:wrap;gap:5px;margin:2px 6px 4px}
 .${PREFIX}-sheet-tag-btn{display:inline-flex;align-items:center;min-height:28px;padding:0 9px;border:.5px solid var(--dsw-alias-border-l3,rgba(128,128,128,.3));border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary,#6b6b70);font:inherit;font-size:11.5px;cursor:pointer}
 .${PREFIX}-sheet-tag-btn[aria-pressed="true"]{border-color:transparent;background:var(--dsw-alias-interactive-bg-primary,#1266ab);color:var(--dsw-alias-label-on-primary,#fff)}
-.${PREFIX}-sheet-list{margin:2px 0 8px;padding-left:20px;max-height:34dvh;overflow-y:auto;font-size:12.5px;line-height:18px}
-.${PREFIX}-sheet-list li{margin-block:4px;overflow-wrap:anywhere}
-.${PREFIX}-sheet-pin-badge{color:var(--dsw-alias-label-secondary,#6b6b70);font-size:11.5px}
-.${PREFIX}-sheet-active-badge{color:var(--dsw-alias-state-warn-primary,#d97706);font-size:11.5px;font-weight:500}
 .${PREFIX}-sheet-commit{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:36px;margin-top:8px;padding:0 12px;border:0;border-radius:8px;background:var(--dsw-alias-interactive-bg-primary,#1266ab);color:var(--dsw-alias-label-on-primary,#fff);font:inherit;font-size:13px;font-weight:550;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .${PREFIX}-sheet-commit:disabled{opacity:.45;cursor:default}
-.${PREFIX}-sheet-commit-danger{background:var(--dsw-alias-state-error-primary,var(--dsw-alias-status-danger-fg,#d92d20))}
 @keyframes ${PREFIX}-countdown{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 .${PREFIX}-inline-del-armed{position:relative;overflow:hidden;border-radius:8px;border:.5px solid var(--dsw-alias-state-error-primary,var(--dsw-alias-status-danger-fg,#e5484d));background:var(--dsw-alias-status-danger-bg,rgba(229,72,77,.14))}
 .${PREFIX}-inline-del-active{border-color:var(--dsw-alias-state-warn-primary,#f59e0b);background:rgba(245,158,11,.14)}
@@ -781,6 +786,10 @@ window.__ModuleLoader__.load({
 .${PREFIX}-inline-del-active .${PREFIX}-inline-del-cancel{border-left-color:rgba(245,158,11,.3)}
 .${PREFIX}-inline-del-bar{height:2px;width:100%;background:var(--dsw-alias-state-error-primary,var(--dsw-alias-status-danger-fg,#e5484d));transform-origin:left center;animation:${PREFIX}-countdown 4.5s linear forwards}
 .${PREFIX}-inline-del-active .${PREFIX}-inline-del-bar{background:var(--dsw-alias-state-warn-primary,#f59e0b);animation-duration:6s}
+.${PREFIX}-daily-batch-del{margin:0 0 6px}
+.${PREFIX}-daily-batch-del-status{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:34px;padding:5px 8px 5px 10px;border-radius:8px;border:.5px solid var(--dsw-alias-border-l2,rgba(128,128,128,.22));background:var(--dsw-alias-bg-layer-2,rgba(128,128,128,.08));font-size:12px;color:var(--dsw-alias-label-secondary,#8e8e93)}
+.${PREFIX}-daily-batch-del-err{border-color:var(--dsw-alias-state-error-primary,var(--dsw-alias-status-danger-fg,#e5484d));background:var(--dsw-alias-status-danger-bg,rgba(229,72,77,.12));color:var(--dsw-alias-state-error-primary,var(--dsw-alias-status-danger-fg,#e5484d))}
+.${PREFIX}-daily-action-armed{background:var(--dsw-alias-status-danger-bg,rgba(229,72,77,.14));color:var(--dsw-alias-state-error-primary,var(--dsw-alias-status-danger-fg,#e5484d))}
 @media (hover: hover){
 .${PREFIX}-daily-master-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.12))}
 .${PREFIX}-daily-action-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.12))}
@@ -2331,11 +2340,20 @@ window.__ModuleLoader__.load({
       const [selectMode, setSelectMode] = React.useState(false)
       const [selectedIds, setSelectedIds] = React.useState(() => new Set())
       const lastSelectedIdRef = React.useRef(null)
-      // Active modal/popover: null | { type: 'filters' | 'more' | 'edit' | 'rename' | 'confirm-archive' | 'confirm-delete', ... }
+      // Active modal/popover: null | { type: 'filters' | 'more' | 'edit' | 'rename' | 'confirm-archive', ... }
       const [sheet, setSheet] = React.useState(null)
-      const [batchPreview, setBatchPreview] = React.useState(null)
-      const [batchPreviewAttempt, setBatchPreviewAttempt] = React.useState(0)
-      const [stopBatchActive, setStopBatchActive] = React.useState(false)
+      const [batchDel, setBatchDel] = React.useState({
+        phase: 'idle', // 'idle' | 'checking' | 'armed' | 'error' | 'deleting'
+        ids: [],
+        descendantsCount: 0,
+        hostActiveIds: [],
+        cooldown: false,
+        armSeq: 0,
+        error: null,
+      })
+      const batchDelTimersRef = React.useRef({ cooldown: null, disarm: null })
+      const batchDelSeqRef = React.useRef(0)
+      const batchMountedRef = React.useRef(true)
       const [todayKey, setTodayKey] = React.useState(() => localDayKey(new Date()))
       const [deleting, setDeleting] = React.useState(false)
       const [errorMsg, setErrorMsg] = React.useState(null)
@@ -2357,6 +2375,45 @@ window.__ModuleLoader__.load({
         clearIfOpen,
         onCloseMenu: () => setSheet(null),
       })
+
+      const clearBatchDelTimers = () => {
+        if (batchDelTimersRef.current.cooldown !== null) {
+          clearTimeout(batchDelTimersRef.current.cooldown)
+          batchDelTimersRef.current.cooldown = null
+        }
+        if (batchDelTimersRef.current.disarm !== null) {
+          clearTimeout(batchDelTimersRef.current.disarm)
+          batchDelTimersRef.current.disarm = null
+        }
+      }
+
+      const resetBatchDelete = () => {
+        clearBatchDelTimers()
+        batchDelSeqRef.current += 1
+        setBatchDel((prev) => (prev.phase === 'idle' ? prev : {
+          phase: 'idle',
+          ids: [],
+          descendantsCount: 0,
+          hostActiveIds: [],
+          cooldown: false,
+          armSeq: 0,
+          error: null,
+        }))
+      }
+
+      React.useEffect(() => {
+        batchMountedRef.current = true
+        return () => {
+          batchMountedRef.current = false
+          clearBatchDelTimers()
+        }
+      }, [])
+
+      // Auto-disarm inline batch delete whenever selection or Select mode changes.
+      const selectedIdsKey = selectMode ? [...selectedIds].sort().join('\n') : ''
+      React.useEffect(() => {
+        resetBatchDelete()
+      }, [selectedIdsKey])
 
       // Keep Today/Yesterday groupings fresh if the app stays open across midnight.
       React.useEffect(() => {
@@ -2404,58 +2461,6 @@ window.__ModuleLoader__.load({
           })
         return () => { cancelled = true }
       }, [])
-
-      // Fetch linked subagent/side-chat counts & host activity when batch delete confirmation opens.
-      const batchPreviewKey = sheet?.type === 'confirm-delete' && Array.isArray(sheet.ids)
-        ? sheet.ids.join('\n')
-        : ''
-      React.useEffect(() => {
-        if (batchPreviewKey === '') {
-          setBatchPreview(null)
-          return undefined
-        }
-        const ids = batchPreviewKey.split('\n').filter(Boolean)
-        if (ids.length === 0) {
-          setBatchPreview(null)
-          return undefined
-        }
-        let cancelled = false
-        setBatchPreview({ key: batchPreviewKey, status: 'loading', descendantsCount: 0, activeIds: [], error: null })
-        const loadPreview = async () => {
-          const descendants = new Set()
-          const activeIds = new Set()
-          let fallbackDescCount = 0
-          for (let i = 0; i < ids.length; i += 500) {
-            const data = await call({ action: 'preview-batch', sessionIds: ids.slice(i, i + 500) })
-            if (cancelled) return
-            if (Array.isArray(data?.descendants)) {
-              for (const d of data.descendants) descendants.add(d)
-            } else if (typeof data?.descendantsCount === 'number') {
-              fallbackDescCount += data.descendantsCount
-            }
-            for (const a of Array.isArray(data?.activeIds) ? data.activeIds : []) activeIds.add(a)
-          }
-          if (cancelled) return
-          setBatchPreview({
-            key: batchPreviewKey,
-            status: 'ready',
-            descendantsCount: descendants.size + fallbackDescCount,
-            activeIds: [...activeIds],
-            error: null,
-          })
-        }
-        loadPreview().catch((err) => {
-          if (cancelled) return
-          setBatchPreview({
-            key: batchPreviewKey,
-            status: 'error',
-            descendantsCount: 0,
-            activeIds: [],
-            error: err?.message ?? String(err),
-          })
-        })
-        return () => { cancelled = true }
-      }, [batchPreviewKey, batchPreviewAttempt])
 
       const contentEnabled = searchScope !== 'quick'
 
@@ -2722,7 +2727,6 @@ window.__ModuleLoader__.load({
       const closeSheet = () => {
         if (deleting || renaming || archiving) return
         setSheet(null)
-        setStopBatchActive(false)
         setEditConflict(null)
         setRenameError(null)
       }
@@ -2745,6 +2749,7 @@ window.__ModuleLoader__.load({
       }
 
       const toggleSelect = (id, event) => {
+        resetBatchDelete()
         if (event?.shiftKey === true && lastSelectedIdRef.current !== null) {
           const fromIdx = allVisibleIds.indexOf(lastSelectedIdRef.current)
           const toIdx = allVisibleIds.indexOf(id)
@@ -2774,6 +2779,7 @@ window.__ModuleLoader__.load({
       }
 
       const toggleGroupSelect = (groupIds) => {
+        resetBatchDelete()
         lastSelectedIdRef.current = null
         setSelectedIds((prev) => {
           const next = new Set(prev)
@@ -3129,9 +3135,79 @@ window.__ModuleLoader__.load({
         }
       }
 
+      const armBatchDelete = (ids) => {
+        const list = Array.isArray(ids) ? ids.filter(Boolean) : []
+        if (!list.length || deleting || archiving) return
+        clearBatchDelTimers()
+        const seq = ++batchDelSeqRef.current
+        setBatchDel({
+          phase: 'checking',
+          ids: list,
+          descendantsCount: 0,
+          hostActiveIds: [],
+          cooldown: false,
+          armSeq: 0,
+          error: null,
+        })
+        const loadPreview = async () => {
+          const descendants = new Set()
+          const hostActive = new Set()
+          let fallbackDescCount = 0
+          for (let i = 0; i < list.length; i += 500) {
+            const data = await call({ action: 'preview-batch', sessionIds: list.slice(i, i + 500) })
+            if (!batchMountedRef.current || batchDelSeqRef.current !== seq) return
+            if (Array.isArray(data?.descendants)) {
+              for (const d of data.descendants) descendants.add(d)
+            } else if (typeof data?.descendantsCount === 'number') {
+              fallbackDescCount += data.descendantsCount
+            }
+            for (const a of Array.isArray(data?.activeIds) ? data.activeIds : []) hostActive.add(a)
+          }
+          if (!batchMountedRef.current || batchDelSeqRef.current !== seq) return
+          const idSet = new Set(list)
+          const hasActive = hostActive.size > 0 || allItems.some((i) => idSet.has(i.id) && (i.running || i.liveStatus?.state === 'pending'))
+          const cooldownMs = hasActive ? INLINE_ACTIVE_COOLDOWN_MS : INLINE_COOLDOWN_MS
+          const disarmMs = hasActive ? INLINE_ACTIVE_DISARM_MS : INLINE_DISARM_MS
+          setBatchDel((prev) => ({
+            phase: 'armed',
+            ids: list,
+            descendantsCount: descendants.size + fallbackDescCount,
+            hostActiveIds: [...hostActive],
+            cooldown: true,
+            armSeq: prev.armSeq + 1,
+            error: null,
+          }))
+          batchDelTimersRef.current.cooldown = setTimeout(() => {
+            batchDelTimersRef.current.cooldown = null
+            if (!batchMountedRef.current || batchDelSeqRef.current !== seq) return
+            setBatchDel((prev) => (prev.phase === 'armed' ? { ...prev, cooldown: false } : prev))
+          }, cooldownMs)
+          batchDelTimersRef.current.disarm = setTimeout(() => {
+            batchDelTimersRef.current.disarm = null
+            if (!batchMountedRef.current || batchDelSeqRef.current !== seq) return
+            resetBatchDelete()
+          }, disarmMs)
+        }
+        loadPreview().catch((err) => {
+          if (!batchMountedRef.current || batchDelSeqRef.current !== seq) return
+          setBatchDel({
+            phase: 'error',
+            ids: list,
+            descendantsCount: 0,
+            hostActiveIds: [],
+            cooldown: false,
+            armSeq: 0,
+            error: err?.message ?? String(err),
+          })
+        })
+      }
+
       const runBatchDelete = async (ids, stopActivityIds = null) => {
         if (!ids.length) return
+        clearBatchDelTimers()
+        batchDelSeqRef.current += 1
         setDeleting(true)
+        setBatchDel((prev) => ({ ...prev, phase: 'deleting' }))
         setErrorMsg(null)
         const result = await deleteSessionsBatch({
           ids,
@@ -3142,7 +3218,7 @@ window.__ModuleLoader__.load({
         })
         setDeleting(false)
         setSheet(null)
-        setStopBatchActive(false)
+        resetBatchDelete()
         lastSelectedIdRef.current = null
         if (result.failed > 0) {
           const retryIds = Array.isArray(result.failedIds) ? result.failedIds : []
@@ -3560,82 +3636,109 @@ window.__ModuleLoader__.load({
             }, t('daily.save')))
         }
 
-        if (sheet.type === 'confirm-delete') {
-          const idSet = new Set(sheet.ids)
-          const targetItems = allItems.filter((i) => idSet.has(i.id))
-          const confirmedIds = targetItems.map((i) => i.id)
-          const count = confirmedIds.length
-          const previewChanged = count !== idSet.size
-          const previewMatch = batchPreview !== null && batchPreview.key === batchPreviewKey
-          const previewReady = previewMatch && batchPreview.status === 'ready'
-          const previewError = previewMatch && batchPreview.status === 'error' ? batchPreview.error : null
-          const previewLoading = count > 0 && (!previewMatch || batchPreview.status === 'loading')
-          const descendantsCount = previewReady ? batchPreview.descendantsCount : 0
-          const hostActiveSet = new Set(previewReady ? batchPreview.activeIds : [])
-          const activeTargetIds = targetItems
-            .filter((i) => i.running || i.liveStatus?.state === 'pending' || hostActiveSet.has(i.id))
-            .map((i) => i.id)
-          const activeTargetCount = activeTargetIds.length
-          const hasActiveTargets = activeTargetCount > 0
-          const blocked = !previewReady || (hasActiveTargets && !stopBatchActive)
-          return h(DailySheet, {
-            title: t('daily.confirmDeleteTitle', { count }),
-            closeLabel: t('daily.close'),
-            disabled: deleting,
-            onClose: closeSheet,
-          },
-            h('p', { className: `${PREFIX}-sheet-p` },
-              previewLoading
-                ? t('daily.previewLoading')
-                : descendantsCount > 0
-                  ? t('daily.confirmDescendants', { count, descendants: descendantsCount })
-                  : t('daily.confirmDeleteNote')),
-            previewError !== null && h('div', { className: `${PREFIX}-daily-conflict`, role: 'alert' },
-              h('span', null, t('daily.previewFailed', { message: previewError })),
+        return null
+      }
+
+      const renderBatchDeleteStrip = () => {
+        if (!selectMode || batchDel.phase === 'idle') return null
+        if (batchDel.phase === 'checking') {
+          return h('div', { className: `${PREFIX}-daily-batch-del` },
+            h('div', { className: `${PREFIX}-daily-batch-del-status`, role: 'status' },
+              h('span', null, t('inline.checking')),
+              h('button', {
+                type: 'button',
+                className: `${PREFIX}-inline-del-cancel`,
+                'aria-label': t('daily.cancel'),
+                title: t('daily.cancel'),
+                onClick: resetBatchDelete,
+              }, h(CloseMiniIcon, { size: 13 }))))
+        }
+        if (batchDel.phase === 'deleting') {
+          return h('div', { className: `${PREFIX}-daily-batch-del` },
+            h('div', { className: `${PREFIX}-daily-batch-del-status`, role: 'status' },
+              h('span', null, t('inline.deleting'))))
+        }
+        if (batchDel.phase === 'error') {
+          return h('div', { className: `${PREFIX}-daily-batch-del` },
+            h('div', { className: `${PREFIX}-daily-batch-del-status ${PREFIX}-daily-batch-del-err`, role: 'alert' },
+              h('span', null, t('daily.previewFailed', { message: batchDel.error })),
               h('button', {
                 type: 'button',
                 className: `${PREFIX}-daily-text-btn`,
                 disabled: deleting,
-                onClick: () => setBatchPreviewAttempt((n) => n + 1),
-              }, t('daily.retry'))),
-            previewChanged && h('div', { className: `${PREFIX}-sheet-warn`, role: 'status' }, t('daily.confirmListChanged')),
-            hasActiveTargets && h('div', { className: `${PREFIX}-sheet-warn`, role: 'alert' }, t('daily.confirmActiveWarn', { count: activeTargetCount })),
-            targetItems.length > 0 && h('ul', { className: `${PREFIX}-sheet-list` },
-              ...targetItems.map((item) => {
-                const isActiveWork = item.running || item.liveStatus?.state === 'pending' || hostActiveSet.has(item.id)
-                return h('li', { key: item.id },
-                  item.title,
-                  item.pinned && h('span', { className: `${PREFIX}-sheet-pin-badge` }, ` · ${t('daily.pinnedBadge')}`),
-                  isActiveWork && h('span', { className: `${PREFIX}-sheet-active-badge` }, ` · ${t('daily.status.running')}`))
-              })),
-            hasActiveTargets && h('label', { className: `${PREFIX}-check ${PREFIX}-sheet-check` },
-              h('input', {
-                type: 'checkbox',
-                checked: stopBatchActive,
-                disabled: deleting,
-                onChange: (e) => setStopBatchActive(e.target.checked),
-              }),
-              h('span', null, t('dialog.stop'))),
-            h('button', {
-              type: 'button',
-              className: `${PREFIX}-sheet-choice`,
-              disabled: deleting,
-              onClick: closeSheet,
-            }, t('daily.cancel')),
-            h('button', {
-              type: 'button',
-              className: `${PREFIX}-sheet-commit ${PREFIX}-sheet-commit-danger`,
-              disabled: deleting || count === 0 || blocked,
-              onClick: () => runBatchDelete(confirmedIds, hasActiveTargets && stopBatchActive ? new Set(activeTargetIds) : null),
-            }, deleting ? t('daily.deleting') : t('daily.confirmDeleteAction', { count })))
+                onClick: () => armBatchDelete(batchDel.ids),
+              }, t('daily.retry')),
+              h('button', {
+                type: 'button',
+                className: `${PREFIX}-inline-del-cancel`,
+                'aria-label': t('daily.cancel'),
+                title: t('daily.cancel'),
+                onClick: resetBatchDelete,
+              }, h(CloseMiniIcon, { size: 13 }))))
         }
-
+        if (batchDel.phase === 'armed') {
+          const idSet = new Set(batchDel.ids)
+          const targetItems = allItems.filter((i) => idSet.has(i.id))
+          const confirmedIds = targetItems.map((i) => i.id)
+          const count = confirmedIds.length
+          if (count === 0) return null
+          const hostActiveSet = new Set(batchDel.hostActiveIds)
+          const activeTargetIds = targetItems
+            .filter((i) => i.running || i.liveStatus?.state === 'pending' || hostActiveSet.has(i.id))
+            .map((i) => i.id)
+          const hasActive = activeTargetIds.length > 0
+          const mainText = hasActive
+            ? t('inline.batchStopAndDelete', { count })
+            : t('inline.batchTapAgain', { count })
+          let subText = null
+          if (hasActive && batchDel.descendantsCount > 0) {
+            subText = t('inline.batchStopsActiveAndDescendants', { active: activeTargetIds.length, descendants: batchDel.descendantsCount })
+          } else if (hasActive) {
+            subText = t('inline.batchStopsActive', { count: activeTargetIds.length })
+          } else if (batchDel.descendantsCount > 0) {
+            subText = t('inline.includesDescendants', { count: batchDel.descendantsCount })
+          }
+          return h('div', { className: `${PREFIX}-daily-batch-del` },
+            h('div', {
+              className: `${PREFIX}-inline-del-armed${hasActive ? ` ${PREFIX}-inline-del-active` : ''}`,
+              role: 'group',
+              'aria-label': mainText,
+            },
+              h('div', { className: `${PREFIX}-inline-del-row` },
+                h('button', {
+                  type: 'button',
+                  className: `${PREFIX}-inline-del-confirm`,
+                  'data-cooldown': batchDel.cooldown ? 'true' : 'false',
+                  'aria-disabled': batchDel.cooldown ? 'true' : undefined,
+                  onClick: () => {
+                    if (batchDel.cooldown || deleting || count === 0) return
+                    void runBatchDelete(confirmedIds, hasActive ? new Set(activeTargetIds) : null)
+                  },
+                },
+                  hasActive ? h(WarnIcon, { size: 15 }) : h(TrashIcon, { size: 15 }),
+                  h('span', { className: `${PREFIX}-inline-del-text` },
+                    h('span', { className: `${PREFIX}-inline-del-main` }, mainText),
+                    subText !== null ? h('span', { className: `${PREFIX}-inline-del-sub` }, subText) : null)),
+                h('button', {
+                  type: 'button',
+                  className: `${PREFIX}-inline-del-cancel`,
+                  'aria-label': t('daily.cancel'),
+                  title: t('daily.cancel'),
+                  onClick: resetBatchDelete,
+                }, h(CloseMiniIcon, { size: 13 }))),
+              h('div', {
+                key: `batch-bar-${batchDel.armSeq}`,
+                className: `${PREFIX}-inline-del-bar`,
+                'aria-hidden': true,
+              })))
+        }
         return null
       }
 
       const isEmpty = pinnedItems.length === 0 && dayGroups.length === 0 && !searchingContent
       const canBatchArchive = typeof uiWorkspace?.archiveSession === 'function' || typeof workspaces?.archiveSession === 'function'
       const canBatchUnarchive = typeof uiWorkspace?.unarchiveSession === 'function' || typeof workspaces?.unarchiveSession === 'function'
+      const batchDeleteActive = batchDel.phase === 'armed' || batchDel.phase === 'checking'
 
       return h('div', { className: `${PREFIX}-daily` },
         // Clean header: Sessions + Select, or [tick] N selected + icon actions | Cancel in Select mode
@@ -3652,6 +3755,7 @@ window.__ModuleLoader__.load({
                   title: selectedCount > 0 ? t('daily.deselectAll') : t('daily.selectAll'),
                   disabled: (allVisibleIds.length === 0 && selectedCount === 0) || deleting || archiving,
                   onClick: () => {
+                    resetBatchDelete()
                     lastSelectedIdRef.current = null
                     setSelectedIds(selectedCount > 0 ? new Set() : new Set(allVisibleIds))
                   },
@@ -3678,13 +3782,14 @@ window.__ModuleLoader__.load({
                     }, h(DailyIcon, { name: 'archive', size: 16 })),
                   h('button', {
                     type: 'button',
-                    className: `${PREFIX}-daily-action-btn ${PREFIX}-daily-action-danger`,
+                    className: `${PREFIX}-daily-action-btn ${PREFIX}-daily-action-danger${batchDeleteActive ? ` ${PREFIX}-daily-action-armed` : ''}`,
                     'aria-label': selectedCount > 0 ? `${t('daily.delete')} (${selectedCount})` : t('daily.delete'),
+                    'aria-pressed': batchDeleteActive ? 'true' : undefined,
                     title: selectedCount > 0 ? `${t('daily.delete')} (${selectedCount})` : t('daily.delete'),
                     disabled: selectedCount === 0 || deleting || archiving,
                     onClick: () => {
-                      setStopBatchActive(false)
-                      setSheet({ type: 'confirm-delete', ids: [...selectedIds] })
+                      if (batchDeleteActive) resetBatchDelete()
+                      else armBatchDelete([...selectedIds])
                     },
                   }, h(DailyIcon, { name: 'trash', size: 16 })),
                   h('span', { className: `${PREFIX}-daily-divider`, 'aria-hidden': true }),
@@ -3693,6 +3798,7 @@ window.__ModuleLoader__.load({
                     className: `${PREFIX}-daily-text-btn ${PREFIX}-daily-text-neutral`,
                     disabled: deleting || archiving,
                     onClick: () => {
+                      resetBatchDelete()
                       setSelectMode(false)
                       setSelectedIds(new Set())
                       lastSelectedIdRef.current = null
@@ -3716,6 +3822,8 @@ window.__ModuleLoader__.load({
                   },
                 }, h(DailyIcon, { name: 'select', size: 14 }), t('daily.select')),
               ]),
+
+        renderBatchDeleteStrip(),
 
         // Search input + filter sliders icon button
         h('div', { className: `${PREFIX}-daily-search` },

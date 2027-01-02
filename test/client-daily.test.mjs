@@ -508,13 +508,7 @@ tree = panel.render(panelProps)
 
 // Simulate `s-idle-2` disappearing from listSnap (archived/deleted on another device) before user confirms!
 sessionItems = sessionItems.filter((s) => s.id !== 's-idle-2')
-tree = panel.render(panelProps)
-
-const listItems = findAll(tree, (n) => n.type === 'li')
-eq('confirm preview shrinks to 1 visible session', listItems.length, 1)
-is('drift warning displayed', findAll(tree, (n) => textOf(n).includes('no longer in the list')).length > 0)
-
-await new Promise((r) => setTimeout(r, 15))
+await new Promise((r) => setTimeout(r, 380))
 tree = panel.render(panelProps)
 
 deleteCalls.length = 0
@@ -523,14 +517,15 @@ apiHandler = async (body) => {
   if (body.action === 'delete') return { data: { deleted: [body.sessionId], cleaned: [], failed: [], partial: false } }
   return { data: {} }
 }
-const confirmDelBtn = findAll(tree, (n) => n.type === 'button' && textOf(n).includes('Delete permanently (1)'))[0]
-is('delete button reflects confirmed count (1)', Boolean(confirmDelBtn) && !confirmDelBtn.props.disabled)
-await confirmDelBtn.props.onClick()
+const confirmDelBtn = findAll(tree, (n) => n.type === 'button' && n.props.className === 'dsbs-inline-del-confirm')[0]
+is('inline delete button reflects drifted confirmed count (1)', Boolean(confirmDelBtn) && textOf(confirmDelBtn).includes('Tap again to delete (1)') && confirmDelBtn.props['data-cooldown'] === 'false')
+confirmDelBtn.props.onClick()
+await new Promise((r) => setTimeout(r, 25))
 tree = panel.render(panelProps)
-eq('ONLY previewed id was deleted (s-idle-2 skipped)', deleteCalls.map((c) => c.sessionId), ['s-idle-1'])
+eq('ONLY confirmed visible id was deleted (s-idle-2 skipped)', deleteCalls.map((c) => c.sessionId), ['s-idle-1'])
 eq('stopActivity false when no active sessions selected', deleteCalls[0].stopActivity, false)
 
-// 5. Running session protection: opt-in checkbox required, never silently stopped!
+// 5. Running session protection: amber Stop & delete strip with 700ms cooldown, never silently stopped!
 // Re-enter select mode and pick `s-run` + `s-pin`
 const selectBtn2 = findAll(tree, (n) => n.type === 'button' && textOf(n).includes('Select'))[0]
 selectBtn2.props.onClick()
@@ -543,21 +538,18 @@ const openDelBtn2 = findDeleteActionBtn(tree)
 eq('openDelBtn2 has aria-label Delete (2)', openDelBtn2?.props?.['aria-label'], 'Delete (2)')
 openDelBtn2.props.onClick()
 tree = panel.render(panelProps)
-await new Promise((r) => setTimeout(r, 15))
+await new Promise((r) => setTimeout(r, 25))
 tree = panel.render(panelProps)
 
-const activeWarn = findAll(tree, (n) => textOf(n).includes('have active work'))
-is('active work warning rendered', activeWarn.length > 0)
-const confirmBtnBlocked = findAll(tree, (n) => n.type === 'button' && textOf(n).includes('Delete permanently (2)'))[0]
-eq('delete button blocked until stop-activity checkbox checked', confirmBtnBlocked.props.disabled, true)
+const activeStrip = findAll(tree, (n) => n.props?.className?.includes('dsbs-inline-del-active'))[0]
+is('active work amber strip rendered', Boolean(activeStrip) && textOf(activeStrip).includes('Stop & delete (2)') && textOf(activeStrip).includes('Stops 1 active'))
+const confirmBtnBlocked = findAll(activeStrip, (n) => n.type === 'button' && n.props.className === 'dsbs-inline-del-confirm')[0]
+eq('active delete button blocked during 700ms cooldown', confirmBtnBlocked?.props?.['data-cooldown'], 'true')
 
-// Tick the stop-activity checkbox
-const stopCheckbox = findAll(tree, (n) => n.type === 'input' && n.props.type === 'checkbox')[0]
-is('stop-activity checkbox present and initially unchecked', Boolean(stopCheckbox) && stopCheckbox.props.checked === false)
-stopCheckbox.props.onChange({ target: { checked: true } })
+await new Promise((r) => setTimeout(r, 720))
 tree = panel.render(panelProps)
-const confirmBtnReady = findAll(tree, (n) => n.type === 'button' && textOf(n).includes('Delete permanently (2)'))[0]
-eq('delete button unlocked after opt-in', confirmBtnReady.props.disabled, false)
+const confirmBtnReady = findAll(tree, (n) => n.type === 'button' && n.props.className === 'dsbs-inline-del-confirm')[0]
+eq('active delete button unlocked after cooldown', confirmBtnReady?.props?.['data-cooldown'], 'false')
 
 // 6. Partial failure (HTTP 200 with partial: true) MUST be reported as partial failure, NOT full success!
 deleteCalls.length = 0
@@ -571,7 +563,8 @@ apiHandler = async (body) => {
   }
   return { data: {} }
 }
-await confirmBtnReady.props.onClick()
+confirmBtnReady.props.onClick()
+await new Promise((r) => setTimeout(r, 25))
 tree = panel.render(panelProps)
 const callById = new Map(deleteCalls.map((c) => [c.sessionId, c]))
 eq('stopActivity true ONLY for active session s-run', callById.get('s-run')?.stopActivity, true)
@@ -668,8 +661,18 @@ is(
   await new Promise((r) => setTimeout(r, 25))
   t = p.render(panelProps)
   eq('batch confirm calls preview-batch once', previewBatchCalls.length, 1)
-  const sheetNote = findAll(t, (n) => n.type === 'p' && n.props.className?.includes('dsbs-sheet-p')).map(textOf).join(' ')
-  is('batch confirm displays linked sub-sessions count', sheetNote.includes('1 session(s) and 2 linked sub-session(s) will be permanently deleted.'))
+  eq('batch delete does not open modal sheet', findAll(t, (n) => n.props?.className?.includes('dsbs-sheet-backdrop')).length, 0)
+  const armedStrip = findAll(t, (n) => n.props?.className?.includes('dsbs-inline-del-armed'))[0]
+  is('batch delete renders inline armed strip', Boolean(armedStrip))
+  const stripText = textOf(armedStrip)
+  is('batch inline strip displays Tap again to delete (1)', stripText.includes('Tap again to delete (1)'))
+  is('batch inline strip displays linked sub-sessions count', stripText.includes('+2 sub-session(s)'))
+  const confirmBtn10 = findAll(armedStrip, (n) => n.type === 'button' && n.props.className === 'dsbs-inline-del-confirm')[0]
+  eq('batch inline strip starts in cooldown', confirmBtn10?.props?.['data-cooldown'], 'true')
+  const cancelBtn10 = findAll(armedStrip, (n) => n.type === 'button' && n.props.className === 'dsbs-inline-del-cancel')[0]
+  cancelBtn10.props.onClick()
+  t = p.render(panelProps)
+  eq('clicking cancel disarms inline batch strip', findAll(t, (n) => n.props?.className?.includes('dsbs-inline-del-armed')).length, 0)
   apiHandler = prevHandler
 }
 
@@ -908,14 +911,17 @@ is(
   is('Undo restores s-idle-1 out of archivedSessionIds', !archivedSessionIds.includes('s-idle-1'))
 }
 
-// 17. Partial batch delete failure keeps only failed sessions selected in Select mode
+// 17. Partial batch delete failure keeps only failed sessions selected in Select mode,
+//     with inline Stop & delete amber strip, 700ms cooldown guard, and targeted stopActivity
 {
   const prevHandler = apiHandler
+  const deletePayloads = []
   apiHandler = async (body) => {
-    if (body.action === 'delete' && body.sessionId === 's-run') {
-      return { status: 409, body: { ok: false, error: { code: 'SESSION_ACTIVE', message: 'active' } } }
-    }
     if (body.action === 'delete') {
+      deletePayloads.push(body)
+      if (body.sessionId === 's-run') {
+        return { status: 409, body: { ok: false, error: { code: 'SESSION_ACTIVE', message: 'active' } } }
+      }
       return { data: { deleted: [body.sessionId], cleaned: [], failed: [], partial: false } }
     }
     return prevHandler(body)
@@ -934,20 +940,32 @@ is(
   eq('test #17 delete button aria-label shows Delete (2)', delBtn?.props?.['aria-label'], 'Delete (2)')
   delBtn.props.onClick()
   t = p.render(panelProps)
-  // Tick stop checkbox so confirm button unlocks, then confirm (mock still rejects s-run with 409)
-  const stopChk = findAll(t, (n) => n.type === 'input' && n.props.type === 'checkbox')[0]
-  stopChk.props.onChange({ target: { checked: true } })
+  await new Promise((r) => setTimeout(r, 25))
   t = p.render(panelProps)
-  const confirmDelBtn = findAll(t, (n) => n.type === 'button' && n.props.className?.includes('dsbs-sheet-commit-danger'))[0]
+  const armedActive = findAll(t, (n) => n.props?.className?.includes('dsbs-inline-del-active'))[0]
+  is('batch delete with active session renders amber Stop & delete strip', Boolean(armedActive) && textOf(armedActive).includes('Stop & delete (2)') && textOf(armedActive).includes('Stops 1 active'))
+  const confirmDuringCooldown = findAll(armedActive, (n) => n.type === 'button' && n.props.className === 'dsbs-inline-del-confirm')[0]
+  eq('active batch delete starts in cooldown', confirmDuringCooldown?.props?.['data-cooldown'], 'true')
+  confirmDuringCooldown.props.onClick()
+  eq('clicking confirm during cooldown does not delete', deletePayloads.length, 0)
+  await new Promise((r) => setTimeout(r, 720))
+  t = p.render(panelProps)
+  const confirmDelBtn = findAll(t, (n) => n.type === 'button' && n.props.className === 'dsbs-inline-del-confirm')[0]
+  eq('active batch delete unlocks after 700ms cooldown', confirmDelBtn?.props?.['data-cooldown'], 'false')
   confirmDelBtn.props.onClick()
-  await new Promise((r) => setTimeout(r, 20))
+  await new Promise((r) => setTimeout(r, 25))
   t = p.render(panelProps)
+  const idlePayload = deletePayloads.find((d) => d.sessionId === 's-idle-1')
+  const runPayload = deletePayloads.find((d) => d.sessionId === 's-run')
+  eq('batch delete passes stopActivity:false for idle session', idlePayload?.stopActivity, false)
+  eq('batch delete passes stopActivity:true only for active session', runPayload?.stopActivity, true)
   const retryDelBtn = findDeleteActionBtn(t)
   is('partial batch delete keeps failed session selected in Select mode', retryDelBtn?.props?.['aria-label'] === 'Delete (1)')
   apiHandler = prevHandler
 }
 
-// 18. P1: Batch delete stays blocked while preview-batch is loading or failed, and Retry unlocks once ready
+// 18. P1: Inline batch delete stays blocked while preview-batch is loading or failed,
+//     Retry arms once ready, and changing selection auto-disarms
 {
   const prevHandler = apiHandler
   let failOnce = true
@@ -969,20 +987,26 @@ is(
   t = p.render(panelProps)
   findDeleteActionBtn(t).props.onClick()
   t = p.render(panelProps)
-  const loadingDelBtn = findAll(t, (n) => n.type === 'button' && n.props.className?.includes('dsbs-sheet-commit-danger'))[0]
-  eq('delete button stays disabled while preview-batch is loading', loadingDelBtn?.props.disabled, true)
-  await new Promise((r) => setTimeout(r, 20))
+  const loadingStatus = findAll(t, (n) => n.props?.className?.includes('dsbs-daily-batch-del-status'))[0]
+  is('loading preview-batch renders Checking… inline status', Boolean(loadingStatus) && textOf(loadingStatus).includes('Checking'))
+  eq('no confirm button rendered while preview-batch is loading', findAll(t, (n) => n.type === 'button' && n.props.className === 'dsbs-inline-del-confirm').length, 0)
+  await new Promise((r) => setTimeout(r, 25))
   t = p.render(panelProps)
-  const errDelBtn = findAll(t, (n) => n.type === 'button' && n.props.className?.includes('dsbs-sheet-commit-danger'))[0]
-  eq('delete button stays disabled when preview-batch fails', errDelBtn?.props.disabled, true)
-  const retryBtn = findAll(t, (n) => n.type === 'button' && textOf(n).trim() === 'Retry')[0]
+  const errStrip = findAll(t, (n) => n.props?.className?.includes('dsbs-daily-batch-del-err'))[0]
+  is('preview-batch failure renders inline error strip', Boolean(errStrip))
+  eq('no confirm button rendered when preview-batch fails', findAll(t, (n) => n.type === 'button' && n.props.className === 'dsbs-inline-del-confirm').length, 0)
+  const retryBtn = findAll(errStrip, (n) => n.type === 'button' && textOf(n).trim() === 'Retry')[0]
   is('preview-batch failure renders Retry button', Boolean(retryBtn))
   retryBtn.props.onClick()
   t = p.render(panelProps)
-  await new Promise((r) => setTimeout(r, 20))
+  await new Promise((r) => setTimeout(r, 25))
   t = p.render(panelProps)
-  const readyDelBtn = findAll(t, (n) => n.type === 'button' && n.props.className?.includes('dsbs-sheet-commit-danger'))[0]
-  eq('Retry unlocks delete button once preview succeeds', readyDelBtn?.props.disabled, false)
+  const readyStrip = findAll(t, (n) => n.props?.className?.includes('dsbs-inline-del-armed'))[0]
+  is('Retry arms inline batch delete strip once preview succeeds', Boolean(readyStrip) && textOf(readyStrip).includes('Tap again to delete (1)') && textOf(readyStrip).includes('+1 sub-session(s)'))
+  // Changing selection automatically disarms the inline strip (and clears its timers)
+  findAll(t, (n) => n.type === 'button' && n.props.className === 'dsbs-daily-open' && textOf(n).includes('Active Agent'))[0].props.onClick({ shiftKey: false })
+  t = p.render(panelProps)
+  eq('changing selection auto-disarms inline batch delete strip', findAll(t, (n) => n.props?.className?.includes('dsbs-inline-del-armed')).length, 0)
   apiHandler = prevHandler
 }
 
